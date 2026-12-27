@@ -29,13 +29,14 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 
 ## Tested
 
-27 automated tests pass on a real SQLite engine with the real card list. The screens were exercised in a desktop browser with stand-in prices and pictures. The Android app code bundles and the native project generates.
+- 27 automated tests pass on a real SQLite engine with the real card list.
+- The release APK builds on GitHub.
+- On an Android 14 emulator, a build of the same code opened in about a second, searched offline, loaded a live TCGplayer price, a live Cardmarket price and the card picture, saved a card, kept it after a restart, ran the camera screen and exported a CSV. No crashes.
 
 ## Not tested yet
 
-- The APK has not been compiled, and the app has not run on a phone.
-- Scanning has not been tried on a real card. The matching was tested with typed text, clean and with one mistake.
-- Live prices and card pictures have not been loaded from TCGdex. The price code follows TCGdex's own source and documentation.
+- The app has not run on a physical phone.
+- Scanning has not been tried on a real card. The camera and text reader run, and the matching was tested with typed text.
 - CSV import has not been tried with a real file exported from Collectr or Sorted.
 
 ## Known limits
