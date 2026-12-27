@@ -7,7 +7,7 @@ import { getSetting, setSetting } from '../db/binder';
 import { getLive } from '../services/pricing';
 import { useStore } from '../store';
 import { Btn, C, CardImage, Chip, ChipRow, Chips, Confirm, Dim, Field, H, IconBtn, Notice, Row, Sheet, T, Top } from '../ui/kit';
-import { cardNo, PickCard, Stepper } from '../ui/shared';
+import { cardNo, PickCard, printingsOf, Stepper } from '../ui/shared';
 
 type Line = { id: number; lang: Lang; setId: string; serieId: string | null; num: string; name: string; sub: string; price: number | null; currency: string; qty: number; options?: { label: string; price: number | null; currency: string }[] };
 type Deal = { mine: Line[]; theirs: Line[]; pctMine: number; pctTheirs: number };
@@ -24,7 +24,7 @@ export function Trade() {
   const blank = [...d.mine, ...d.theirs].filter((l) => l.price === null).length;
   const fromCatalog = async (side: 'mine' | 'theirs', c: any) => {
     setPick(null); const r = await getLive(st.user, st.catalog, st.client, c.lang, c.id).catch(() => null);
-    const options = (r?.live?.variants ?? c.variants).map((v: any) => { const z = r?.live ? bestQuote(quotesFor(v.key, r.live), st.settings.prefer) : null; return { label: v.label, price: z?.amount ?? null, currency: z?.currency ?? 'USD' }; });
+    const options = printingsOf(c, r?.live).map((v: any) => { const z = r?.live ? bestQuote(quotesFor(v.key, r.live), st.settings.prefer) : null; return { label: v.label, price: z?.amount ?? null, currency: z?.currency ?? 'USD' }; });
     const one = options.length === 1 ? options[0] : null;
     const line: Line = { id: Date.now(), lang: c.lang, setId: c.setId, serieId: c.serieId, num: c.num, name: c.name, sub: one ? one.label : 'Choose printing', price: one?.price ?? null, currency: one?.currency ?? 'USD', qty: 1, options };
     put(side, line); if (!one || one.price === null) setEdit({ side, line });

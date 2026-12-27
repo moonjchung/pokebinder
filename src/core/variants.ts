@@ -29,6 +29,9 @@ export function toVariants(raw: RawVariant[]): Variant[] {
 /** Offered when the catalog does not list printings. The user has to pick one. */
 export const GENERIC_VARIANTS: Variant[] = toVariants([{ t: 'normal' }, { t: 'holo' }, { t: 'reverse' }, { t: 'normal', st: ['1st-edition'] }, { t: 'holo', st: ['1st-edition'] }]);
 
+/** Finds a chosen printing, including one picked from the standard list that the catalog does not mention. */
+export const findVariant = (options: Variant[], key: string | null) => options.find((v) => v.key === key) ?? GENERIC_VARIANTS.find((v) => v.key === key) ?? null;
+
 export const UNKNOWN_VARIANT = { key: 'unknown', label: 'Printing not set' };
 
 export const isFirstEdition = (v: RawVariant) => (v.st ?? []).some((s) => s.toLowerCase() === '1st-edition');

@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { CONDITIONS, CONDITION_NAMES, CURRENCIES, GRADERS, type CatalogCard, type Condition, type Lang, type Quote, type Variant } from '../core/types';
-import { GENERIC_VARIANTS } from '../core/variants';
+import { findVariant, GENERIC_VARIANTS } from '../core/variants';
 import { bestQuote, isStale, quotesFor, type LiveCard } from '../core/prices';
 import { money, parseAmount } from '../core/money';
 import { addCopies } from '../db/binder';
@@ -26,6 +26,14 @@ export function useLive(lang: Lang, id: string) {
   return { res, again: () => setN((x) => x + 1) };
 }
 export const printingsOf = (card: CatalogCard, live?: LiveCard | null): Variant[] => (live?.variants.length ? live.variants : card.variants.length ? card.variants : GENERIC_VARIANTS);
+
+/** Printing choices, with a way to pick one the catalog missed. */
+export function PrintingChips({ options, value, onChange, warn }: { options: Variant[]; value: string | null; onChange: (key: string) => void; warn?: boolean }) {
+  const [more, setMore] = useState(false);
+  const rest = GENERIC_VARIANTS.filter((g) => !options.some((o) => o.key === g.key));
+  const shown = more ? [...options, ...rest] : [...options, ...rest.filter((g) => g.key === value)];
+  return <Chips>{shown.map((v) => <Chip key={v.key} label={v.label} on={v.key === value} tone={warn ? C.warn : undefined} onPress={() => onChange(v.key)} />)}{!more && rest.length ? <Chip label="Other" onPress={() => setMore(true)} /> : null}</Chips>;
+}
 
 export function QuoteText({ quote, state }: { quote: Quote | null; state?: LiveResult['state'] }) {
   if (!quote) return <Dim>{state === 'offline' ? 'Offline' : 'No price'}</Dim>;
@@ -60,7 +68,10 @@ function AddForm({ card, onClose }: { card: CatalogCard; onClose: () => void }) 
   const [paid, setPaid] = useState(''); const [price, setPrice] = useState('');
   const [cur, setCur] = useState(settings.prefer === 'cardmarket' ? 'EUR' : 'USD');
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const chosen = options.find((v) => v.key === key) ?? null;
+  const chosen = findVariant(options, key);
+  // If prices reveal more printings than the catalog had, a choice made for the user is taken back
+  const touched = useRef(false);
+  useEffect(() => { if (!touched.current && res) setKey(options.length === 1 ? options[0].key : null); }, [res]);
   const quotes = chosen && res?.live ? quotesFor(chosen.key, res.live) : [];
   const quote = bestQuote(quotes, settings.prefer);
 
@@ -79,7 +90,7 @@ function AddForm({ card, onClose }: { card: CatalogCard; onClose: () => void }) 
     <Sheet title={`Add ${card.name}`} onClose={onClose} footer={<>{err ? <Notice tone={C.down}>{err}</Notice> : null}<Btn kind="main" label={qty > 1 ? `Add ${qty} cards` : 'Add to binder'} busy={busy} onPress={save} /></>}>
       <View style={{ flexDirection: 'row', gap: 14 }}><CardImage card={card} width={84} /><View style={{ flex: 1, gap: 3 }}><T style={{ fontWeight: '700' }}>{card.setName}</T><Dim>{cardNo(card)}{card.rarity ? `, ${card.rarity}` : ''}</Dim>
         {chosen ? graded ? <Dim>Market prices are for raw cards. Enter your own price for a graded one.</Dim> : quote ? <T style={{ color: C.up, fontWeight: '700' }}>{money(quote.amount, quote.currency)} <Dim>{SOURCE[quote.source]}</Dim></T> : <Dim>{res ? 'No market price for this printing' : 'Getting price…'}</Dim> : null}</View></View>
-      <View style={{ gap: 8 }}><Dim>Printing</Dim><Chips>{options.map((v) => <Chip key={v.key} label={v.label} on={v.key === key} onPress={() => { setKey(v.key); setErr(null); }} />)}</Chips></View>
+      <View style={{ gap: 8 }}><Dim>Printing</Dim><PrintingChips options={options} value={key} onChange={(k) => { touched.current = true; setKey(k); setErr(null); }} /></View>
       <View style={{ gap: 8 }}><Chips><Chip label="Raw" on={!graded} onPress={() => setGraded(false)} /><Chip label="Graded" on={graded} onPress={() => setGraded(true)} /></Chips></View>
       {graded ? <GradePicker {...g} onChange={(grader, grade) => setG({ grader, grade })} /> : <ConditionChips value={cond} onChange={setCond} />}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><T>How many</T><Stepper value={qty} onChange={setQty} /></View>
