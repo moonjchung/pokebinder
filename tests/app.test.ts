@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { open, temp, fresh, catalog, usd, eur, fakeFetch } from './helpers';
 import { migrate } from '../src/db/schema';
-import * as B from '../src/db/binder'; import * as C from '../src/db/catalog';
+import * as B from '../src/db/binder'; import * as C from '../src/db/catalog'; import { flagGuessedPrintings } from '../src/db/repair';
 import { bestQuote, parseLiveCard, quotesFor } from '../src/core/prices';
 import { readClues, type OcrLine } from '../src/core/match';
 import { parseQuery, numKey } from '../src/core/text';
@@ -49,6 +49,34 @@ test('prices: placeholder variant IDs do not collapse printings', () => {
   const l = parseLiveCard({ id: 'x', thirdParty: { tcgplayer: 7 }, pricing: { tcgplayer: usd({ holofoil: 5, 'reverse-holofoil': 8 }) }, variants_detailed: [{ type: 'reverse', variantId: 'generated' }, { type: 'holo', variantId: 'generated' }] });
   assert.equal(l.variants.length, 2);
   assert.equal(quotesFor('holo', l)[0].amount, 5); assert.equal(quotesFor('reverse', l)[0].amount, 8);
+});
+
+const sm = (over: any = {}) => ({ id: 'sm1-18', name: 'Bounsweet', thirdParty: { tcgplayer: 126889, cardmarket: 295326 }, pricing: { tcgplayer: usd({ normal: 0.05, 'reverse-holofoil': 0.28 }), cardmarket: eur({ trend: 0.06, 'trend-holo': 0.2 }) }, variants_detailed: [{ type: 'normal', size: 'standard', variantId: 'generated' }], ...over });
+test('printings: Bounsweet and Torracat offer reverse holo, each with its own price', async () => {
+  for (const id of ['sm1-18', 'sm1-25']) assert.deepEqual((await card(id)).variants, [], 'catalog has no printing data');
+  const l = parseLiveCard(sm()); assert.deepEqual(l.variants.map((v) => v.key), ['normal', 'reverse']);
+  assert.equal(quotesFor('normal', l)[0].amount, 0.05); assert.equal(quotesFor('reverse', l)[0].amount, 0.28); assert.equal(quotesFor('reverse', l)[1].amount, 0.2);
+});
+test('printings: a placeholder answer with no prices means unknown, not Normal', async () => {
+  assert.deepEqual(parseLiveCard(sm({ pricing: null })).variants, []);
+  assert.deepEqual(parseLiveCard(sm({ pricing: { tcgplayer: { unit: 'USD', normal: { lowPrice: null, marketPrice: null } } } })).variants, []);
+  assert.deepEqual(parseLiveCard(sm({ pricing: { tcgplayer: usd({ holofoil: 4 }) } })).variants.map((v) => v.key), ['holo']);
+  const db = await fresh(), c2 = catalog(); await getLive(db, c2, client({ 'sm1-18': sm({ pricing: null }) }), 'en', 'sm1-18');
+  assert.deepEqual((await C.getCard(c2, 'en', 'sm1-18'))!.variants, []);
+});
+test('printings: a priced printing missing from the list is added, special products are left alone', () => {
+  const v = (type: string, tp: number, p: any, foil?: string) => ({ type, foil, variantId: 'x' + tp + type, thirdParty: { tcgplayer: tp }, pricing: { tcgplayer: p } });
+  const l = parseLiveCard({ id: 'ex11-1', variants_detailed: [v('normal', 1, usd({ normal: 1, 'reverse-holofoil': 3 })), v('reverse', 2, usd({ holofoil: 9, normal: 5 }), 'pokeball')] });
+  assert.deepEqual(l.variants.map((x) => x.key), ['normal', 'reverse||||pokeball', 'reverse']); assert.equal(quotesFor('reverse', l)[0].amount, 3);
+  assert.deepEqual(parseLiveCard(furret).variants.map((x) => x.key), ['normal', 'reverse']);
+});
+test('printings: cards the first version may have guessed are flagged once, nothing else changes', async () => {
+  const db = await fresh(); const q = { source: 'tcgplayer', amount: 1, currency: 'USD', low: null, updated: null };
+  const [a, b, c] = await B.addCopies(db, [await copy('sm1-18', 'normal', { quote: q, unitCost: 2, costCurrency: 'USD' }), await copy('sm1-25', 'reverse'), await copy('swsh3-136', 'normal')]);
+  assert.equal(await flagGuessedPrintings(db, cat), 1); assert.equal(await flagGuessedPrintings(db, cat), 0);
+  const x = (await B.getItem(db, a))!; assert.deepEqual([x.needsReview, x.variantKey, x.price, x.qty], [true, 'normal', 1, 1]);
+  assert.equal((await B.getItem(db, b))!.needsReview, false); assert.equal((await B.getItem(db, c))!.needsReview, false);
+  assert.equal((await db.getAllAsync('SELECT * FROM items_backup_v1_0')).length, 3);
 });
 
 test('search: number, set size, name, padding, Japanese by English name', async () => {

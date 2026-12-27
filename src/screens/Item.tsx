@@ -7,10 +7,11 @@ import { deleteLot, editItem, removeItem, saveLot, setManualPrice, today } from 
 import { getCard } from '../db/catalog';
 import { returnToMarket, getLive } from '../services/pricing';
 import { bestQuote, quotesFor } from '../core/prices';
+import { findVariant } from '../core/variants';
 import { ebaySoldUrl } from '../services/tcgdex';
 import { useStore } from '../store';
 import { Btn, C, CardImage, Chip, Chips, Confirm, Dim, Field, H, Icon, Notice, Row, Sheet, T, Top } from '../ui/kit';
-import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, printingsOf, SOURCE, Stepper } from '../ui/shared';
+import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, PrintingChips, printingsOf, SOURCE, Stepper, useLive } from '../ui/shared';
 
 export function ItemScreen({ id }: { id: number }) {
   const st = useStore(); const i = st.items.find((x) => x.id === id); const lots = useMemo(() => st.lots.filter((l) => l.itemId === id).sort((a, b) => b.id - a.id), [st.lots, id]);
@@ -51,11 +52,12 @@ function PriceSheet({ item, onClose }: { item: Item; onClose: () => void }) {
 function EditSheet({ item, onClose }: { item: Item; onClose: () => void }) {
   const st = useStore(); const [card, setCard] = useState<CatalogCard | null>(null); const [key, setKey] = useState(item.variantKey); const [cond, setCond] = useState<Condition>(item.condition); const [g, setG] = useState({ grader: item.grader, grade: item.grade }); const [loc, setLoc] = useState(item.location ?? ''); const [notes, setNotes] = useState(item.notes ?? ''); const [busy, setBusy] = useState(false);
   useEffect(() => { getCard(st.catalog, item.lang, item.cardId).then(setCard); }, []);
-  const opts = card ? printingsOf(card) : []; const known = opts.some((o) => o.key === item.variantKey);
+  const { res } = useLive(item.lang, item.cardId);
+  const opts = card ? printingsOf(card, res?.live) : []; const known = !!findVariant(opts, item.variantKey);
   const save = async () => {
     setBusy(true);
     try {
-      const v = opts.find((o) => o.key === key);
+      const v = findVariant(opts, key);
       const id = await editItem(st.user, item.id, { variantKey: key, variantLabel: v?.label ?? item.variantLabel, condition: cond, grader: g.grader, grade: g.grade, location: loc.trim() || null, notes: notes.trim() || null });
       if (id !== item.id) { st.say('Combined with the matching card already in your binder.'); st.pop(); st.push({ name: 'item', id }); }
       if (key !== item.variantKey && !g.grader && item.priceBasis !== 'manual') { const r = await getLive(st.user, st.catalog, st.client, item.lang, item.cardId); const q = r.live ? bestQuote(quotesFor(key, r.live), st.settings.prefer) : null; if (q) await st.user.runAsync(`UPDATE items SET price=?, currency=?, priceBasis='market', priceSource=?, priceUpdatedAt=?, priceCheckedAt=?, priceMissing=0 WHERE id=? AND (priceBasis IS NULL OR priceBasis != 'manual')`, [q.amount, q.currency, q.source, q.updated, new Date().toISOString(), id]); }
@@ -63,7 +65,7 @@ function EditSheet({ item, onClose }: { item: Item; onClose: () => void }) {
     } catch { st.say('That change was not saved. Try again.'); setBusy(false); }
   };
   return <Sheet title="Edit card" onClose={onClose} footer={<Btn kind="main" label="Save" busy={busy} onPress={save} />}>
-    <View style={{ gap: 8 }}><Dim>Printing</Dim><Chips>{!known && item.variantKey !== 'unknown' ? <Chip label={item.variantLabel} on={key === item.variantKey} onPress={() => setKey(item.variantKey)} /> : null}{opts.map((v) => <Chip key={v.key} label={v.label} on={v.key === key} onPress={() => setKey(v.key)} />)}</Chips></View>
+    <View style={{ gap: 8 }}><Dim>Printing</Dim><Chips>{!known && item.variantKey !== 'unknown' ? <Chip label={item.variantLabel} on={key === item.variantKey} onPress={() => setKey(item.variantKey)} /> : null}</Chips><PrintingChips options={opts} value={key} onChange={setKey} /></View>
     <Chips><Chip label="Raw" on={!g.grader} onPress={() => setG({ grader: '', grade: '' })} /><Chip label="Graded" on={!!g.grader} onPress={() => setG({ grader: g.grader || 'PSA', grade: g.grade || '10' })} /></Chips>
     {g.grader ? <GradePicker {...g} onChange={(grader, grade) => setG({ grader, grade })} /> : <ConditionChips value={cond} onChange={setCond} />}
     <Field label="Where you keep it" placeholder="Red binder, page 3" value={loc} onChangeText={setLoc} /><Field label="Notes" placeholder="Optional" value={notes} onChangeText={setNotes} /></Sheet>;

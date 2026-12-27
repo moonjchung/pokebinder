@@ -1,6 +1,6 @@
 import type { CatalogCard, Db, Lang, Quote } from '../core/types';
 import { bestQuote, parseLiveCard, quotesFor, type LiveCard } from '../core/prices';
-import { applyLive, addSet } from '../db/catalog';
+import { applyLive, addSet, getCard } from '../db/catalog';
 import { listItems, listWishes, recordQuotes, replaceManualWithQuote, snapshot } from '../db/binder';
 import type { Client } from './tcgdex';
 
@@ -11,14 +11,15 @@ export type LiveResult = { live: LiveCard | null; fetchedAt: number | null; stat
 
 /** Prices for a card: from the phone if recent, otherwise from TCGdex, falling back to the saved copy when offline. */
 export async function getLive(user: Db, catalog: Db, client: Client, lang: Lang, cardId: string, force = false): Promise<LiveResult> {
+  const known = (await getCard(catalog, lang, cardId))?.variants ?? [];
   const saved = await user.getFirstAsync<{ json: string; fetchedAt: number }>('SELECT json, fetchedAt FROM card_cache WHERE cardId=? AND lang=?', [cardId, lang]);
-  if (saved && !force && Date.now() - saved.fetchedAt < FRESH) return { live: parseLiveCard(JSON.parse(saved.json)), fetchedAt: saved.fetchedAt, state: 'fresh' };
+  if (saved && !force && Date.now() - saved.fetchedAt < FRESH) return { live: parseLiveCard(JSON.parse(saved.json), known), fetchedAt: saved.fetchedAt, state: 'fresh' };
   let raw: any;
   try { raw = await client.card(lang, cardId); } catch {
-    return saved ? { live: parseLiveCard(JSON.parse(saved.json)), fetchedAt: saved.fetchedAt, state: 'saved' } : { live: null, fetchedAt: null, state: 'offline' };
+    return saved ? { live: parseLiveCard(JSON.parse(saved.json), known), fetchedAt: saved.fetchedAt, state: 'saved' } : { live: null, fetchedAt: null, state: 'offline' };
   }
   if (!raw) return { live: null, fetchedAt: null, state: 'missing' };
-  const live = parseLiveCard(raw);
+  const live = parseLiveCard(raw, known);
   const slim = { id: raw.id, name: raw.name, rarity: raw.rarity, thirdParty: raw.thirdParty, pricing: raw.pricing, variants_detailed: raw.variants_detailed };
   const now = Date.now();
   await user.runAsync('INSERT INTO card_cache VALUES (?,?,?,?) ON CONFLICT DO UPDATE SET json=excluded.json, fetchedAt=excluded.fetchedAt', [cardId, lang, JSON.stringify(slim), now]);

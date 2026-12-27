@@ -13,7 +13,19 @@ export type LiveCard = {
   rootTcg: any; rootMkt: any;
 };
 
-export function parseLiveCard(raw: any): LiveCard {
+const PRICED_AS: Record<string, RawVariant> = {
+  normal: { t: 'normal' }, unlimited: { t: 'normal' }, 'unlimited-normal': { t: 'normal' }, holofoil: { t: 'holo' }, 'unlimited-holofoil': { t: 'holo' }, 'reverse-holofoil': { t: 'reverse' },
+  '1st-edition': { t: 'normal', st: ['1st-edition'] }, '1st-edition-normal': { t: 'normal', st: ['1st-edition'] }, '1st-edition-holofoil': { t: 'holo', st: ['1st-edition'] },
+};
+/** Printings that TCGplayer lists with a real price. A price is proof that the printing exists. */
+const pricedNames = (p: any) => Object.keys(p ?? {}).filter((k) => PRICED_AS[k] && p[k] && [p[k].lowPrice, p[k].midPrice, p[k].highPrice, p[k].marketPrice].some((x) => pos(x) !== null));
+
+/**
+ * `known` is what the built-in catalog lists. TCGdex answers "normal" with the ID "generated" when it has no
+ * printing data for a card, so that answer is ignored. Printings then come from the catalog and from price
+ * listings. An empty list means nobody knows, and the user is asked.
+ */
+export function parseLiveCard(raw: any, known: RawVariant[] = []): LiveCard {
   const detailed: any[] = Array.isArray(raw?.variants_detailed) ? raw.variants_detailed : [];
   const tcg: Record<string, any> = {};
   const mkt: Record<string, any> = {};
@@ -33,6 +45,21 @@ export function parseLiveCard(raw: any): LiveCard {
   const cm = id(raw?.thirdParty?.cardmarket) ?? null;
   if (tp && raw?.pricing?.tcgplayer) tcg[tp] = raw.pricing.tcgplayer;
   if (cm && raw?.pricing?.cardmarket) mkt[cm] = raw.pricing.cardmarket;
+  const placeholder = detailed.length > 0 && detailed.every((v) => v?.variantId === 'generated');
+  const rootTcg = raw?.pricing?.tcgplayer ?? null;
+  const list: RawVariant[] = placeholder || !rawVs.length ? [...known] : [...rawVs];
+  if (placeholder || !rawVs.length) {
+    const own = known.some((v) => v.tp);
+    if (!own) for (const k of pricedNames(rootTcg)) list.push(PRICED_AS[k]);
+  }
+  // A list can also be incomplete: add a printing that is priced under the ordinary card's own product
+  for (const tp1 of new Set(list.filter((v) => v.tp && oddity(v) === 0).map((v) => v.tp!))) {
+    const group = list.filter((v) => v.tp === tp1);
+    const names = pricedNames(tcg[tp1]);
+    const claimed = (k: string) => group.some((v) => tcgKeys(v).includes(k));
+    if (names.some(claimed)) for (const k of names) if (!claimed(k)) list.push({ ...PRICED_AS[k], tp: tp1, cm: group.find((v) => oddity(v) === 0)?.cm });
+  }
+  rawVs.length = 0; rawVs.push(...list);
   return { id: String(raw?.id ?? ''), name: String(raw?.name ?? ''), rarity: str(raw?.rarity), variants: toVariants(rawVs), tp, cm, tcg, mkt, rootTcg: raw?.pricing?.tcgplayer ?? null, rootMkt: raw?.pricing?.cardmarket ?? null };
 }
 

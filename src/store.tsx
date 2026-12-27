@@ -14,8 +14,8 @@ export type Route =
   | { name: 'item'; id: number }
   | { name: 'wishlist' }
   | { name: 'settings' };
-export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang };
-const DEFAULTS: Settings = { prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
+export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang; sound: boolean };
+const DEFAULTS: Settings = { sound: true, prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
 
 type Store = {
   user: Db; catalog: Db; client: Client;
@@ -59,6 +59,7 @@ export function StoreProvider({ children, fallback }: { children: React.ReactNod
         setLastRefresh(await B.getSetting(o.user, 'lastRefresh'));
         await load(o.user);
         setDbs(o);
+        if (o.flagged) say(`${o.flagged} ${o.flagged === 1 ? 'card needs' : 'cards need'} a printing check. See Home.`);
         if (o.moved) say(`${o.moved} cards moved from the earlier version. Please check their printings.`);
       } catch (e: any) { setError(e?.message ?? 'The collection could not be opened.'); }
     })();
