@@ -29,7 +29,11 @@ def see(p, what, t=25):
 sh('logcat', '-c')
 print(sh('install', '-r', 'android/app/build/outputs/apk/release/app-release.apk'))
 sh('shell', 'monkey', '-p', 'app.pokebinder.local', '1')
-see('Start your binder', 'opens with its databases', 90); shot('home')
+T0 = time.time()
+for i in range(6):
+    time.sleep(8); shot('start'); print(round(time.time() - T0), 'focus', sh('shell', 'dumpsys', 'window', 'displays').split('mCurrentFocus')[-1][:90].strip(), '| dump', sh('shell', 'uiautomator', 'dump', '/sdcard/u.xml').strip()[:120], flush=True)
+    if find('Start your binder', 1): print('home after', round(time.time() - T0)); break
+see('Start your binder', 'opens with its databases', 60); shot('home')
 tap('^Browse$'); see('Delta Reign', 'offline card list loads'); shot('browse')
 tap('^Name or number$'); type_('Charizard 223/197'); see('Obsidian Flames', 'search'); sh('shell', 'input', 'keyevent', '111'); shot('search')
 tap('^Charizard ex, Obsidian'); see(r'^\$\d', 'live TCGplayer price', 40); see(r'^€\d', 'live Cardmarket price', 10); time.sleep(4); shot('card')
@@ -41,4 +45,5 @@ sh('shell', 'am', 'force-stop', 'app.pokebinder.local'); sh('shell', 'monkey', '
 see(r'^\$\d', 'collection survives a restart', 60); tap('^Settings$'); tap('^Export a CSV$'); time.sleep(4); shot('share')
 log = sh('logcat', '-d'); open('smoke/log.txt', 'w').write(log)
 bad = [l for l in log.splitlines() if re.search(r'FATAL EXCEPTION|ReactNativeJS.*(Error|error)|E ReactNative', l)]
+print('\n'.join([l for l in log.splitlines() if re.search(r'ReactNativeJS|ANR in|Displayed app.poke|isn.t responding', l)][:25]))
 print('CRASH LINES', len(bad)); print('\n'.join(bad[:20])); print('FAILS', fails); sys.exit(1 if fails or any('FATAL' in b for b in bad) else 0)
