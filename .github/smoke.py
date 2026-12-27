@@ -26,6 +26,10 @@ def type_(s): sh('shell', 'input', 'text', s.replace(' ', '%s')); time.sleep(2)
 def see(p, what, t=25):
     ok = find(p, t) is not None; print('OK ' if ok else 'FAIL', what, flush=True)
     if not ok: fails.append(what)
+sh('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'); time.sleep(30)
+for _ in range(5):
+    if not find('^Wait$', 2): break
+    tap('^Wait$', 2)
 sh('logcat', '-c')
 print(sh('install', '-r', 'android/app/build/outputs/apk/release/app-release.apk'))
 sh('shell', 'monkey', '-p', 'app.pokebinder.local', '1')
