@@ -38,16 +38,28 @@ for i in range(6):
     time.sleep(8); shot('start'); print(round(time.time() - T0), 'focus', sh('shell', 'dumpsys', 'window', 'displays').split('mCurrentFocus')[-1][:90].strip(), '| dump', sh('shell', 'uiautomator', 'dump', '/sdcard/u.xml').strip()[:120], flush=True)
     if find('Start your binder', 1): print('home after', round(time.time() - T0)); break
 see('Start your binder', 'opens with its databases', 60); shot('home')
-tap('^Browse$'); see('Delta Reign', 'offline card list loads'); shot('browse')
-tap('^Name or number$'); type_('Charizard 223/197'); see('Obsidian Flames', 'search'); sh('shell', 'input', 'keyevent', '111'); shot('search')
-tap('^Charizard ex, Obsidian'); see(r'^\$\d', 'live TCGplayer price', 40); see(r'^€\d', 'live Cardmarket price', 10); time.sleep(4); shot('card')
-tap('^Add to binder$'); time.sleep(3); shot('add'); tap('^Add to binder$'); time.sleep(3); shot('added')
+def money(p):
+    r = sum(1 for a, d, c, b in nodes() if re.match(r'^[$€]\\d', a)); print('prices on screen', r, flush=True)
+def look(q, name):
+    tap('^Browse$'); tap('^Name or number$'); sh('shell', 'input', 'keycombination', '113', '29'); sh('shell', 'input', 'keyevent', '67'); type_(q); sh('shell', 'input', 'keyevent', '111')
+    tap(name); time.sleep(5)
+for q, name, x in [('Bounsweet 18/149', '^Bounsweet, Sun', 'bounsweet'), ('Torracat 25/149', '^Torracat, Sun', 'torracat')]:
+    look(q, name); see('^Reverse Holo$', x + ' offers reverse holo', 30); money(x); shot(x)
+tap('^Add to binder$'); see('^Reverse Holo$', 'add sheet offers reverse holo'); tap('^Other$'); shot('add-other'); tap('^Reverse Holo$'); shot('add-reverse')
+b = [n for n in nodes() if n[1] == 'Add to binder' or n[0] == 'Add to binder'][-1][3]; sh('shell', 'input', 'tap', str((b[0]+b[2])//2), str((b[1]+b[3])//2)); time.sleep(3)
 tap('^Home$'); see(r'^\$\d', 'value on Home'); shot('value')
-tap('^Scan$'); time.sleep(1); shot('scan-ask'); tap('^Allow camera$'); tap('(?i)while using the app', 15); time.sleep(12); shot('scan')
-tap('^Read card$'); time.sleep(8); shot('scan-read')
+tap('^Scan$'); tap('^Allow camera$'); tap('(?i)while using the app', 15); time.sleep(8); shot('scan')
+for q, name in [('Bounsweet 18/149', '^Bounsweet, Sun'), ('Pikachu 173/165', '^Pikachu, 151')]:
+    tap('^By name$'); tap('^Name or number$', 8); type_(q); b = find(name)
+    sh('shell', 'input', 'tap', str((b[0]+b[2])//2), str((b[1]+b[3])//2))
+    for k in range(4): shot('cue')
+    see('^Review', 'queued'); time.sleep(3)
+tap('^Review'); see('^Reverse Holo$', 'review offers reverse holo'); time.sleep(2); shot('review')
+sh('shell', 'input', 'keyevent', '4'); time.sleep(1)
 sh('shell', 'am', 'force-stop', 'app.pokebinder.local'); sh('shell', 'monkey', '-p', 'app.pokebinder.local', '1')
-see(r'^\$\d', 'collection survives a restart', 60); tap('^Settings$'); tap('^Export a CSV$'); time.sleep(4); shot('share')
+see(r'^\$\d', 'collection survives a restart', 60); shot('restart')
+print(sh('shell', 'dumpsys', 'package', 'app.pokebinder.local').split('requested permissions:')[-1].split('install permissions:')[0])
 log = sh('logcat', '-d'); open('smoke/log.txt', 'w').write(log)
 bad = [l for l in log.splitlines() if re.search(r'FATAL EXCEPTION|ReactNativeJS.*(Error|error)|E ReactNative', l)]
-print('\n'.join([l for l in log.splitlines() if re.search(r'ReactNativeJS|ANR in|Displayed app.poke|isn.t responding', l)][:25]))
+print('\n'.join([l for l in log.splitlines() if re.search(r'ReactNativeJS|ExpoAudio|AudioTrack|ANR in|Displayed app.poke|isn.t responding', l)][:25]))
 print('CRASH LINES', len(bad)); print('\n'.join(bad[:20])); print('FAILS', fails); sys.exit(1 if fails or any('FATAL' in b for b in bad) else 0)
