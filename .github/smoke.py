@@ -39,9 +39,9 @@ for i in range(6):
     if find('Start your binder', 1): print('home after', round(time.time() - T0)); break
 see('Start your binder', 'opens with its databases', 60); shot('home')
 def money(p):
-    r = sum(1 for a, d, c, b in nodes() if re.match(r'^[$€]\\d', a)); print('prices on screen', r, flush=True)
+    r = sum(1 for a, d, c, b in nodes() if re.match(r'^[$€][0-9]', a)); print('prices on screen', r, flush=True)
 def look(q, name):
-    tap('^Browse$'); tap('^Name or number$'); sh('shell', 'input', 'keycombination', '113', '29'); sh('shell', 'input', 'keyevent', '67'); type_(q); sh('shell', 'input', 'keyevent', '111')
+    tap('^Browse$'); tap('^Name or number$'); sh('shell', 'input', 'keyevent', '123', *(['67'] * 45)); type_(q); sh('shell', 'input', 'keyevent', '111')
     tap(name); time.sleep(5)
 for q, name, x in [('Bounsweet 18/149', '^Bounsweet, Sun', 'bounsweet'), ('Torracat 25/149', '^Torracat, Sun', 'torracat')]:
     look(q, name); see('^Reverse Holo$', x + ' offers reverse holo', 30); money(x); shot(x)
