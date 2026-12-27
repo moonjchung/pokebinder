@@ -1,0 +1,96 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { CatalogCard, Condition, Db, Item, Lang, Lot } from './core/types';
+import { summarize, type Portfolio } from './core/money';
+import { openAll } from './db/open';
+import * as B from './db/binder';
+import { Client } from './services/tcgdex';
+import { refreshAll, type Prefer, type RefreshReport } from './services/pricing';
+
+export type Tab = 'home' | 'scan' | 'browse' | 'binder' | 'trade';
+export type BinderFilter = 'all' | 'review' | 'unpriced' | 'graded' | 'typed';
+export type Route =
+  | { name: 'card'; lang: Lang; id: string }
+  | { name: 'set'; lang: Lang; id: string }
+  | { name: 'item'; id: number }
+  | { name: 'wishlist' }
+  | { name: 'settings' };
+export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang };
+const DEFAULTS: Settings = { prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
+
+type Store = {
+  user: Db; catalog: Db; client: Client;
+  items: Item[]; lots: Lot[]; portfolio: Portfolio; reload: () => Promise<void>;
+  tab: Tab; setTab: (t: Tab) => void; stack: Route[]; push: (r: Route) => void; pop: () => void;
+  filter: BinderFilter; setFilter: (f: BinderFilter) => void;
+  settings: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
+  refreshing: { done: number; total: number } | null; refresh: (quiet?: boolean) => Promise<RefreshReport | null>; lastRefresh: string | null;
+  toast: string | null; say: (m: string) => void;
+  adding: CatalogCard | null; setAdding: (c: CatalogCard | null) => void;
+};
+const Ctx = createContext<Store | null>(null);
+export const useStore = () => useContext(Ctx)!;
+
+export function StoreProvider({ children, fallback }: { children: React.ReactNode; fallback: (error: string | null) => React.ReactNode }) {
+  const [dbs, setDbs] = useState<{ user: Db; catalog: Db } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [lots, setLots] = useState<Lot[]>([]);
+  const [tab, setTabRaw] = useState<Tab>('home');
+  const [stack, setStack] = useState<Route[]>([]);
+  const [filter, setFilter] = useState<BinderFilter>('all');
+  const [settings, setSettings] = useState<Settings>(DEFAULTS);
+  const [refreshing, setRefreshing] = useState<Store['refreshing']>(null);
+  const [lastRefresh, setLastRefresh] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [adding, setAdding] = useState<CatalogCard | null>(null);
+  const client = useRef(new Client()).current;
+  const busy = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const say = useCallback((m: string) => { setToast(m); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(null), 3500); }, []);
+  const load = useCallback(async (user: Db) => { const [i, l] = [await B.listItems(user), await B.listLots(user)]; setItems(i); setLots(l); }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const o = await openAll();
+        const saved = await B.getSetting(o.user, 'settings');
+        if (saved) setSettings({ ...DEFAULTS, ...JSON.parse(saved) });
+        setLastRefresh(await B.getSetting(o.user, 'lastRefresh'));
+        await load(o.user);
+        setDbs(o);
+        if (o.moved) say(`${o.moved} cards moved from the earlier version. Please check their printings.`);
+      } catch (e: any) { setError(e?.message ?? 'The collection could not be opened.'); }
+    })();
+  }, [load, say]);
+
+  const reload = useCallback(async () => { if (dbs) { await load(dbs.user); await B.snapshot(dbs.user); } }, [dbs, load]);
+  const set: Store['set'] = useCallback((k, v) => setSettings((s) => { const n = { ...s, [k]: v }; if (dbs) void B.setSetting(dbs.user, 'settings', JSON.stringify(n)); return n; }), [dbs]);
+
+  const refresh = useCallback(async (quiet = false) => {
+    if (!dbs || busy.current) return null;
+    busy.current = true; setRefreshing({ done: 0, total: 0 });
+    try {
+      const r = await refreshAll(dbs.user, dbs.catalog, client, settings.prefer, (done, total) => setRefreshing({ done, total }));
+      if (r.updated) { const now = new Date().toISOString(); setLastRefresh(now); await B.setSetting(dbs.user, 'lastRefresh', now); }
+      await load(dbs.user);
+      if (r.hits.length) say(`${r.hits.length} wishlist ${r.hits.length === 1 ? 'card is' : 'cards are'} at your target price.`);
+      return r;
+    } catch { if (!quiet) say('Prices could not be updated. Your saved prices are unchanged.'); return null; } finally { busy.current = false; setRefreshing(null); }
+  }, [dbs, client, settings.prefer, load, say]);
+
+  // Once a day, on opening, bring prices up to date
+  const started = useRef(false);
+  useEffect(() => {
+    if (!dbs || started.current) return;
+    started.current = true;
+    if (settings.auto && items.length && (!lastRefresh || Date.now() - Date.parse(lastRefresh) > 20 * 3_600_000)) void refresh(true);
+  }, [dbs, settings.auto, items.length, lastRefresh, refresh]);
+
+  const setTab = useCallback((t: Tab) => { setStack([]); setTabRaw(t); }, []);
+  const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
+  const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
+  const portfolio = useMemo(() => summarize(items, lots), [items, lots]);
+  if (!dbs) return <>{fallback(error)}</>;
+  return <Ctx.Provider value={{ ...dbs, client, items, lots, portfolio, reload, tab, setTab, stack, push, pop, filter, setFilter, settings, set, refreshing, refresh, lastRefresh, toast, say, adding, setAdding }}>{children}</Ctx.Provider>;
+}

@@ -1,0 +1,107 @@
+import type { CatalogCard, Db, Lang, Quote } from '../core/types';
+import { bestQuote, parseLiveCard, quotesFor, type LiveCard } from '../core/prices';
+import { applyLive, addSet } from '../db/catalog';
+import { listItems, listWishes, recordQuotes, replaceManualWithQuote, snapshot } from '../db/binder';
+import type { Client } from './tcgdex';
+
+export type Prefer = 'tcgplayer' | 'cardmarket';
+const FRESH = 12 * 3_600_000;
+
+export type LiveResult = { live: LiveCard | null; fetchedAt: number | null; state: 'fresh' | 'saved' | 'missing' | 'offline' };
+
+/** Prices for a card: from the phone if recent, otherwise from TCGdex, falling back to the saved copy when offline. */
+export async function getLive(user: Db, catalog: Db, client: Client, lang: Lang, cardId: string, force = false): Promise<LiveResult> {
+  const saved = await user.getFirstAsync<{ json: string; fetchedAt: number }>('SELECT json, fetchedAt FROM card_cache WHERE cardId=? AND lang=?', [cardId, lang]);
+  if (saved && !force && Date.now() - saved.fetchedAt < FRESH) return { live: parseLiveCard(JSON.parse(saved.json)), fetchedAt: saved.fetchedAt, state: 'fresh' };
+  let raw: any;
+  try { raw = await client.card(lang, cardId); } catch {
+    return saved ? { live: parseLiveCard(JSON.parse(saved.json)), fetchedAt: saved.fetchedAt, state: 'saved' } : { live: null, fetchedAt: null, state: 'offline' };
+  }
+  if (!raw) return { live: null, fetchedAt: null, state: 'missing' };
+  const live = parseLiveCard(raw);
+  const slim = { id: raw.id, name: raw.name, rarity: raw.rarity, thirdParty: raw.thirdParty, pricing: raw.pricing, variants_detailed: raw.variants_detailed };
+  const now = Date.now();
+  await user.runAsync('INSERT INTO card_cache VALUES (?,?,?,?) ON CONFLICT DO UPDATE SET json=excluded.json, fetchedAt=excluded.fetchedAt', [cardId, lang, JSON.stringify(slim), now]);
+  await applyLive(catalog, lang, cardId, live);
+  await recordQuotes(user, { cardId, lang }, live.variants.flatMap((v) => quotesFor(v.key, live).map((quote) => ({ variantKey: v.key, quote }))));
+  return { live, fetchedAt: now, state: 'fresh' };
+}
+
+export type RefreshReport = { updated: number; kept: number; missing: number; failed: number; manual: number; hits: { name: string; price: number; currency: string }[] };
+
+/** Updates every market-priced card. Typed prices are left alone, and a price is never erased because a source had none. */
+export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: Prefer, onProgress?: (done: number, total: number) => void, force = true): Promise<RefreshReport> {
+  const items = await listItems(user);
+  const wishes = await listWishes(user);
+  const r: RefreshReport = { updated: 0, kept: 0, missing: 0, failed: 0, manual: 0, hits: [] };
+  const todo = new Map<string, { lang: Lang; cardId: string }>();
+  for (const i of items) { if (i.priceBasis === 'manual') r.manual++; else if (!i.grader) todo.set(`${i.lang}:${i.cardId}`, i); }
+  for (const w of wishes) todo.set(`${w.lang}:${w.cardId}`, w);
+  const keys = [...todo.keys()];
+  const results = new Map<string, LiveResult>();
+  let done = 0;
+  const worker = async () => {
+    for (let k = keys.shift(); k; k = keys.shift()) {
+      const c = todo.get(k)!;
+      results.set(k, await getLive(user, catalog, client, c.lang, c.cardId, force));
+      onProgress?.(++done, todo.size);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  const now = new Date().toISOString();
+  await user.withExclusiveTransactionAsync(async (tx) => {
+    for (const i of items) {
+      if (i.priceBasis === 'manual' || i.grader) continue;
+      const res = results.get(`${i.lang}:${i.cardId}`)!;
+      if (res.state === 'offline' || res.state === 'saved') { r.failed++; continue; }
+      const q = res.live ? bestQuote(quotesFor(i.variantKey, res.live), prefer) : null;
+      if (q) {
+        // The user may have typed a price while this was running; that price wins
+        await tx.runAsync(`UPDATE items SET price=?, currency=?, priceBasis='market', priceSource=?, priceUpdatedAt=?, priceCheckedAt=?, priceMissing=0 WHERE id=? AND variantKey=? AND (priceBasis IS NULL OR priceBasis != 'manual')`, [q.amount, q.currency, q.source, q.updated, now, i.id, i.variantKey]);
+        r.updated++;
+      } else {
+        await tx.runAsync('UPDATE items SET priceCheckedAt=?, priceMissing=(price IS NOT NULL) WHERE id=? AND (priceBasis IS NULL OR priceBasis != \'manual\')', [now, i.id]);
+        if (i.price !== null) r.kept++; else r.missing++;
+      }
+    }
+    for (const w of wishes) {
+      const res = results.get(`${w.lang}:${w.cardId}`)!;
+      if (!res.live) continue;
+      const qs = quotesFor(w.variantKey, res.live);
+      const q = qs.find((x) => x.currency === w.currency) ?? bestQuote(qs, prefer);
+      if (!q) continue;
+      await tx.runAsync('UPDATE wishlist SET price=?, priceCurrency=? WHERE cardId=? AND lang=? AND variantKey=?', [q.amount, q.currency, w.cardId, w.lang, w.variantKey]);
+      if (w.target !== null && w.currency === q.currency && q.amount <= w.target) r.hits.push({ name: w.name, price: q.amount, currency: q.currency });
+    }
+  });
+  await snapshot(user);
+  return r;
+}
+
+/** Goes back to the market price. The typed price stays unless a market price was actually found. */
+export async function returnToMarket(user: Db, catalog: Db, client: Client, item: { id: number; lang: Lang; cardId: string; variantKey: string }, prefer: Prefer): Promise<'done' | 'none' | 'offline'> {
+  const res = await getLive(user, catalog, client, item.lang, item.cardId, true);
+  if (res.state === 'offline' || res.state === 'saved') return 'offline';
+  const q = res.live ? bestQuote(quotesFor(item.variantKey, res.live), prefer) : null;
+  if (!q) return 'none';
+  await replaceManualWithQuote(user, item.id, q);
+  return 'done';
+}
+
+export async function checkNewSets(catalog: Db, client: Client, lang: Lang): Promise<{ sets: number; cards: number }> {
+  const known = new Map((await catalog.getAllAsync<{ id: string; n: number }>('SELECT id, n FROM sets WHERE lang=?', [lang])).map((s) => [s.id, s.n]));
+  const skip = new Set(((await catalog.getFirstAsync<{ value: string }>("SELECT value FROM meta WHERE key='digital'"))?.value ?? '').split(',').filter(Boolean));
+  let sets = 0, cards = 0;
+  for (const s of await client.sets(lang)) {
+    const total = s?.cardCount?.total ?? 0;
+    if (!s?.id || skip.has(s.id) || (known.has(s.id) && known.get(s.id)! >= total)) continue;
+    const full = await client.set(lang, s.id);
+    if (full?.serie?.id === 'tcgp') { skip.add(s.id); continue; }
+    const n = await addSet(catalog, lang, full);
+    if (n) { sets++; cards += n; }
+  }
+  await catalog.runAsync("INSERT INTO meta VALUES ('digital', ?) ON CONFLICT DO UPDATE SET value=excluded.value", [[...skip].join(',')]);
+  return { sets, cards };
+}
+
+export const quotesForCard = (card: CatalogCard, key: string, live: LiveCard | null): Quote[] => (live ? quotesFor(key, live) : []);

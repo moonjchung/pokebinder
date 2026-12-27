@@ -1,0 +1,47 @@
+import type { RawVariant, Variant } from './types';
+
+const TYPE: Record<string, string> = { normal: 'Normal', holo: 'Holo', reverse: 'Reverse Holo', metal: 'Metal', lenticular: 'Lenticular' };
+const WORD: Record<string, string> = {
+  '1st-edition': '1st Edition', 'w-promo': 'W Promo', pokeball: 'Poké Ball', masterball: 'Master Ball', greatball: 'Great Ball', ultraball: 'Ultra Ball',
+  loveball: 'Love Ball', friendball: 'Friend Ball', quickball: 'Quick Ball', duskball: 'Dusk Ball', '1999-2000-copyright': '1999-2000 Copyright', 'no-e-reader': 'No e-Reader',
+};
+const title = (s: string) => WORD[s] ?? s.split(/[-_ ]+/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+/** Stable ID made of the printing's own attributes, so TCGdex renumbering cannot orphan a saved card. */
+export function variantKey(v: RawVariant): string {
+  return [v.t, v.sub ?? '', v.size ?? '', [...(v.st ?? [])].map((s) => s.toLowerCase()).sort().join('+'), v.f ?? ''].join('|').replace(/\|+$/, '');
+}
+
+export function variantLabel(v: RawVariant): string {
+  const base = v.f ? `${title(v.f)} ${TYPE[v.t] ?? title(v.t)}` : TYPE[v.t] ?? title(v.t);
+  return [...(v.st ?? []).map((s) => title(s.toLowerCase())), v.sub ? title(v.sub) : '', v.size ? title(v.size) : '', base].filter(Boolean).join(' ');
+}
+
+export function toVariants(raw: RawVariant[]): Variant[] {
+  const seen = new Map<string, Variant>();
+  for (const v of raw) {
+    const key = variantKey(v);
+    if (!seen.has(key)) seen.set(key, { ...v, key, label: variantLabel(v) });
+  }
+  return [...seen.values()];
+}
+
+/** Offered when the catalog does not list printings. The user has to pick one. */
+export const GENERIC_VARIANTS: Variant[] = toVariants([{ t: 'normal' }, { t: 'holo' }, { t: 'reverse' }, { t: 'normal', st: ['1st-edition'] }, { t: 'holo', st: ['1st-edition'] }]);
+
+export const UNKNOWN_VARIANT = { key: 'unknown', label: 'Printing not set' };
+
+export const isFirstEdition = (v: RawVariant) => (v.st ?? []).some((s) => s.toLowerCase() === '1st-edition');
+/** How many unusual traits a printing has. 0 is the ordinary version. */
+export const oddity = (v: RawVariant) =>
+  (v.f ? 1 : 0) + (v.size && v.size !== 'standard' ? 1 : 0) + (v.sub && v.sub !== 'unlimited' ? 1 : 0) + (v.st ?? []).filter((s) => s.toLowerCase() !== '1st-edition').length;
+
+/** Maps IDs saved by the earlier prototypes (TCGplayer keys and card-level names) to current keys. */
+export function legacyVariantKey(old: string): string | null {
+  const map: Record<string, string> = {
+    normal: 'normal', holofoil: 'holo', reverseholofoil: 'reverse', '1steditionholofoil': 'holo|||1st-edition', '1steditionnormal': 'normal|||1st-edition',
+    '1stedition': 'normal|||1st-edition', unlimitedholofoil: 'holo|unlimited', unlimitednormal: 'normal|unlimited', unlimited: 'normal|unlimited', wpromo: 'normal|||w-promo',
+    pokeballreverseholofoil: 'reverse||||pokeball', masterballreverseholofoil: 'reverse||||masterball',
+  };
+  return map[old.toLowerCase().replace(/[^a-z0-9]/g, '')] ?? null;
+}

@@ -1,0 +1,4 @@
+{
+  "cli": { "requireCommit": false, "appVersionSource": "local" },
+  "build": { "preview": { "distribution": "internal", "android": { "buildType": "apk" } } }
+}

@@ -1,0 +1,227 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { open, temp, fresh, catalog, usd, eur, fakeFetch } from './helpers';
+import { migrate } from '../src/db/schema';
+import * as B from '../src/db/binder'; import * as C from '../src/db/catalog';
+import { bestQuote, parseLiveCard, quotesFor } from '../src/core/prices';
+import { readClues, type OcrLine } from '../src/core/match';
+import { parseQuery, numKey } from '../src/core/text';
+import { summarize, money, parseAmount } from '../src/core/money';
+import { parseCsv, readImport, toCsv } from '../src/core/csv';
+import { Client } from '../src/services/tcgdex';
+import { getLive, refreshAll, returnToMarket, checkNewSets } from '../src/services/pricing';
+import { buildBackup, buildCsv, matchPrinting, planImport, readBackup, restoreBackup, runImport } from '../src/services/transfer';
+
+const client = (cards: any, log?: string[]) => new Client(fakeFetch(cards, log), 0, 4, 1000, 1);
+const lines = (...t: [string, number, number?][]): OcrLine[] => t.map(([text, y, h]) => ({ text, x: 0, y, w: 100, h: h ?? 20 }));
+const cat = catalog();
+const card = async (id: string, lang: 'en' | 'ja' = 'en') => (await C.getCard(cat, lang, id))!;
+const furret = { id: 'swsh3-136', name: 'Furret', pricing: { tcgplayer: usd({ normal: 0.1, 'reverse-holofoil': 0.4 }), cardmarket: eur({ trend: 0.05, 'trend-holo': 0.3 }) },
+  variants_detailed: [{ type: 'normal', size: 'standard', variantId: 'a', thirdParty: { tcgplayer: 219333, cardmarket: 483559 }, pricing: { tcgplayer: usd({ normal: 0.1, 'reverse-holofoil': 0.4 }), cardmarket: eur({ trend: 0.05, 'trend-holo': 0.3 }) } },
+    { type: 'reverse', size: 'standard', variantId: 'b', thirdParty: { tcgplayer: 219333, cardmarket: 483559 }, pricing: { tcgplayer: usd({ normal: 0.1, 'reverse-holofoil': 0.4 }), cardmarket: eur({ trend: 0.05, 'trend-holo': 0.3 }) } }] };
+const copy = async (id: string, key: string, extra: any = {}) => { const c = await card(id); const v = c.variants.find((x) => x.key === key); return { card: c, variantKey: key, variantLabel: v?.label ?? key, condition: 'NM' as const, qty: 1, unitCost: null, costCurrency: null, ...extra }; };
+
+test('prices: each printing gets its own price from the documented nesting', () => {
+  const l = parseLiveCard(furret);
+  assert.deepEqual(quotesFor('normal', l).map((q) => [q.source, q.amount]), [['tcgplayer', 0.1], ['cardmarket', 0.05]]);
+  assert.deepEqual(quotesFor('reverse', l).map((q) => [q.source, q.amount]), [['tcgplayer', 0.4], ['cardmarket', 0.3]]);
+  assert.equal(bestQuote(quotesFor('normal', l), 'cardmarket')!.currency, 'EUR');
+});
+test('prices: special foils use their own product and never borrow the ordinary price', () => {
+  const v = (type: string, foil: string | undefined, tp: number | undefined, p?: any) => ({ type, foil, thirdParty: tp ? { tcgplayer: tp } : undefined, pricing: p ? { tcgplayer: p } : undefined });
+  const l = parseLiveCard({ id: 'x', variants_detailed: [v('normal', undefined, 1, usd({ normal: 1, 'reverse-holofoil': 2 })), v('reverse', undefined, 1, usd({ normal: 1, 'reverse-holofoil': 2 })), v('reverse', 'pokeball', 2, usd({ holofoil: 9 })), v('reverse', 'masterball', 3, usd({ holofoil: 90 })), v('holo', 'cosmos', undefined)] });
+  assert.equal(quotesFor('reverse', l)[0].amount, 2);
+  assert.equal(quotesFor('reverse||||pokeball', l)[0].amount, 9);
+  assert.equal(quotesFor('reverse||||masterball', l)[0].amount, 90);
+  assert.deepEqual(quotesFor('holo||||cosmos', l), []);
+});
+test('prices: missing market price stays missing, low and mid are never used instead', () => {
+  const l = parseLiveCard({ id: 'x', variants_detailed: [{ type: 'holo', thirdParty: { tcgplayer: 5 }, pricing: { tcgplayer: { unit: 'USD', holofoil: { lowPrice: 30, midPrice: 45, marketPrice: null } } } }] });
+  assert.deepEqual(quotesFor('holo', l), []);
+});
+test('prices: 1st edition and shadowless sharing a product stay apart', () => {
+  const p = usd({ '1st-edition-holofoil': 9000, 'unlimited-holofoil': 1200 });
+  const l = parseLiveCard({ id: 'base1-4', variants_detailed: [{ type: 'holo', subtype: 'unlimited', thirdParty: { tcgplayer: 1 }, pricing: { tcgplayer: usd({ holofoil: 400 }) } }, { type: 'holo', subtype: 'shadowless', stamp: ['1st-edition'], thirdParty: { tcgplayer: 2 }, pricing: { tcgplayer: p } }, { type: 'holo', subtype: 'shadowless', thirdParty: { tcgplayer: 2 }, pricing: { tcgplayer: p } }] });
+  assert.equal(quotesFor('holo|unlimited', l)[0].amount, 400);
+  assert.equal(quotesFor('holo|shadowless||1st-edition', l)[0].amount, 9000);
+  assert.equal(quotesFor('holo|shadowless', l)[0].amount, 1200);
+});
+test('prices: placeholder variant IDs do not collapse printings', () => {
+  const l = parseLiveCard({ id: 'x', thirdParty: { tcgplayer: 7 }, pricing: { tcgplayer: usd({ holofoil: 5, 'reverse-holofoil': 8 }) }, variants_detailed: [{ type: 'reverse', variantId: 'generated' }, { type: 'holo', variantId: 'generated' }] });
+  assert.equal(l.variants.length, 2);
+  assert.equal(quotesFor('holo', l)[0].amount, 5); assert.equal(quotesFor('reverse', l)[0].amount, 8);
+});
+
+test('search: number, set size, name, padding, Japanese by English name', async () => {
+  assert.equal(numKey('TG05'), 'TG5'); assert.equal(numKey('006'), '6'); assert.equal(numKey('100'), '100');
+  assert.deepEqual(parseQuery('Charizard 223/197'), { name: 'Charizard', num: '223', denom: '197' });
+  let r = await C.search(cat, 'Charizard 223/197', 'en'); assert.equal(r.cards.length, 1); assert.equal(r.cards[0].setName, 'Obsidian Flames');
+  r = await C.search(cat, '6/165', 'en'); assert.ok(r.cards.some((c) => c.name === 'Charizard ex')); assert.ok(r.cards.every((c) => c.official === 165));
+  r = await C.search(cat, 'charizard 223/999', 'en'); assert.ok(r.warning && r.cards.length);
+  r = await C.search(cat, 'ho-oh', 'en'); assert.ok(r.cards.length > 5 && r.cards.every((c) => /ho.oh/i.test(c.name)));
+  r = await C.search(cat, 'Porygon2', 'en'); assert.ok(r.cards.length && r.cards.every((c) => /porygon2/i.test(c.name)));
+  r = await C.search(cat, 'charizard', 'ja'); assert.ok(r.cards.length > 10 && r.cards.some((c) => c.name.includes('リザードン')));
+  r = await C.search(cat, 'リザードン', 'ja'); assert.ok(r.cards.length > 10);
+  r = await C.search(cat, "%' OR 1=1", 'en'); assert.equal(r.cards.length, 0);
+  assert.equal((await C.search(cat, '223/201', 'en')).cards.some((c) => c.official !== 201 ), (await C.search(cat, '223/201', 'en')).warning !== null);
+});
+
+test('scan: clean read is confident, wrong name is not, promo and Japanese work', async () => {
+  let m = await C.identify(cat, readClues(lines(['Stage 2', 0], ['Charizard ex', 10, 40], ['HP 330', 10], ['Burning Darkness 180+', 300], ['Illus. AKIRA EGAWA', 560], ['G OBF EN 223/197', 580])), 'en');
+  assert.equal(m.confident, true); assert.equal(m.matches[0].card.id, 'sv03-223');
+  m = await C.identify(cat, readClues(lines(['Charlzard ex', 10, 40], ['HP 330', 10], ['22З/197', 570], ['2Z3/197', 580], ['I25/197', 590])), 'en');
+  assert.equal(m.matches[0].card.name, 'Charizard ex');
+  m = await C.identify(cat, readClues(lines(['Completely Else', 10, 40], ['223/197', 580])), 'en');
+  assert.equal(m.confident, false);
+  m = await C.identify(cat, readClues(lines(['リザードンex', 10, 40], ['SV2a 006/165 RR', 580])), 'ja');
+  assert.equal(m.matches[0].card.num, '006'); assert.equal(m.matches[0].card.setId.toLowerCase(), 'sv2a');
+  m = await C.identify(cat, readClues(lines(['blurry', 10], ['nothing here', 200])), 'en'); assert.equal(m.confident, false);
+});
+test('scan: 95%+ of real cards are found from name and number, and confident answers are right', async () => {
+  const rows = await cat.getAllAsync<any>("SELECT c.id, c.name, c.num, s.official, s.abbr FROM cards c JOIN sets s ON s.lang=c.lang AND s.id=c.setId WHERE c.lang='en' AND s.release > '2003' AND s.official IS NOT NULL AND c.num GLOB '[0-9]*' ORDER BY c.id");
+  let hit = 0, n = 0, sure = 0, wrong = 0;
+  for (let i = 0; i < rows.length; i += 41) {
+    const r = rows[i]; n++;
+    const m = await C.identify(cat, readClues(lines(['Basic', 0], [r.name, 10, 40], ['90 HP', 10], [`${r.num}/${r.official}`, 580])), 'en');
+    if (m.matches[0]?.card.id === r.id) hit++;
+    if (m.confident) { sure++; if (m.matches[0].card.id !== r.id) wrong++; }
+  }
+  console.log(`   scanned ${n}: top match right ${hit}, confident ${sure}, confident but wrong ${wrong}`);
+  assert.ok(hit / n >= 0.95); assert.equal(wrong, 0);
+  // One misread character in the name, then one misread digit in the number
+  let seed = 7; const rnd = (k: number) => (seed = (seed * 48271) % 2147483647) % k; let bad = 0, found = 0, t = 0;
+  for (let i = 5; i < rows.length; i += 41) {
+    const r = rows[i]; const digit = i % 2 === 0; const at = rnd(r.name.length); t++;
+    const name = digit ? r.name : r.name.slice(0, at) + 'x' + r.name.slice(at + 1); const d = rnd(r.num.length);
+    const num = digit ? r.num.slice(0, d) + rnd(10) + r.num.slice(d + 1) : r.num;
+    const m = await C.identify(cat, readClues(lines([name, 10, 40], ['90 HP', 10], [`${num}/${r.official}`, 580])), 'en');
+    if (m.matches.some((x) => x.card.id === r.id)) found++; if (m.confident && m.matches[0].card.id !== r.id) bad++;
+  }
+  console.log(`   misread ${t}: right card offered ${found}, confident but wrong ${bad}`);
+});
+
+test('binder: repeat purchases keep their own cost', async () => {
+  const db = await fresh();
+  await B.addCopies(db, [await copy('sv03-223', 'holo', { unitCost: 50, costCurrency: 'USD' })]);
+  await B.addCopies(db, [await copy('sv03-223', 'holo', { unitCost: 80, costCurrency: 'USD', qty: 2 })]);
+  const [i] = await B.listItems(db); assert.equal(i.qty, 3);
+  await B.setManualPrice(db, i.id, { amount: 100, currency: 'USD' });
+  const p = summarize(await B.listItems(db), await B.listLots(db));
+  assert.equal(p.totals[0].cost, 210); assert.equal(p.totals[0].value, 300);
+  assert.equal(await B.changeQty(db, i.id, 1), 'ok'); assert.equal(await B.changeQty(db, i.id, -1), 'ok');
+  assert.equal(summarize(await B.listItems(db), await B.listLots(db)).totals[0].cost, 210);
+  await assert.rejects(async () => B.addCopies(db, [await copy('sv03-223', 'holo', { qty: 0.5 })]));
+  assert.equal((await B.listItems(db))[0].qty, 3);
+});
+test('binder: last copy is never removed by the minus button', async () => {
+  const db = await fresh(); const [id] = await B.addCopies(db, [await copy('sv03-223', 'holo')]);
+  assert.equal(await B.changeQty(db, id, -1), 'last'); assert.equal((await B.getItem(db, id))!.qty, 1);
+});
+test('binder: editing into an existing entry combines them and drops the wrong printing price', async () => {
+  const db = await fresh(); const q = { source: 'tcgplayer', amount: 5, currency: 'USD', low: null, updated: null };
+  const [a, b] = await B.addCopies(db, [await copy('swsh3-136', 'normal', { quote: q, unitCost: 1, costCurrency: 'USD' }), await copy('swsh3-136', 'reverse', { quote: { ...q, amount: 9 }, qty: 2 })]);
+  const id = await B.editItem(db, a, { variantKey: 'reverse', variantLabel: 'Reverse Holo', condition: 'NM', grader: '', grade: '', location: 'Box 1', notes: null });
+  assert.equal(id, b); const all = await B.listItems(db); assert.equal(all.length, 1); assert.equal(all[0].qty, 3); assert.equal(all[0].price, 9); assert.equal(all[0].location, 'Box 1');
+  await B.editItem(db, b, { variantKey: 'normal', variantLabel: 'Normal', condition: 'NM', grader: '', grade: '', location: null, notes: null });
+  assert.equal((await B.getItem(db, b))!.price, null);
+});
+test('binder: graded cards never take a raw market price', async () => {
+  const db = await fresh(); const [id] = await B.addCopies(db, [await copy('sv03-223', 'holo', { grader: 'PSA', grade: '10', quote: { source: 'tcgplayer', amount: 100, currency: 'USD', low: null, updated: null } })]);
+  assert.equal((await B.getItem(db, id))!.price, null);
+});
+
+test('refresh: updates, keeps last price when none is offered, keeps on failure, skips typed prices', async () => {
+  const db = await fresh(); const q = { source: 'tcgplayer', amount: 7, currency: 'USD', low: null, updated: null };
+  const [a, b, c, d] = await B.addCopies(db, [await copy('swsh3-136', 'reverse'), await copy('sv03-223', 'holo', { quote: q }), await copy('sv03-125', 'holo', { quote: q }), await copy('base1-4', 'holo|unlimited', { manual: { amount: 150, currency: 'USD', note: 'card show' } })]);
+  const api = { 'swsh3-136': furret, 'sv03-223': { id: 'sv03-223', name: 'Charizard ex', variants_detailed: [{ type: 'holo', thirdParty: { tcgplayer: 1 }, pricing: { tcgplayer: null, cardmarket: null } }] }, 'sv03-125': 'down' };
+  const log: string[] = []; const r = await refreshAll(db, cat, client(api, log), 'tcgplayer');
+  assert.deepEqual({ u: r.updated, k: r.kept, f: r.failed, m: r.manual }, { u: 1, k: 1, f: 1, m: 1 });
+  assert.equal((await B.getItem(db, a))!.price, 0.4);
+  const kept = (await B.getItem(db, b))!; assert.equal(kept.price, 7); assert.equal(kept.priceMissing, true);
+  assert.equal((await B.getItem(db, c))!.price, 7);
+  assert.equal((await B.getItem(db, d))!.price, 150);
+  assert.equal(log.some((u) => u.includes('base1-4')), false);
+  assert.equal((await B.priceHistory(db, 'swsh3-136', 'en', 'reverse', 'tcgplayer')).length, 1);
+  assert.equal((await B.valueHistory(db, 'USD')).length, 1);
+});
+test('typed price survives a failed or empty return to market', async () => {
+  const db = await fresh(); const [id] = await B.addCopies(db, [await copy('swsh3-136', 'reverse', { manual: { amount: 150, currency: 'USD', note: 'verified' } })]);
+  const it = async () => (await B.getItem(db, id))!;
+  assert.equal(await returnToMarket(db, cat, client({ 'swsh3-136': 'down' }), await it(), 'tcgplayer'), 'offline'); assert.equal((await it()).manualNote, 'verified');
+  assert.equal(await returnToMarket(db, cat, client({}), await it(), 'tcgplayer'), 'none'); assert.equal((await it()).price, 150);
+  assert.equal(await returnToMarket(db, cat, client({ 'swsh3-136': furret }), await it(), 'tcgplayer'), 'done'); assert.equal((await it()).price, 0.4);
+});
+test('offline: saved prices are used and nothing throws', async () => {
+  const db = await fresh(); await getLive(db, cat, client({ 'swsh3-136': furret }), 'en', 'swsh3-136');
+  const r = await getLive(db, cat, client({ 'swsh3-136': 'down' }), 'en', 'swsh3-136', true); assert.equal(r.state, 'saved'); assert.ok(r.live);
+});
+test('network: retries server trouble, not 404, and caps parallel requests', async () => {
+  let n = 0; const c = new Client((async () => new Response('{"ok":1}', { status: ++n < 3 ? 503 : 200 })) as any, 0, 4, 1000, 1); assert.deepEqual(await c.json('/x'), { ok: 1 }); assert.equal(n, 3);
+  n = 0; const c2 = new Client((async () => { n++; return new Response('', { status: 404 }); }) as any, 0, 4, 1000, 1); assert.equal(await c2.card('en', 'x'), null); assert.equal(n, 1);
+  let live = 0, max = 0; const c3 = new Client((async () => { max = Math.max(max, ++live); await new Promise((r) => setTimeout(r, 5)); live--; return new Response('{}'); }) as any, 0, 4, 1000, 1);
+  await Promise.all(Array.from({ length: 30 }, () => c3.json('/y'))); assert.equal(max, 4);
+});
+test('new sets can be added without an app update, digital sets are skipped', async () => {
+  const c2 = catalog();
+  const api = { sets: [{ id: 'zz1', name: 'New Set', cardCount: { total: 1 } }, { id: 'A9', name: 'Pocket', cardCount: { total: 5 } }], zz1: { id: 'zz1', name: 'New Set', releaseDate: '2027-02-01', serie: { id: 'zz', name: 'Z' }, cardCount: { official: 1 }, cards: [{ id: 'zz1-001', localId: '001', name: 'Testmon' }] }, A9: { id: 'A9', serie: { id: 'tcgp' }, cards: [{ id: 'A9-1', localId: '1', name: 'P' }] } };
+  assert.deepEqual(await checkNewSets(c2, client(api), 'en'), { sets: 1, cards: 1 });
+  assert.equal((await C.search(c2, 'testmon 1/1', 'en')).cards[0].setName, 'New Set');
+  assert.deepEqual(await checkNewSets(c2, client(api), 'en'), { sets: 0, cards: 0 });
+});
+
+for (const v of [0, 1, 2, 3]) test(`migration: database version ${v} moves over with nothing lost`, async () => {
+  const f = temp(); const db = open(f);
+  if (v < 2) await db.execAsync(`CREATE TABLE binder (rowId INTEGER PRIMARY KEY, cardId TEXT, name TEXT, setName TEXT, number TEXT, printing TEXT, condition TEXT, marketPrice REAL, qty INTEGER, image TEXT); INSERT INTO binder VALUES (1,'sv03-223','Charizard ex','Obsidian Flames','223/197','holofoil','DMG',70,3,''),(2,'swsh3-136','Furret','DA','136/189','weird','NM',1,2,'')`);
+  else await db.execAsync(`CREATE TABLE binder (rowId INTEGER PRIMARY KEY, cardId TEXT, language TEXT, name TEXT, setName TEXT, ${v === 2 ? 'number' : 'numberDisplay'} TEXT, ${v === 2 ? 'variant' : 'variantId'} TEXT, condition TEXT, marketPrice REAL, priceCurrency TEXT, priceSource TEXT, purchasePrice REAL, purchaseCurrency TEXT, acquiredAt TEXT, qty INTEGER);
+    INSERT INTO binder VALUES (1,'sv03-223','en','Charizard ex','Obsidian Flames','223/197','holofoil','DM',150,'USD','manual',60,'USD','2026-01-02',3),(2,'swsh3-136','en','Furret','DA','136/189','weird','NM',1,'USD','tcgdex:tcgplayer',NULL,NULL,NULL,2)`);
+  await db.execAsync(`PRAGMA user_version = ${v}`);
+  assert.equal((await migrate(db)).moved, 2); assert.equal((await migrate(db)).moved, 0);
+  const items = await B.listItems(db); const z = items.find((i) => i.cardId === 'sv03-223')!;
+  assert.equal(z.qty, 3); assert.equal(z.condition, 'DMG'); assert.equal(z.variantKey, 'holo'); assert.equal(z.num, '223'); assert.equal(z.needsReview, true);
+  assert.equal(z.price, v < 2 ? null : 150); if (v >= 2) assert.equal((await B.listLots(db, z.id))[0].unitCost, 60);
+  assert.equal(items.find((i) => i.cardId === 'swsh3-136')!.variantKey, 'unknown');
+  assert.equal((await db.getAllAsync(`SELECT * FROM binder_backup_v${v}`)).length, 2);
+});
+test('migration: a newer database is refused, a failed one leaves the old data alone', async () => {
+  const db = open(temp()); await db.execAsync('PRAGMA user_version = 9'); await assert.rejects(migrate(db), /newer version/);
+  const d2 = open(temp()); await d2.execAsync("CREATE TABLE binder (cardId TEXT, qty INTEGER, name TEXT); INSERT INTO binder VALUES ('a-1',1,'A'); CREATE TABLE binder_backup_v0 (x)");
+  await assert.rejects(migrate(d2)); assert.equal((await d2.getAllAsync('SELECT * FROM binder')).length, 1); assert.equal((await d2.getFirstAsync<any>('PRAGMA user_version')).user_version, 0);
+});
+
+test('backup: full round trip, damaged files change nothing', async () => {
+  const db = await fresh();
+  await B.addCopies(db, [await copy('sv03-223', 'holo', { unitCost: 50, costCurrency: 'USD', manual: { amount: 99, currency: 'USD', note: 'n' }, location: 'Binder 2' }), await copy('swsh3-136', 'reverse', { qty: 4 }), await copy('base1-4', 'holo|unlimited', { grader: 'PSA', grade: '9' })]);
+  const c = await card('swsh3-136'); await B.addWish(db, { cardId: c.id, lang: 'en', variantKey: 'normal', variantLabel: 'Normal', target: 1, currency: 'USD', name: c.name, setName: c.setName, num: c.num, official: c.official, setId: c.setId, serieId: c.serieId, price: null, priceCurrency: null });
+  await B.snapshot(db); const text = await buildBackup(db);
+  const d2 = await fresh(); await B.addCopies(d2, [await copy('sv03-125', 'holo')]); await restoreBackup(d2, readBackup(text));
+  const strip = (s: string) => { const o = JSON.parse(s); delete o.savedAt; o.lots.forEach((l: any) => delete l.id); return o; };
+  assert.deepEqual(strip(await buildBackup(d2)), strip(text));
+  for (const q of [0.5, 0, -1, '2']) { const o = JSON.parse(text); o.lots[0].qty = q; assert.throws(() => readBackup(JSON.stringify(o)), /Nothing was changed/); }
+  assert.throws(() => readBackup('hello')); assert.throws(() => readBackup('{"app":"other"}'));
+});
+test('csv: own export imports back exactly, formulas are defused', async () => {
+  const db = await fresh(); await B.addCopies(db, [await copy('sv03-223', 'holo', { unitCost: 50.5, costCurrency: 'USD', qty: 2, notes: '=1+1, "hi"\nx' }), await copy('swsh3-136', 'reverse', { condition: 'LP' }), await copy('base1-4', 'holo|unlimited', { grader: 'PSA', grade: '9' })]);
+  const csv = await buildCsv(db); assert.ok(csv.includes(`'=1+1`));
+  const plan = await planImport(cat, csv); assert.deepEqual([plan.copies.length, plan.unmatched.length, plan.unsure], [3, 0, 0]);
+  const d2 = await fresh(); await runImport(d2, plan); const key = (i: any) => [i.cardId, i.variantKey, i.condition, i.grader, i.grade, i.qty].join();
+  assert.deepEqual((await B.listItems(d2)).map(key).sort(), (await B.listItems(db)).map(key).sort());
+});
+test('csv: imports from another app, listing what it cannot match', async () => {
+  const csv = toCsv([['Portfolio Name', 'Category', 'Set', 'Product Name', 'Card Number', 'Rarity', 'Variance', 'Grade', 'Card Condition', 'Average Cost Paid', 'Quantity', 'Date Added'],
+    ['Main', 'Pokemon', 'Obsidian Flames', 'Charizard ex', '223/197', 'SIR', 'Holofoil', 'Ungraded', 'Near Mint', '$1,050.00', '2', '2026-02-03'], ['Main', 'Pokemon', 'Darkness Ablaze', 'Furret', '136/189', 'U', 'Reverse Holofoil', 'Ungraded', 'Lightly Played', '', '1', ''],
+    ['Main', 'Pokemon', 'Base Set', 'Charizard', '4/102', 'R', 'Holofoil', 'PSA 9', '', '500', '1', ''], ['Main', 'Magic', 'X', 'Bolt', '1', '', '', '', '', '', '1', ''], ['Main', 'Pokemon', 'X', 'Fakemon', '1/999', '', '', '', '', '', '1', ''], ['Main', 'Pokemon', 'Obsidian Flames', 'Charizard ex', '223/197', '', '', '', '', '', '1.5', '']]);
+  const p = await planImport(cat, csv);
+  assert.equal(p.copies.length, 3); assert.equal(p.copies[0].unitCost, 1050); assert.equal(p.copies[0].variantKey, 'holo'); assert.equal(p.copies[1].variantKey, 'reverse'); assert.equal(p.copies[1].condition, 'LP'); assert.equal(p.copies[2].grader, 'PSA');
+  assert.equal(p.unmatched.length, 1); assert.equal(p.problems.length, 2);
+});
+test('money: currencies stay apart, amounts parse safely', async () => {
+  const db = await fresh(); await B.addCopies(db, [await copy('sv03-223', 'holo', { manual: { amount: 100, currency: 'USD' } }), await copy('swsh3-136', 'reverse', { manual: { amount: 5000, currency: 'JPY' } })]);
+  assert.deepEqual(summarize(await B.listItems(db), []).totals.map((t) => [t.currency, t.value]).sort(), [['JPY', 5000], ['USD', 100]]);
+  assert.equal(money(1234.5, 'USD'), '$1,234.50'); assert.equal(money(5000, 'JPY'), '¥5,000'); assert.equal(money(null, 'USD'), 'No price');
+  assert.equal(parseAmount('12,50'), 12.5); assert.equal(parseAmount('$1,234.50'), 1234.5); assert.equal(parseAmount('abc'), undefined); assert.equal(parseAmount(''), null); assert.equal(parseAmount('1,200'), 1200);
+  assert.deepEqual(parseCsv('a;b\n1;"x;y"'), [['a', 'b'], ['1', 'x;y']]); assert.equal(readImport('foo\nbar').rows.length, 0);
+  assert.equal(matchPrinting('Holofoil', (await card('sv03-223')).variants)?.key, 'holo');
+});
+test('scale: 3,000 entries list and total quickly', async () => {
+  const db = await fresh(); const rows = await cat.getAllAsync<any>("SELECT id FROM cards WHERE lang='en' LIMIT 3000"); const base = await copy('sv03-223', 'holo');
+  await B.addCopies(db, rows.map((r) => ({ ...base, card: { ...base.card, id: r.id } }))); const t = Date.now(); const p = await B.snapshot(db); const ms = Date.now() - t; console.log(`   ${p.cards} cards in ${ms} ms`); assert.ok(ms < 1000);
+});

@@ -1,0 +1,101 @@
+import React, { useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { Lang } from '../core/types';
+import { imageUrl } from '../services/tcgdex';
+
+export const C = { bg: '#101418', panel: '#1A2027', raised: '#242C35', line: '#313B46', text: '#F2F4F6', dim: '#A3AFBB', accent: '#FFCB3D', onAccent: '#1D1600', up: '#5FD38D', down: '#FF8F7E', warn: '#FFB454' };
+export type IconName = React.ComponentProps<typeof Ionicons>['name'];
+export const Icon = ({ name, size = 22, color = C.text }: { name: IconName; size?: number; color?: string }) => <Ionicons name={name} size={size} color={color} />;
+
+type TP = { children: React.ReactNode; style?: any; lines?: number };
+export const T = ({ children, style, lines }: TP) => <Text style={[s.t, style]} numberOfLines={lines}>{children}</Text>;
+export const Dim = ({ children, style, lines }: TP) => <Text style={[s.dim, style]} numberOfLines={lines}>{children}</Text>;
+export const H = ({ children, style }: TP) => <Text accessibilityRole="header" style={[s.h, style]}>{children}</Text>;
+
+export function Btn({ label, onPress, kind = 'plain', icon, disabled, busy, style }: { label: string; onPress: () => void; kind?: 'main' | 'plain' | 'danger'; icon?: IconName; disabled?: boolean; busy?: boolean; style?: StyleProp<ViewStyle> }) {
+  const color = kind === 'main' ? C.onAccent : kind === 'danger' ? C.down : C.text;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!disabled, busy: !!busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [s.btn, kind === 'main' && { backgroundColor: C.accent }, (disabled || busy) && { opacity: 0.45 }, pressed && { opacity: 0.75 }, style]}>
+      {busy ? <ActivityIndicator color={color} size="small" /> : icon ? <Icon name={icon} size={19} color={color} /> : null}
+      <Text style={[s.btnT, { color }]}>{label}</Text>
+    </Pressable>
+  );
+}
+export const IconBtn = ({ name, label, onPress, color, disabled, tight }: { name: IconName; label: string; onPress: () => void; color?: string; disabled?: boolean; tight?: boolean }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.iconBtn, tight && { height: 36 }, (pressed || disabled) && { opacity: 0.5 }]}><Icon name={name} color={color} /></Pressable>
+);
+export function Chip({ label, on, onPress, tone }: { label: string; on?: boolean; onPress: () => void; tone?: string }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress} hitSlop={4} style={[s.chip, on && { backgroundColor: C.accent, borderColor: C.accent }, tone && !on ? { borderColor: tone } : null]}><Text style={[s.chipT, on && { color: C.onAccent }, tone && !on ? { color: tone } : null]}>{label}</Text></Pressable>;
+}
+export const Chips = ({ children }: { children: React.ReactNode }) => <View style={s.chips}>{children}</View>;
+export const ChipRow = ({ children }: { children: React.ReactNode }) => <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>{children}</ScrollView>;
+
+export function Field({ label, hint, style, ...p }: TextInputProps & { label: string; hint?: string }) {
+  return <View style={style as any}><Dim style={{ marginBottom: 6 }}>{label}</Dim><TextInput accessibilityLabel={label} placeholderTextColor="#7F8B97" {...p} style={s.input} />{hint ? <Dim style={{ marginTop: 5, fontSize: 13 }}>{hint}</Dim> : null}</View>;
+}
+
+export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
+  const ins = useSafeAreaInsets();
+  return (
+    <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={s.sheetWrap}>
+        <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
+        <View style={[s.sheet, { paddingBottom: ins.bottom + 12 }]}>
+          <View style={s.sheetHead}><H style={{ flex: 1 }}>{title}</H><IconBtn name="close" label="Close" onPress={onClose} /></View>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingBottom: 12 }}>{children}</ScrollView>
+          {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 10, gap: 10 }}>{footer}</View> : null}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+/** In-app confirmation, used before anything is deleted or replaced. */
+export const Confirm = ({ title, body, yes, danger, onYes, onClose }: { title: string; body: string; yes: string; danger?: boolean; onYes: () => void; onClose: () => void }) => (
+  <Sheet title={title} onClose={onClose} footer={<><Btn kind={danger ? 'danger' : 'main'} label={yes} onPress={() => { onClose(); onYes(); }} /><Btn label="Cancel" onPress={onClose} /></>}><T>{body}</T></Sheet>
+);
+
+export type Pic = { lang: Lang; serieId: string | null; setId: string; num: string; name: string };
+export function CardImage({ card, width, high, dim }: { card: Pic; width: number; high?: boolean; dim?: boolean }) {
+  const [bad, setBad] = useState(false);
+  const uri = imageUrl(card, high ? 'high' : 'low');
+  const box = { width, height: width * 1.395, borderRadius: width * 0.05, backgroundColor: C.raised };
+  if (!uri || bad) return <View accessibilityLabel={`${card.name}, no picture`} style={[box, s.noPic, dim && { opacity: 0.4 }]}><Text style={{ color: C.dim, fontSize: Math.max(10, width * 0.1), textAlign: 'center' }} numberOfLines={3}>{card.name}</Text><Text style={{ color: C.dim, fontSize: Math.max(10, width * 0.1) }}>{card.num}</Text></View>;
+  return <Image accessibilityLabel={card.name} source={{ uri }} style={[box, dim && { opacity: 0.32 }]} contentFit="cover" cachePolicy="disk" recyclingKey={uri} onError={() => setBad(true)} />;
+}
+
+export function LineChart({ points, width, height = 120, color = C.accent }: { points: { day: string; v: number }[]; width: number; height?: number; color?: string }) {
+  if (points.length < 2 || width < 40) return null;
+  const t = points.map((p) => Date.parse(p.day)); const vs = points.map((p) => p.v);
+  const lo = Math.min(...vs), hi = Math.max(...vs); const pad = 6;
+  const x = (i: number) => pad + ((t[i] - t[0]) / Math.max(1, t[t.length - 1] - t[0])) * (width - pad * 2);
+  const y = (v: number) => (hi === lo ? height / 2 : pad + (1 - (v - lo) / (hi - lo)) * (height - pad * 2));
+  const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.v).toFixed(1)}`).join(' ');
+  const last = points.length - 1;
+  return <Svg width={width} height={height}><Path d={`${d} L${x(last)} ${height} L${x(0)} ${height} Z`} fill={color} opacity={0.12} /><Path d={d} stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="round" /><Circle cx={x(last)} cy={y(vs[last])} r={4} fill={color} /></Svg>;
+}
+
+export const Bar = ({ value }: { value: number }) => <View style={s.bar}><View style={{ width: `${Math.min(100, Math.max(0, value * 100))}%`, height: '100%', backgroundColor: value >= 1 ? C.up : C.accent, borderRadius: 3 }} /></View>;
+export const Empty = ({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) => <View style={s.empty}><H>{title}</H><Dim style={{ textAlign: 'center', marginBottom: 6 }}>{body}</Dim>{children}</View>;
+export const Notice = ({ children, tone = C.warn }: { children: React.ReactNode; tone?: string }) => <View style={[s.notice, { borderLeftColor: tone }]}><Text style={s.t}>{children}</Text></View>;
+export function Top({ title, onBack, right }: { title: string; onBack?: () => void; right?: React.ReactNode }) {
+  return <View style={s.top}>{onBack ? <IconBtn name="arrow-back" label="Back" onPress={onBack} /> : null}<Text accessibilityRole="header" numberOfLines={1} style={[s.topT, !onBack && { marginLeft: 8 }]}>{title}</Text>{right}</View>;
+}
+export const Row = ({ children, onPress, label, style }: { children: React.ReactNode; onPress?: () => void; label?: string; style?: StyleProp<ViewStyle> }) =>
+  <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.raised }, style]}>{children}</Pressable>;
+
+export const s = StyleSheet.create({
+  t: { color: C.text, fontSize: 16, lineHeight: 22 }, dim: { color: C.dim, fontSize: 14, lineHeight: 19 }, h: { color: C.text, fontSize: 19, fontWeight: '700', lineHeight: 25 },
+  btn: { minHeight: 48, borderRadius: 12, backgroundColor: C.raised, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 }, btnT: { fontSize: 16, fontWeight: '600' },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  chip: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 19, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }, chipT: { color: C.text, fontSize: 14, fontWeight: '600' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  input: { minHeight: 48, borderRadius: 12, backgroundColor: C.raised, color: C.text, fontSize: 16, paddingHorizontal: 14, borderWidth: 1, borderColor: C.line },
+  sheetWrap: { flex: 1, backgroundColor: '#000000A6' }, sheet: { backgroundColor: C.panel, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' }, sheetHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, paddingVertical: 8 },
+  noPic: { alignItems: 'center', justifyContent: 'center', padding: 4, borderWidth: 1, borderColor: C.line }, bar: { height: 6, borderRadius: 3, backgroundColor: C.raised, overflow: 'hidden' },
+  empty: { alignItems: 'center', padding: 28, gap: 10 }, notice: { backgroundColor: C.raised, borderLeftWidth: 4, borderRadius: 8, padding: 12 },
+  top: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 8 }, topT: { flex: 1, color: C.text, fontSize: 22, fontWeight: '700' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
+});

@@ -1,0 +1,55 @@
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, useWindowDimensions, View } from 'react-native';
+import type { CatalogCard, Lang, Wish } from '../core/types';
+import { bestQuote, quotesFor } from '../core/prices';
+import { money, parseAmount } from '../core/money';
+import { addWish, listWishes, priceHistory, removeWish } from '../db/binder';
+import { getCard } from '../db/catalog';
+import { ebaySoldUrl } from '../services/tcgdex';
+import { useStore } from '../store';
+import { Btn, C, CardImage, Chip, Chips, Dim, Empty, Field, H, Icon, IconBtn, LineChart, Notice, Row, Sheet, T, Top } from '../ui/kit';
+import { cardNo, CurrencyChips, niceDate, openUrl, printingsOf, QuoteText, SOURCE, useLive } from '../ui/shared';
+
+export function CardScreen({ lang, id }: { lang: Lang; id: string }) {
+  const st = useStore(); const { width } = useWindowDimensions();
+  const [card, setCard] = useState<CatalogCard | null>(null); const [sel, setSel] = useState<string | null>(null);
+  const [hist, setHist] = useState<{ day: string; v: number; currency: string }[]>([]); const [wishes, setWishes] = useState<Wish[]>([]); const [wishing, setWishing] = useState(false);
+  const { res, again } = useLive(lang, id);
+  useEffect(() => { getCard(st.catalog, lang, id).then(setCard); listWishes(st.user).then(setWishes); }, [st.catalog, st.user, lang, id]);
+  const options = card ? printingsOf(card, res?.live) : []; const v = options.find((x) => x.key === sel) ?? options[0];
+  const quotes = v && res?.live ? quotesFor(v.key, res.live) : []; const best = bestQuote(quotes, st.settings.prefer);
+  useEffect(() => { if (v && best) priceHistory(st.user, id, lang, v.key, best.source).then((h) => setHist(h.map((x) => ({ day: x.day, v: x.amount, currency: x.currency })))); else setHist([]); }, [st.user, id, lang, v?.key, best?.source, res]);
+  if (!card) return <Top title="" onBack={st.pop} />;
+  const mine = st.items.filter((i) => i.cardId === id && i.lang === lang); const wish = wishes.find((w) => w.cardId === id && w.lang === lang && w.variantKey === v?.key);
+  const big = Math.min(width * 0.62, 280);
+  return <View style={{ flex: 1 }}><Top title={card.name} onBack={st.pop} right={<IconBtn name={wish ? 'heart' : 'heart-outline'} color={wish ? C.down : C.text} label={wish ? 'Remove from wishlist' : 'Add to wishlist'} onPress={async () => { if (wish) { await removeWish(st.user, wish); setWishes(await listWishes(st.user)); st.say('Removed from wishlist.'); } else setWishing(true); }} />} />
+    <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+      <View style={{ alignItems: 'center', paddingVertical: 8 }}><CardImage card={card} width={big} high /></View>
+      <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 2 }}>{card.nameEn && lang === 'ja' ? <T>{card.nameEn}</T> : null}<T>{card.setName}, {cardNo(card)}</T><Dim>{[card.rarity, card.ill ? `Art by ${card.ill}` : null].filter(Boolean).join('. ')}</Dim></View>
+      <H style={{ marginHorizontal: 16, marginTop: 20 }}>Printings and prices</H>
+      {!res ? <View style={{ flexDirection: 'row', gap: 10, padding: 16 }}><ActivityIndicator color={C.dim} /><Dim>Getting prices</Dim></View> : null}
+      {res && res.state !== 'fresh' ? <View style={{ padding: 16, gap: 10 }}><Notice>{res.state === 'saved' ? `You're offline. These prices are from ${niceDate(new Date(res.fetchedAt!).toISOString())}.` : res.state === 'missing' ? 'The price service does not have this card yet.' : 'Prices need a connection. Everything else works offline.'}</Notice><Btn label="Try again" icon="refresh" onPress={again} /></View> : null}
+      {options.map((o) => { const qs = res?.live ? quotesFor(o.key, res.live) : []; const on = o.key === v?.key; return <Row key={o.key} label={o.label} onPress={() => setSel(o.key)}><Icon name={on ? 'radio-button-on' : 'radio-button-off'} color={on ? C.accent : C.dim} size={20} /><T style={{ flex: 1 }}>{o.label}</T><View style={{ flexDirection: 'row', gap: 18 }}>{qs.length ? qs.map((q) => <QuoteText key={q.source} quote={q} />) : res ? <QuoteText quote={null} state={res.state} /> : null}</View></Row>; })}
+      {!card.variants.length && !res?.live?.variants.length ? <Dim style={{ paddingHorizontal: 16 }}>The catalog doesn't list this card's printings, so check yours before adding it.</Dim> : null}
+      {best ? <Dim style={{ paddingHorizontal: 16, marginTop: 6 }}>Market prices for raw cards. The sources don't say which condition.{best.updated ? ` Updated ${niceDate(best.updated)}.` : ''}</Dim> : null}
+      {hist.length > 1 ? <View style={{ paddingHorizontal: 16, marginTop: 16 }}><T>{v!.label}, {SOURCE[best!.source]}</T><LineChart points={hist} width={Math.min(width, 640) - 32} /><Dim>{niceDate(hist[0].day)}: {money(hist[0].v, hist[0].currency)}. Now: {money(hist[hist.length - 1].v, hist[0].currency)}.</Dim></View> : null}
+      <View style={{ padding: 16 }}><Btn icon="open-outline" label="See sold prices on eBay" onPress={() => openUrl(ebaySoldUrl({ ...card, variantLabel: v?.label }), st.say)} /></View>
+      {mine.length ? <><H style={{ marginHorizontal: 16 }}>In your binder</H>{mine.map((i) => <Row key={i.id} label={`${i.variantLabel}, ${i.qty}`} onPress={() => st.push({ name: 'item', id: i.id })}><View style={{ flex: 1 }}><T>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : i.condition}</Dim></View><T style={{ fontWeight: '700' }}>×{i.qty}</T><Icon name="chevron-forward" size={18} color={C.dim} /></Row>)}</> : null}
+    </ScrollView>
+    <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: C.line }}><Btn kind="main" icon="add" label="Add to binder" onPress={() => st.setAdding(card)} /></View>
+    {wishing && v ? <WishSheet card={card} vKey={v.key} vLabel={v.label} currency={best?.currency ?? 'USD'} price={best?.amount ?? null} onClose={() => setWishing(false)} onSaved={async () => { setWishes(await listWishes(st.user)); setWishing(false); st.say('Added to wishlist.'); }} /> : null}
+  </View>;
+}
+
+function WishSheet({ card, vKey, vLabel, currency, price, onClose, onSaved }: { card: CatalogCard; vKey: string; vLabel: string; currency: string; price: number | null; onClose: () => void; onSaved: () => void }) {
+  const st = useStore(); const [t, setT] = useState(''); const [bad, setBad] = useState(false);
+  return <Sheet title="Add to wishlist" onClose={onClose} footer={<Btn kind="main" label="Save" onPress={async () => { const n = parseAmount(t); if (n === undefined) return setBad(true); await addWish(st.user, { cardId: card.id, lang: card.lang, variantKey: vKey, variantLabel: vLabel, target: n, currency, name: card.name, setName: card.setName, num: card.num, official: card.official, setId: card.setId, serieId: card.serieId, price, priceCurrency: price === null ? null : currency }); onSaved(); }} />}>
+    <T>{card.name}, {vLabel}</T><Field label={`Tell me when it costs this or less (${currency})`} placeholder="Optional" keyboardType="decimal-pad" value={t} onChangeText={setT} hint={bad ? 'Enter a number, like 12.50.' : price ? `Now ${money(price, currency)}. Checked whenever prices update.` : 'Checked whenever prices update.'} /></Sheet>;
+}
+
+export function Wishlist() {
+  const st = useStore(); const [list, setList] = useState<Wish[] | null>(null); const load = () => listWishes(st.user).then(setList);
+  useEffect(() => { void load(); }, [st.items]);
+  return <View style={{ flex: 1 }}><Top title="Wishlist" onBack={st.pop} /><ScrollView>{list && !list.length ? <Empty title="Nothing here yet" body="Open a card and tap the heart. You can set the price you're waiting for." /> : null}
+    {list?.map((w) => { const hit = w.target !== null && w.price !== null && w.priceCurrency === w.currency && w.price <= w.target; return <Row key={w.lang + w.cardId + w.variantKey} label={w.name} onPress={() => st.push({ name: 'card', lang: w.lang, id: w.cardId })}><CardImage card={w} width={46} /><View style={{ flex: 1 }}><T lines={1}>{w.name}</T><Dim lines={1}>{w.setName}, {w.num}, {w.variantLabel}</Dim>{w.target !== null ? <Dim style={hit ? { color: C.up } : undefined}>{hit ? 'At your price of' : 'Waiting for'} {money(w.target, w.currency)}</Dim> : null}</View><T style={{ fontWeight: '700' }}>{money(w.price, w.priceCurrency)}</T><IconBtn name="close" label={`Remove ${w.name}`} onPress={async () => { await removeWish(st.user, w); await load(); }} /></Row>; })}</ScrollView></View>;
+}

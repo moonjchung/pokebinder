@@ -1,0 +1,28 @@
+name: Build Android app
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: android
+      - run: cp android/app/build/outputs/apk/release/app-release.apk PokeBinder.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: PokeBinder, path: PokeBinder.apk }
+      - name: Publish the download
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "build-${{ github.run_number }}" PokeBinder.apk --title "PokéBinder build ${{ github.run_number }}" --notes "Open this page on your phone and tap PokeBinder.apk to install."
