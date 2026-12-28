@@ -1,5 +1,5 @@
 name: Binder grid test
-on: { push: { branches: [binder-grid, trade-home] }, workflow_dispatch: }
+on: { push: { branches: [binder-grid, trade-home, trash-top] }, workflow_dispatch: }
 permissions: { contents: write }
 jobs:
   grid:

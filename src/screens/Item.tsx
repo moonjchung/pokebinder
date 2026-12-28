@@ -10,7 +10,7 @@ import { findVariant } from '../core/variants';
 import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
 import { CheckHistory, fillFromMarket } from '../ui/checks';
-import { Btn, C, CardImage, Chip, Chips, Confirm, Dim, Field, H, Icon, Notice, Row, Sheet, T, Top } from '../ui/kit';
+import { Btn, C, CardImage, Chip, Chips, Confirm, Dim, Field, H, Icon, IconBtn, Notice, Row, Sheet, T, Top } from '../ui/kit';
 import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, PrintingChips, printingsOf, SOURCE, Stepper, useLive } from '../ui/shared';
 
 export function ItemScreen({ id }: { id: number }) {
@@ -23,7 +23,7 @@ export function ItemScreen({ id }: { id: number }) {
   const market = async () => { setBusy(true); const r = await returnToMarket(st.user, st.catalog, st.client, i, st.settings.prefer).catch(() => 'offline' as const); await st.reload(); setBusy(false); st.say(r === 'done' ? 'Now using the market price.' : r === 'none' ? 'There is no market price for this printing, so your price stays.' : 'Could not reach the price service, so your price stays.'); };
   const printed = i.variantKey !== 'unknown';
   const look = (source: CheckSource, url: string) => (printed ? st.startCheck({ source, cardId: i.cardId, lang: i.lang, name: i.name, printings: [{ key: i.variantKey, label: i.variantLabel }], variantKey: i.variantKey, condition: i.condition, grader: i.grader, grade: i.grade }, url) : openUrl(url, st.say));
-  return <View style={{ flex: 1 }}><Top title={i.name} onBack={st.pop} />
+  return <View style={{ flex: 1 }}><Top title={i.name} onBack={st.pop} right={<IconBtn name="trash-outline" color={C.down} label="Remove from binder" onPress={() => setOpen('delete')} />} />
     <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
       <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 16 }}><CardImage card={i} width={130} high /><View style={{ flex: 1, gap: 3 }}>{i.lang === 'ja' && i.nameEn ? <T>{i.nameEn}</T> : null}<T>{i.setName}</T><Dim>{cardNo(i)}</Dim><T style={{ marginTop: 6 }}>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]}</Dim>{i.location ? <Dim>Kept in {i.location}</Dim> : null}<T style={{ fontSize: 26, lineHeight: 34, fontWeight: '800', marginTop: 6 }}>{money(i.price, i.currency)}</T>{i.qty > 1 && i.price !== null ? <Dim>{money(i.price * i.qty, i.currency)} for {i.qty}</Dim> : null}{i.priceSource ? <Dim>{SOURCE[i.priceSource]}{i.priceUpdatedAt ? `, ${niceDate(i.priceUpdatedAt)}` : ''}</Dim> : null}</View></View>
       <View style={{ padding: 16, gap: 10 }}>
@@ -44,7 +44,7 @@ export function ItemScreen({ id }: { id: number }) {
       {printed ? <CheckHistory cardId={i.cardId} lang={i.lang} variantKey={i.variantKey} /> : null}
       <H style={{ marginHorizontal: 16 }}>Purchases</H>{profit !== null ? <T style={{ marginHorizontal: 16, color: profit >= 0 ? C.up : C.down }}>{signed(profit, i.currency!)} on {money(cost, i.currency)} spent</T> : null}
       {lots.map((l) => <Row key={l.id} label="Edit purchase" onPress={() => setLot(l)}><View style={{ flex: 1 }}><T>{l.unitCost === null ? 'Cost not recorded' : `${money(l.unitCost, l.currency)} each`}</T><Dim>{l.acquiredAt ? niceDate(l.acquiredAt) : 'No date'}</Dim></View><T style={{ fontWeight: '700' }}>×{l.qty}</T><Icon name="chevron-forward" size={18} color={C.dim} /></Row>)}
-      <View style={{ padding: 16, gap: 10 }}><Btn icon="add" label="Add a purchase" onPress={() => setLot('new')} /><Btn icon="information-circle-outline" label="Card details" onPress={() => st.push({ name: 'card', lang: i.lang, id: i.cardId })} /><Btn kind="danger" icon="trash-outline" label="Remove from binder" onPress={() => setOpen('delete')} /></View>
+      <View style={{ padding: 16, gap: 10 }}><Btn icon="add" label="Add a purchase" onPress={() => setLot('new')} /><Btn icon="information-circle-outline" label="Card details" onPress={() => st.push({ name: 'card', lang: i.lang, id: i.cardId })} /></View>
     </ScrollView>
     {open === 'price' ? <PriceSheet item={i} onClose={() => setOpen(null)} /> : null}{open === 'edit' ? <EditSheet item={i} onClose={() => setOpen(null)} /> : null}{lot ? <LotSheet item={i} lot={lot === 'new' ? null : lot} only={lots.length === 1} onClose={() => setLot(null)} /> : null}
     {open === 'delete' ? <Confirm title={`Remove ${i.name}?`} body={`${i.qty === 1 ? 'This card' : `All ${i.qty} copies`} will be removed, with purchase records and notes.`} yes="Remove" danger onClose={() => setOpen(null)} onYes={async () => { await removeItem(st.user, i.id); await st.reload(); st.say(`${i.name} removed.`); }} /> : null}

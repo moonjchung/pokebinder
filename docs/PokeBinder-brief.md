@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 28, 2026, for version 1.5.1. This replaces the earlier brief and its v4 fix list.
+Updated December 28, 2026, for version 1.5.2. This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -69,6 +69,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 - On an Android 14 emulator, a build of the same code opened in about a second, searched offline, loaded a live TCGplayer price, a live Cardmarket price and the card picture, saved a card, kept it after a restart, ran the camera screen and exported a CSV. No crashes.
 - Version 1.1.0, same emulator: Bounsweet 18/149 and Torracat 25/149 offer Normal and Reverse Holo with separate live prices, and the scan banner and sound play.
 - Picture matching, on simulated photos of real card pictures, one frame each: the right card was offered in 98% at normal distance, 92% with strong motion blur, 85% with heavy glare, 76% when the card fills 30% of the frame's width, and 43% at 22%. Of 2,416 clear matches 2 were wrong, before the check that several frames agree. 400 empty tables gave no matches.
+- Version 1.5.2 on the emulator: the trash can at the top of a card's page asked first, Cancel kept the card, and Remove took it out.
 - Version 1.5.1 on the emulator: the trade calculator opened from Home, kept its trade after closing, and Back returned to Home.
 - Version 1.5.0 on the emulator: the Binder opened as a grid for an updated app, with search, sorting, graded and unpriced cards, and the list choice was remembered. No crashes.
 - Version 1.4.0 on the emulator: a binder of 60 cards updated on start and carried on after the app opened, a second start fetched nothing, an offline start kept every price, and skipping worked. No crashes.
