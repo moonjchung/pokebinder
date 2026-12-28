@@ -345,6 +345,6 @@ test('opening the app: changing the price source takes effect, and offline gives
   const db = await fresh(); const [a] = await B.addCopies(db, [await copy('swsh3-136', 'normal')]); await refreshAll(db, cat, client({ 'swsh3-136': furret }), 'tcgplayer', undefined, false);
   await refreshAll(db, cat, client({ 'swsh3-136': furret }), 'cardmarket', undefined, false); assert.equal((await B.getItem(db, a))!.currency, 'EUR'); const price = (await B.getItem(db, a))!.price;
   const ids = (await cat.getAllAsync<{ id: string }>("SELECT id FROM cards WHERE lang='en' AND id LIKE 'sm1-%' LIMIT 60")).map((r) => r.id); for (const id of ids) await B.addCopies(db, [await copy(id, 'normal')]);
-  await db.runAsync('UPDATE card_cache SET fetchedAt = 0'); let tries = 0; const { Client } = await import('../src/services/tcgdex'); const off = new Client((async () => { tries++; throw new TypeError('offline'); }) as any, 0, 4, 1000, 1);
-  const r = await refreshAll(db, cat, off, 'cardmarket', undefined, false); assert.ok(tries <= 24, `${tries} tries`); assert.equal(r.failed, 61); assert.equal((await B.getItem(db, a))!.price, price);
+  await db.runAsync('UPDATE card_cache SET fetchedAt = 0'); let tries = 0, first = 0; const { Client } = await import('../src/services/tcgdex'); const off = new Client((async () => { tries++; throw new TypeError('offline'); }) as any, 0, 4, 1000, 1);
+  const r = await refreshAll(db, cat, off, 'cardmarket', undefined, false, () => { first ||= tries; }); assert.ok(first > 0 && first <= 12, `told after ${first}`); assert.ok(tries <= 24, `${tries} tries`); assert.equal(r.failed, 61); assert.equal((await B.getItem(db, a))!.price, price);
 });

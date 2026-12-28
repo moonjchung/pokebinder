@@ -35,7 +35,7 @@ export type RefreshReport = { updated: number; kept: number; missing: number; fa
  * With `all` off, cards checked in the last 12 hours are skipped, which keeps opening the app quick.
  * Gives up after a run of failures, so being offline doesn't mean trying every card.
  */
-export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: Prefer, onProgress?: (done: number, total: number) => void, all = true): Promise<RefreshReport> {
+export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: Prefer, onProgress?: (done: number, total: number) => void, all = true, onLost?: () => void): Promise<RefreshReport> {
   const items = await listItems(user);
   const wishes = await listWishes(user);
   const r: RefreshReport = { updated: 0, kept: 0, missing: 0, failed: 0, manual: 0, fetched: 0, hits: [] };
@@ -57,7 +57,7 @@ export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: 
       const c = todo.get(k)!;
       const res = await getLive(user, catalog, client, c.lang, c.cardId, all);
       results.set(k, res);
-      if (res.state === 'offline' || res.state === 'saved') lost++; else { lost = 0; if (res.state === 'missing' || res.fetchedAt! >= began) r.fetched++; }
+      if (res.state === 'offline' || res.state === 'saved') { lost++; onLost?.(); } else { lost = 0; if (res.state === 'missing' || res.fetchedAt! >= began) r.fetched++; }
       onProgress?.(++done, todo.size);
     }
   };

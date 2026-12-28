@@ -33,7 +33,7 @@ if sql('SELECT max(fetchedAt) FROM card_cache') != before: fails.append('second 
 own()
 # Offline with old prices
 sh('shell', 'am', 'force-stop', APP); sql('UPDATE card_cache SET fetchedAt=0'); own(); total = sql('SELECT sum(price) FROM items'); sh('shell', 'cmd', 'connectivity', 'airplane-mode', 'enable'); time.sleep(3)
-record_start('offline'); see('Most valuable', 'offline start opens'); shot('offline')
+record_start('offline'); start(); print('OFFLINE START', until_home()); see('Most valuable', 'offline start opens'); shot('offline')
 if sql('SELECT sum(price) FROM items') != total: fails.append('offline start changed prices')
 own(); sh('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable'); time.sleep(8)
 # Skipping

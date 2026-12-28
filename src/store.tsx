@@ -30,7 +30,7 @@ type Store = {
   tab: Tab; setTab: (t: Tab) => void; stack: Route[]; push: (r: Route) => void; pop: () => void;
   filter: BinderFilter; setFilter: (f: BinderFilter) => void;
   settings: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
-  refreshing: { done: number; total: number } | null; refresh: (quiet?: boolean, all?: boolean) => Promise<RefreshReport | null>; lastRefresh: string | null;
+  refreshing: { done: number; total: number } | null; refresh: (quiet?: boolean, all?: boolean, onLost?: () => void) => Promise<RefreshReport | null>; lastRefresh: string | null;
   launching: boolean;
   toast: string | null; say: (m: string) => void;
   adding: CatalogCard | null; setAdding: (c: CatalogCard | null) => void;
@@ -103,11 +103,11 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
     return () => sub.remove();
   }, []);
 
-  const refresh = useCallback(async (quiet = false, all = true) => {
+  const refresh = useCallback(async (quiet = false, all = true, onLost?: () => void) => {
     if (!dbs || busy.current) return null;
     busy.current = true; setRefreshing({ done: 0, total: 0 }); let shown = 0;
     try {
-      const r = await refreshAll(dbs.user, dbs.catalog, client, settings.prefer, (done, total) => { const now = Date.now(); if (done < total && now - shown < 100) return; shown = now; setRefreshing({ done, total }); }, all);
+      const r = await refreshAll(dbs.user, dbs.catalog, client, settings.prefer, (done, total) => { const now = Date.now(); if (done < total && now - shown < 100) return; shown = now; setRefreshing({ done, total }); }, all, onLost);
       if (r.fetched) { const now = new Date().toISOString(); setLastRefresh(now); await B.setSetting(dbs.user, 'lastRefresh', now); }
       await load(dbs.user);
       if (r.hits.length) say(`${r.hits.length} wishlist ${r.hits.length === 1 ? 'card is' : 'cards are'} at your target price.`);
@@ -120,7 +120,8 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
   useEffect(() => {
     if (!dbs || started.current) return;
     started.current = true;
-    const work = settings.auto ? refresh(true, false) : Promise.resolve(null);
+    // No connection means nothing to wait for
+    const work = new Promise<void>((done) => { if (settings.auto) void refresh(true, false, done).finally(done); else done(); });
     const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, ms)));
     void Promise.race([work, wait(LAUNCH_LIMIT)]).then(() => wait(LAUNCH_LEAST - (Date.now() - opened.current))).then(() => setLaunching(false));
   }, [dbs, settings.auto, refresh]);
