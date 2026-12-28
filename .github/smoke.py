@@ -1,3 +1,4 @@
+# camera feed test
 import subprocess, time, re, os, sys
 os.makedirs('smoke', exist_ok=True); n = 0; fails = []
 def sh(*a): return subprocess.run(['adb', *a], capture_output=True, text=True, errors='replace').stdout

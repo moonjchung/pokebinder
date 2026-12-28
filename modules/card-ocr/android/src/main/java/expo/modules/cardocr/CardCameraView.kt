@@ -11,6 +11,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.Size
 import android.view.View
+import android.view.ViewGroup
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
@@ -68,22 +69,24 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     set(v) { field = v; outline.found = v; outline.postInvalidate() }
 
   init {
+    // The video surface is added late, and React Native would never lay it out (expo-camera does the same)
+    preview.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+      override fun onChildViewRemoved(parent: View?, child: View?) = Unit
+      override fun onChildViewAdded(parent: View?, child: View?) = fit()
+    })
     addView(preview)
     addView(outline)
   }
 
-  override fun onMeasure(w: Int, h: Int) {
-    super.onMeasure(w, h)
-    val ew = MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY)
-    val eh = MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY)
-    preview.measure(ew, eh)
-    outline.measure(ew, eh)
+  private fun fit() {
+    if (width == 0 || height == 0) return
+    for (child in listOf(preview, outline)) {
+      child.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+      child.layout(0, 0, width, height)
+    }
   }
 
-  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-    preview.layout(0, 0, r - l, b - t)
-    outline.layout(0, 0, r - l, b - t)
-  }
+  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) = fit()
 
   /** The fingerprint file is read once for the life of the app. */
   fun fingerprints(uri: String?) {
