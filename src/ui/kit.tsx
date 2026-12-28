@@ -8,7 +8,7 @@ import type { Lang } from '../core/types';
 import { imageUrl } from '../services/tcgdex';
 
 // Dark navy, with the gold, teal, cream and coral of the binder on the loading page
-export const C = { bg: '#0D1524', panel: '#142036', raised: '#1F2F4A', line: '#34466A', text: '#F6EFDC', dim: '#AAB6CC', accent: '#E9B949', onAccent: '#1A1405', up: '#8FD0AF', down: '#F0937F', warn: '#F2A65A', cover: '#17383A', spine: '#2F7D72' };
+export const C = { bg: '#0D1524', panel: '#142036', raised: '#1F2F4A', line: '#34466A', text: '#F6EFDC', dim: '#AAB6CC', accent: '#E9B949', onAccent: '#1A1405', up: '#8FD0AF', down: '#F0937F', warn: '#F2A65A', cover: '#17383A', coverRaised: '#245052', spine: '#2F7D72' };
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export const Icon = ({ name, size = 22, color = C.text }: { name: IconName; size?: number; color?: string }) => <Ionicons name={name} size={size} color={color} />;
 
@@ -91,6 +91,10 @@ export function Top({ title, onBack, right }: { title: string; onBack?: () => vo
 }
 export const Row = ({ children, onPress, label, style }: { children: React.ReactNode; onPress?: () => void; label?: string; style?: StyleProp<ViewStyle> }) =>
   <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.raised }, style]}>{children}</Pressable>;
+
+/** A titled block of rows, with an optional action beside the title. */
+export const Panel = ({ title, action, actionLabel, onAction, style, children }: { title: string; action?: string; actionLabel?: string; onAction?: () => void; style?: StyleProp<ViewStyle>; children: React.ReactNode }) =>
+  <View style={[{ backgroundColor: C.panel, borderRadius: 16, overflow: 'hidden', paddingBottom: 6 }, style]}><View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingLeft: 16 }}><H style={{ flex: 1 }}>{title}</H>{action ? <Pressable accessibilityRole="button" accessibilityLabel={actionLabel ?? action} onPress={onAction} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, paddingHorizontal: 16 }, pressed && { opacity: 0.6 }]}><Icon name="add" size={20} color={C.accent} /><T style={{ color: C.accent, fontWeight: '700' }}>{action}</T></Pressable> : null}</View>{children}</View>;
 
 export const s = StyleSheet.create({
   t: { color: C.text, fontSize: 16, lineHeight: 22 }, dim: { color: C.dim, fontSize: 14, lineHeight: 19 }, h: { color: C.text, fontSize: 19, fontWeight: '700', lineHeight: 25 },

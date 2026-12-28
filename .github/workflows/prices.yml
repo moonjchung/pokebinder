@@ -1,5 +1,5 @@
 name: Price look-up test
-on: { push: { branches: [price-checks] }, workflow_dispatch: }
+on: { push: { branches: [price-checks, trash-top] }, workflow_dispatch: }
 permissions: { contents: write }
 jobs:
   prices:
@@ -29,6 +29,6 @@ jobs:
       - if: always()
         run: |
           mkdir -p smoke && cp prices.txt smoke/ || true
-          cd smoke && git init -q -b smoke-results && git add -A
+          cd smoke && git init -q -b price-results && git add -A
           git -c user.name=smoke -c user.email=noreply@github.com commit -qm "Price look-up test results"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" smoke-results
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" price-results

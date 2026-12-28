@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 28, 2026, for version 1.5.1. This replaces the earlier brief and its v4 fix list.
+Updated December 28, 2026, for version 1.6.0. This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -11,6 +11,7 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 - **Scan:** watches live video, snaps an outline to the card at any angle, and matches its picture against 27,790 stored fingerprints. It needs no connection. Two or three frames must agree. When cards share the same art, the printed number decides, and if that can't be read the app asks. A white flash, a shutter sound and a green "Scanned" banner confirm each card. The sound can be turned off on the Scan screen and stays quiet when the phone is on silent or vibrate. The queue is reviewed before saving.
 - **Browse:** 35,160 English and Japanese cards offline. Japanese cards can be found by English Pokémon name. Set pages show what is owned and missing.
 - **Prices:** TCGplayer (USD) and Cardmarket (EUR) through TCGdex, for the exact printing. Price history builds up on the phone from the first day of use.
+- **Card page:** a large picture with the card's details, a price panel with eBay and TCGplayer blocks, then purchases and prices found. Card details and the trash can are at the top, and removing always asks first.
 - **Prices by condition:** no free source gives these without a key, so the user looks them up. "See prices on TCGplayer" opens the card's own page set to its printing and condition, and "See sold prices on eBay" opens a sold search. On return the app asks what was found. Saving or skipping are both fine. Each answer is kept with its condition or grade, source and date.
 - **Binder:** grid or list, conditions, graded cards, storage location, notes, and a separate record for every purchase. It opens as a grid (three across on a phone) and remembers a switch to the list. Under each picture: price, a colored condition or grade badge, and the printing. The art is never covered except by a count for duplicates and a mark on cards to check. "market" next to a price means a played card only has the general market price.
 - **Home:** value, profit or loss, value over time, biggest movers, cards to check.
@@ -69,6 +70,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 - On an Android 14 emulator, a build of the same code opened in about a second, searched offline, loaded a live TCGplayer price, a live Cardmarket price and the card picture, saved a card, kept it after a restart, ran the camera screen and exported a CSV. No crashes.
 - Version 1.1.0, same emulator: Bounsweet 18/149 and Torracat 25/149 offer Normal and Reverse Holo with separate live prices, and the scan banner and sound play.
 - Picture matching, on simulated photos of real card pictures, one frame each: the right card was offered in 98% at normal distance, 92% with strong motion blur, 85% with heavy glare, 76% when the card fills 30% of the frame's width, and 43% at 22%. Of 2,416 clear matches 2 were wrong, before the check that several frames agree. 400 empty tables gave no matches.
+- Version 1.6.0 on the emulator: the new card page with raw, graded, unpriced and unchecked cards, and a price look-up from its blocks. The trash can at the top of a card's page asked first, Cancel kept the card, and Remove took it out.
 - Version 1.5.1 on the emulator: the trade calculator opened from Home, kept its trade after closing, and Back returned to Home.
 - Version 1.5.0 on the emulator: the Binder opened as a grid for an updated app, with search, sorting, graded and unpriced cards, and the list choice was remembered. No crashes.
 - Version 1.4.0 on the emulator: a binder of 60 cards updated on start and carried on after the app opened, a second start fetched nothing, an offline start kept every price, and skipping worked. No crashes.
