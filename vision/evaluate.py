@@ -19,6 +19,7 @@ def trial(a):
 def empty(k):
     r = np.random.default_rng(k + 5); im = np.clip(pbv.background(r, 720, 1280, ['plain', 'wood', 'white', 'mess'][k % 4]), 0, 255).astype(np.uint8); n, q, idx, d = pbv.scan(im, k % 2); return dict(case='empty', id='', lang=k % 2, ms=0, hits=[[ROWS[j][1], round(float(x), 4)] for j, x in zip(idx, d)])
 if __name__ == '__main__':
+    mp.set_start_method('fork')
     with mp.Pool() as p: ROWS = [x for x in p.imap(fp, files, 64) if x]
     b = pbv.pack(ROWS); open('results/fingerprints.bin', 'wb').write(b); pbv.load(b); print(len(files), 'pictures,', len(ROWS), 'fingerprints,', len(b), 'bytes', flush=True)
     r = np.random.default_rng(3); N = int(os.environ.get('N', 300)); jobs = [(c, k, int(r.integers(len(files)))) for c in CASES for k in range(N)]
