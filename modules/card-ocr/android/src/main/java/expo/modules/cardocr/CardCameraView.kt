@@ -279,7 +279,7 @@ private class Outline(context: Context) : View(context) {
     path.moveTo(q[0], q[1])
     for (i in 1..3) path.lineTo(q[2 * i], q[2 * i + 1])
     path.close()
-    val c = if (found) Color.rgb(95, 211, 141) else Color.rgb(255, 203, 61)
+    val c = if (found) Color.rgb(143, 208, 175) else Color.rgb(233, 185, 73)
     fill.color = Color.argb(40, Color.red(c), Color.green(c), Color.blue(c))
     line.color = c
     canvas.drawPath(path, fill)

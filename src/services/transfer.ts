@@ -18,7 +18,7 @@ export async function buildCsv(db: Db): Promise<string> {
 export async function buildBackup(db: Db): Promise<string> {
   return JSON.stringify({ app: 'pokebinder', version: 5, savedAt: new Date().toISOString(), items: await listItems(db), lots: await listLots(db), wishlist: await listWishes(db),
     prices: await db.getAllAsync('SELECT * FROM price_history'), values: await db.getAllAsync('SELECT * FROM value_history'), checks: await db.getAllAsync('SELECT cardId, lang, variantKey, condition, grader, grade, source, amount, currency, checkedAt, used FROM checks ORDER BY id'),
-    settings: await db.getAllAsync("SELECT * FROM settings WHERE key != 'pendingCheck'") });
+    settings: await db.getAllAsync("SELECT * FROM settings WHERE key NOT IN ('pendingCheck', 'pricedWith')") });
 }
 
 export type Backup = { savedAt: string; items: Item[]; lots: Lot[]; wishlist: Wish[]; prices: any[]; values: any[]; checks: any[]; settings: any[] };
