@@ -32,6 +32,16 @@ class CardOcrModule : Module() {
         .addOnFailureListener { e -> promise.reject("ERR_CARD_OCR", e.message ?: "Text recognition failed", e) }
     }
 
+    View(CardCameraView::class) {
+      Events("onScan", "onText", "onReady", "onProblem")
+      Prop("running") { view: CardCameraView, on: Boolean -> view.running = on }
+      Prop("japanese") { view: CardCameraView, on: Boolean -> view.japanese = on }
+      Prop("torch") { view: CardCameraView, on: Boolean -> view.torch = on }
+      Prop("found") { view: CardCameraView, on: Boolean -> view.found = on }
+      Prop("fingerprints") { view: CardCameraView, uri: String? -> view.fingerprints(uri) }
+      OnViewDestroys { view: CardCameraView -> view.release() }
+    }
+
     OnDestroy {
       latin?.close()
       japanese?.close()

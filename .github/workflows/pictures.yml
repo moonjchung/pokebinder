@@ -1,0 +1,17 @@
+name: Collect pictures
+on:
+  push: { branches: [picture-scan], paths: ['vision/fetch.py', '.github/workflows/pictures.yml'] }
+  workflow_dispatch:
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: pics, key: "pics-${{ github.run_id }}", restore-keys: pics- }
+      - run: python3 vision/fetch.py
+      - if: always()
+        uses: actions/cache/save@v4
+        with: { path: pics, key: "pics-${{ github.run_id }}" }
+      - run: for l in en ja; do echo $l $(ls pics/$l | grep -c 'webp$') pictures, $(ls pics/$l | grep -c none) without; done; du -sh pics

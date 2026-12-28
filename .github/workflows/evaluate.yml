@@ -1,0 +1,19 @@
+name: Test picture matching
+on:
+  push: { branches: [picture-scan], paths: ['vision/evaluate.py', 'vision/pbv.py', '.github/workflows/evaluate.yml'] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: pics, key: none, restore-keys: pics- }
+      - run: pip install -q opencv-python-headless numpy
+      - run: python3 vision/evaluate.py 2>&1 | tee /tmp/log.txt; mv /tmp/log.txt results/
+      - run: |
+          cd results && git init -q -b picture-results && git add -A
+          git -c user.name=test -c user.email=noreply@github.com commit -qm "Picture matching results"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" picture-results

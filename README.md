@@ -29,7 +29,9 @@ Builds made one way may not install over builds made another way, because they a
 - `src/db` the collection database, its migrations, and the card catalog
 - `src/services` TCGdex, price updates, backup and import
 - `src/screens`, `src/ui` what you see
-- `modules/card-ocr` reads card text with ML Kit, on the phone
+- `modules/card-ocr` live camera, card finder, picture matcher and text reader, all on the phone
+- `assets/fingerprints.bin` picture fingerprints, no pictures
+- `vision` tests and tools for the picture matcher
 - `assets/catalog.db` 35,160 cards, built from the TCGdex database
 
 ## Refresh the built-in card list
