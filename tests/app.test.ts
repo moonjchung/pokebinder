@@ -330,3 +330,21 @@ test('links: TCGplayer opens the exact card, printing and condition, or searches
   assert.match(tcgplayerUrl(special, 'reverse||||pokeball', 'DMG'), /search\/pokemon\/product\?productLineName=pokemon&q=Furret%20136%2F189$/, 'a special foil never opens the ordinary page');
   assert.match(tcgplayerUrl({ ...c, variants: [], tp: null }, 'normal'), /search/);
 });
+
+test('opening the app: only cards not checked in 12 hours are fetched, and dates stay true', async () => {
+  const db = await fresh(); const api = { 'swsh3-136': furret }; const [a, , typed] = await B.addCopies(db, [await copy('swsh3-136', 'normal'), await copy('swsh3-136', 'reverse', { grader: 'PSA', grade: '9' }), await copy('swsh3-136', 'reverse', { manual: { amount: 9, currency: 'USD' } })]);
+  const log: string[] = []; const c = client(api, log); const start = async () => { log.length = 0; const r = await refreshAll(db, cat, c, 'tcgplayer', undefined, false); return [r.fetched, log.length]; };
+  assert.deepEqual(await start(), [1, 1]); const i = (await B.getItem(db, a))!; assert.equal(i.price, 0.1);
+  assert.deepEqual(await start(), [0, 0]); assert.equal((await B.getItem(db, a))!.priceCheckedAt, i.priceCheckedAt, 'a skipped card is not marked as checked');
+  await db.runAsync('UPDATE card_cache SET fetchedAt = fetchedAt - ?', [13 * 3_600_000]); assert.deepEqual(await start(), [1, 1]); assert.equal((await B.getItem(db, typed))!.price, 9);
+  assert.equal((await refreshAll(db, cat, c, 'tcgplayer')).fetched, 1, 'the button always checks');
+  const [n] = await B.addCopies(db, [await copy('swsh3-136', 'reverse')]); if ((await B.getItem(db, n))!.priceBasis !== 'manual') assert.fail('merged with the typed entry');
+  const [lp] = await B.addCopies(db, [await copy('swsh3-136', 'reverse', { condition: 'LP' })]); await start(); assert.equal(log.length, 0); assert.equal((await B.getItem(db, lp))!.price, 0.4, 'a never-priced card is filled from the saved prices');
+});
+test('opening the app: changing the price source takes effect, and offline gives up quickly without losing prices', async () => {
+  const db = await fresh(); const [a] = await B.addCopies(db, [await copy('swsh3-136', 'normal')]); await refreshAll(db, cat, client({ 'swsh3-136': furret }), 'tcgplayer', undefined, false);
+  await refreshAll(db, cat, client({ 'swsh3-136': furret }), 'cardmarket', undefined, false); assert.equal((await B.getItem(db, a))!.currency, 'EUR'); const price = (await B.getItem(db, a))!.price;
+  const ids = (await cat.getAllAsync<{ id: string }>("SELECT id FROM cards WHERE lang='en' AND id LIKE 'sm1-%' LIMIT 60")).map((r) => r.id); for (const id of ids) await B.addCopies(db, [await copy(id, 'normal')]);
+  await db.runAsync('UPDATE card_cache SET fetchedAt = 0'); let tries = 0; const { Client } = await import('../src/services/tcgdex'); const off = new Client((async () => { tries++; throw new TypeError('offline'); }) as any, 0, 4, 1000, 1);
+  const r = await refreshAll(db, cat, off, 'cardmarket', undefined, false); assert.ok(tries <= 24, `${tries} tries`); assert.equal(r.failed, 61); assert.equal((await B.getItem(db, a))!.price, price);
+});

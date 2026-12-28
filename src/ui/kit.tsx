@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Lang } from '../core/types';
 import { imageUrl } from '../services/tcgdex';
 
-export const C = { bg: '#101418', panel: '#1A2027', raised: '#242C35', line: '#313B46', text: '#F2F4F6', dim: '#A3AFBB', accent: '#FFCB3D', onAccent: '#1D1600', up: '#5FD38D', down: '#FF8F7E', warn: '#FFB454' };
+// Dark navy, with the gold, teal, cream and coral of the binder on the loading page
+export const C = { bg: '#0D1524', panel: '#142036', raised: '#1F2F4A', line: '#34466A', text: '#F6EFDC', dim: '#AAB6CC', accent: '#E9B949', onAccent: '#1A1405', up: '#8FD0AF', down: '#F0937F', warn: '#F2A65A', cover: '#17383A', spine: '#2F7D72' };
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export const Icon = ({ name, size = 22, color = C.text }: { name: IconName; size?: number; color?: string }) => <Ionicons name={name} size={size} color={color} />;
 
@@ -35,7 +36,7 @@ export const Chips = ({ children }: { children: React.ReactNode }) => <View styl
 export const ChipRow = ({ children }: { children: React.ReactNode }) => <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>{children}</ScrollView>;
 
 export function Field({ label, hint, style, ...p }: TextInputProps & { label: string; hint?: string }) {
-  return <View style={style as any}><Dim style={{ marginBottom: 6 }}>{label}</Dim><TextInput accessibilityLabel={label} placeholderTextColor="#7F8B97" {...p} style={s.input} />{hint ? <Dim style={{ marginTop: 5, fontSize: 13 }}>{hint}</Dim> : null}</View>;
+  return <View style={style as any}><Dim style={{ marginBottom: 6 }}>{label}</Dim><TextInput accessibilityLabel={label} placeholderTextColor="#94A1BA" {...p} style={s.input} />{hint ? <Dim style={{ marginTop: 5, fontSize: 13 }}>{hint}</Dim> : null}</View>;
 }
 
 export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
@@ -93,7 +94,7 @@ export const s = StyleSheet.create({
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   chip: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 19, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }, chipT: { color: C.text, fontSize: 14, fontWeight: '600' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { minHeight: 48, borderRadius: 12, backgroundColor: C.raised, color: C.text, fontSize: 16, paddingHorizontal: 14, borderWidth: 1, borderColor: C.line },
-  sheetWrap: { flex: 1, backgroundColor: '#000000A6' }, sheet: { backgroundColor: C.panel, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' }, sheetHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, paddingVertical: 8 },
+  sheetWrap: { flex: 1, backgroundColor: '#050A14B3' }, sheet: { backgroundColor: C.panel, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' }, sheetHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, paddingVertical: 8 },
   noPic: { alignItems: 'center', justifyContent: 'center', padding: 4, borderWidth: 1, borderColor: C.line }, bar: { height: 6, borderRadius: 3, backgroundColor: C.raised, overflow: 'hidden' },
   empty: { alignItems: 'center', padding: 28, gap: 10 }, notice: { backgroundColor: C.raised, borderLeftWidth: 4, borderRadius: 8, padding: 12 },
   top: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 8 }, topT: { flex: 1, color: C.text, fontSize: 22, fontWeight: '700' },

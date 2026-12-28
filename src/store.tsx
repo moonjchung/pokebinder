@@ -22,6 +22,7 @@ const DEFAULTS: Settings = { sound: true, prefer: 'tcgplayer', condition: 'NM', 
 export type PendingCheck = { source: CheckSource; cardId: string; lang: Lang; name: string; printings: { key: string; label: string }[]; variantKey: string | null; condition: Condition | null; grader: string; grade: string; at: number };
 const ASK_FOR = 2 * 3_600_000;
 const PENDING = 'pendingCheck';
+const LAUNCH_LIMIT = 5000, LAUNCH_LEAST = 1200;
 
 type Store = {
   user: Db; catalog: Db; client: Client;
@@ -29,7 +30,8 @@ type Store = {
   tab: Tab; setTab: (t: Tab) => void; stack: Route[]; push: (r: Route) => void; pop: () => void;
   filter: BinderFilter; setFilter: (f: BinderFilter) => void;
   settings: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
-  refreshing: { done: number; total: number } | null; refresh: (quiet?: boolean) => Promise<RefreshReport | null>; lastRefresh: string | null;
+  refreshing: { done: number; total: number } | null; refresh: (quiet?: boolean, all?: boolean) => Promise<RefreshReport | null>; lastRefresh: string | null;
+  launching: boolean;
   toast: string | null; say: (m: string) => void;
   adding: CatalogCard | null; setAdding: (c: CatalogCard | null) => void;
   checking: PendingCheck | null; startCheck: (p: Omit<PendingCheck, 'at'>, url: string) => Promise<void>; endCheck: () => void;
@@ -37,7 +39,7 @@ type Store = {
 const Ctx = createContext<Store | null>(null);
 export const useStore = () => useContext(Ctx)!;
 
-export function StoreProvider({ children, fallback }: { children: React.ReactNode; fallback: (error: string | null) => React.ReactNode }) {
+export function StoreProvider({ children, cover }: { children: React.ReactNode; cover: (p: { error: string | null; ready: boolean; leaving: boolean; progress: Store['refreshing']; skip: () => void }) => React.ReactNode }) {
   const [dbs, setDbs] = useState<{ user: Db; catalog: Db } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [items, setItems] = useState<Item[]>([]);
@@ -52,6 +54,7 @@ export function StoreProvider({ children, fallback }: { children: React.ReactNod
   const [adding, setAdding] = useState<CatalogCard | null>(null);
   const [checking, setChecking] = useState<PendingCheck | null>(null);
   const waiting = useRef<PendingCheck | null>(null);
+  const [launching, setLaunching] = useState(true); const opened = useRef(Date.now());
   const client = useRef(new Client()).current;
   const busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -100,30 +103,32 @@ export function StoreProvider({ children, fallback }: { children: React.ReactNod
     return () => sub.remove();
   }, []);
 
-  const refresh = useCallback(async (quiet = false) => {
+  const refresh = useCallback(async (quiet = false, all = true) => {
     if (!dbs || busy.current) return null;
-    busy.current = true; setRefreshing({ done: 0, total: 0 });
+    busy.current = true; setRefreshing({ done: 0, total: 0 }); let shown = 0;
     try {
-      const r = await refreshAll(dbs.user, dbs.catalog, client, settings.prefer, (done, total) => setRefreshing({ done, total }));
-      if (r.updated) { const now = new Date().toISOString(); setLastRefresh(now); await B.setSetting(dbs.user, 'lastRefresh', now); }
+      const r = await refreshAll(dbs.user, dbs.catalog, client, settings.prefer, (done, total) => { const now = Date.now(); if (done < total && now - shown < 100) return; shown = now; setRefreshing({ done, total }); }, all);
+      if (r.fetched) { const now = new Date().toISOString(); setLastRefresh(now); await B.setSetting(dbs.user, 'lastRefresh', now); }
       await load(dbs.user);
       if (r.hits.length) say(`${r.hits.length} wishlist ${r.hits.length === 1 ? 'card is' : 'cards are'} at your target price.`);
       return r;
     } catch { if (!quiet) say('Prices could not be updated. Your saved prices are unchanged.'); return null; } finally { busy.current = false; setRefreshing(null); }
   }, [dbs, client, settings.prefer, load, say]);
 
-  // Once a day, on opening, bring prices up to date
+  // On every start, bring prices up to date behind the loading page. After a few seconds the app opens and the rest carries on.
   const started = useRef(false);
   useEffect(() => {
     if (!dbs || started.current) return;
     started.current = true;
-    if (settings.auto && items.length && (!lastRefresh || Date.now() - Date.parse(lastRefresh) > 20 * 3_600_000)) void refresh(true);
-  }, [dbs, settings.auto, items.length, lastRefresh, refresh]);
+    const work = settings.auto ? refresh(true, false) : Promise.resolve(null);
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, ms)));
+    void Promise.race([work, wait(LAUNCH_LIMIT)]).then(() => wait(LAUNCH_LEAST - (Date.now() - opened.current))).then(() => setLaunching(false));
+  }, [dbs, settings.auto, refresh]);
 
   const setTab = useCallback((t: Tab) => { setStack([]); setTabRaw(t); }, []);
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const portfolio = useMemo(() => summarize(items, lots), [items, lots]);
-  if (!dbs) return <>{fallback(error)}</>;
-  return <Ctx.Provider value={{ ...dbs, client, items, lots, portfolio, reload, tab, setTab, stack, push, pop, filter, setFilter, settings, set, refreshing, refresh, lastRefresh, toast, say, adding, setAdding, checking, startCheck, endCheck }}>{children}</Ctx.Provider>;
+  const page = dbs ? <Ctx.Provider value={{ ...dbs, client, items, lots, portfolio, reload, tab, setTab, stack, push, pop, filter, setFilter, settings, set, refreshing, refresh, lastRefresh, launching, toast, say, adding, setAdding, checking, startCheck, endCheck }}>{children}</Ctx.Provider> : null;
+  return <>{page}{cover({ error, ready: !!dbs, leaving: !!dbs && !launching, progress: refreshing, skip: () => setLaunching(false) })}</>;
 }

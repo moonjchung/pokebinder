@@ -1,7 +1,7 @@
 import type { CatalogCard, Db, Lang, Quote } from '../core/types';
 import { bestQuote, parseLiveCard, quotesFor, type LiveCard } from '../core/prices';
 import { applyLive, addSet, getCard } from '../db/catalog';
-import { listItems, listWishes, recordQuotes, replaceManualWithQuote, snapshot } from '../db/binder';
+import { getSetting, listItems, listWishes, recordQuotes, replaceManualWithQuote, setSetting, snapshot } from '../db/binder';
 import type { Client } from './tcgdex';
 
 export type Prefer = 'tcgplayer' | 'cardmarket';
@@ -28,33 +28,46 @@ export async function getLive(user: Db, catalog: Db, client: Client, lang: Lang,
   return { live, fetchedAt: now, state: 'fresh' };
 }
 
-export type RefreshReport = { updated: number; kept: number; missing: number; failed: number; manual: number; hits: { name: string; price: number; currency: string }[] };
+export type RefreshReport = { updated: number; kept: number; missing: number; failed: number; manual: number; fetched: number; hits: { name: string; price: number; currency: string }[] };
 
-/** Updates every market-priced card. Typed prices are left alone, and a price is never erased because a source had none. */
-export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: Prefer, onProgress?: (done: number, total: number) => void, force = true): Promise<RefreshReport> {
+/**
+ * Updates market prices. Typed prices are left alone, and a price is never erased because a source had none.
+ * With `all` off, cards checked in the last 12 hours are skipped, which keeps opening the app quick.
+ * Gives up after a run of failures, so being offline doesn't mean trying every card.
+ */
+export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: Prefer, onProgress?: (done: number, total: number) => void, all = true): Promise<RefreshReport> {
   const items = await listItems(user);
   const wishes = await listWishes(user);
-  const r: RefreshReport = { updated: 0, kept: 0, missing: 0, failed: 0, manual: 0, hits: [] };
+  const r: RefreshReport = { updated: 0, kept: 0, missing: 0, failed: 0, manual: 0, fetched: 0, hits: [] };
   const todo = new Map<string, { lang: Lang; cardId: string }>();
   for (const i of items) { if (i.priceBasis === 'manual') r.manual++; else if (!i.grader) todo.set(`${i.lang}:${i.cardId}`, i); }
   for (const w of wishes) todo.set(`${w.lang}:${w.cardId}`, w);
-  const keys = [...todo.keys()];
+  const pricedWith = await getSetting(user, 'pricedWith');
+  if (!all && (pricedWith ?? prefer) === prefer) {
+    const recent = new Set((await user.getAllAsync<{ k: string }>("SELECT lang || ':' || cardId AS k FROM card_cache WHERE fetchedAt > ?", [Date.now() - FRESH])).map((c) => c.k));
+    // A card that was never priced still needs a look, even if its prices are already on the phone
+    const never = new Set(items.filter((i) => !i.priceCheckedAt && !i.grader && i.priceBasis !== 'manual').map((i) => `${i.lang}:${i.cardId}`));
+    for (const k of [...todo.keys()]) if (recent.has(k) && !never.has(k)) todo.delete(k);
+  }
+  const keys = [...todo.keys()]; const giveUp = all ? 8 : 4; let lost = 0;
   const results = new Map<string, LiveResult>();
-  let done = 0;
+  let done = 0; const began = Date.now();
   const worker = async () => {
-    for (let k = keys.shift(); k; k = keys.shift()) {
+    for (let k = keys.shift(); k && lost < giveUp; k = keys.shift()) {
       const c = todo.get(k)!;
-      results.set(k, await getLive(user, catalog, client, c.lang, c.cardId, force));
+      const res = await getLive(user, catalog, client, c.lang, c.cardId, all);
+      results.set(k, res);
+      if (res.state === 'offline' || res.state === 'saved') lost++; else { lost = 0; if (res.state === 'missing' || res.fetchedAt! >= began) r.fetched++; }
       onProgress?.(++done, todo.size);
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
-  const now = new Date().toISOString();
   await user.withExclusiveTransactionAsync(async (tx) => {
     for (const i of items) {
-      if (i.priceBasis === 'manual' || i.grader) continue;
-      const res = results.get(`${i.lang}:${i.cardId}`)!;
-      if (res.state === 'offline' || res.state === 'saved') { r.failed++; continue; }
+      if (i.priceBasis === 'manual' || i.grader || !todo.has(`${i.lang}:${i.cardId}`)) continue;
+      const res = results.get(`${i.lang}:${i.cardId}`);
+      if (!res || res.state === 'offline' || res.state === 'saved') { r.failed++; continue; }
+      const now = new Date(res.fetchedAt ?? Date.now()).toISOString();
       const q = res.live ? bestQuote(quotesFor(i.variantKey, res.live), prefer) : null;
       if (q) {
         // The user may have typed a price while this was running; that price wins
@@ -66,8 +79,8 @@ export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: 
       }
     }
     for (const w of wishes) {
-      const res = results.get(`${w.lang}:${w.cardId}`)!;
-      if (!res.live) continue;
+      const res = results.get(`${w.lang}:${w.cardId}`);
+      if (!res?.live) continue;
       const qs = quotesFor(w.variantKey, res.live);
       const q = qs.find((x) => x.currency === w.currency) ?? bestQuote(qs, prefer);
       if (!q) continue;
@@ -75,6 +88,7 @@ export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: 
       if (w.target !== null && w.currency === q.currency && q.amount <= w.target) r.hits.push({ name: w.name, price: q.amount, currency: q.currency });
     }
   });
+  if (!r.failed) await setSetting(user, 'pricedWith', prefer);
   await snapshot(user);
   return r;
 }

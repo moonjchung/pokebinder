@@ -26,12 +26,12 @@ export function Home() {
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
       <Top title="PokéBinder" right={<><IconBtn name="heart-outline" label="Wishlist" onPress={() => st.push({ name: 'wishlist' })} /><IconBtn name="settings-outline" label="Settings" onPress={() => st.push({ name: 'settings' })} /></>} />
-      <View style={{ paddingHorizontal: 16, gap: 4 }}>
+      <View style={{ marginHorizontal: 16, backgroundColor: C.cover, borderRadius: 16, borderLeftWidth: 10, borderLeftColor: C.spine, paddingVertical: 14, paddingHorizontal: 16, gap: 4 }}>
         <T style={{ fontSize: 40, lineHeight: 48, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{main ? money(main.value, main.currency) : 'No prices yet'}</T>
         <Dim>{p.cards} {p.cards === 1 ? 'card' : 'cards'}{main?.manual ? `, ${money(main.manual, main.currency)} from your own prices` : ''}</Dim>
         {main?.cost ? <T style={{ color: profit >= 0 ? C.up : C.down }}>{signed(profit, main.currency)} on {money(main.cost, main.currency)} spent</T> : null}
+        {hist.length > 1 ? <View style={{ marginTop: 10 }}><LineChart points={hist} width={Math.min(width, 640) - 74} /><Dim>Since {niceDate(hist[0].day)}</Dim></View> : null}
       </View>
-      {hist.length > 1 ? <View style={{ paddingHorizontal: 16, marginTop: 14 }}><LineChart points={hist} width={Math.min(width, 640) - 32} /><Dim>Since {niceDate(hist[0].day)}</Dim></View> : null}
       {p.totals.length > 1 ? <View style={{ marginTop: 12 }}>{p.totals.filter((t) => t !== main).map((t) => <Row key={t.currency} label={`Show ${t.currency} total`} onPress={() => setPick(t.currency)}><T style={{ flex: 1 }}>Also priced in {t.currency}</T><T style={{ fontWeight: '700' }}>{money(t.value, t.currency)}</T><Icon name="swap-vertical" size={18} color={C.dim} /></Row>)}</View> : null}
       {main?.assumed ? <Dim style={{ paddingHorizontal: 16, marginTop: 10 }}>{money(main.assumed, main.currency)} of this is played cards counted at the general market price. They usually sell for less.</Dim> : null}
 

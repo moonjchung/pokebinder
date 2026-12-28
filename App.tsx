@@ -1,10 +1,11 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, BackHandler, Pressable, StatusBar, Text, View } from 'react-native';
+import { BackHandler, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StoreProvider, useStore, type Route, type Tab } from './src/store';
 import { C, Empty, Icon, T, type IconName } from './src/ui/kit';
 import { AddSheet } from './src/ui/shared';
 import { CheckSheet } from './src/ui/checks';
+import { Loading } from './src/ui/Loading';
 import { Home } from './src/screens/Home';
 import { Scan } from './src/screens/Scan';
 import { Browse, SetScreen } from './src/screens/Browse';
@@ -38,7 +39,7 @@ function Shell() {
   }, [st.stack.length, st.tab]);
   const covered = st.stack.length > 0;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'left', 'right', 'bottom']}>
+    <SafeAreaView importantForAccessibility={st.launching ? 'no-hide-descendants' : 'auto'} style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'left', 'right', 'bottom']}>
       <View style={{ flex: 1 }}>
         {/* The tab stays mounted under a page so its scroll position and search survive. The camera does not. */}
         {covered && st.tab === 'scan' ? null : <View style={{ flex: 1, display: covered ? 'none' : 'flex' }}>{st.tab === 'home' ? <Home /> : st.tab === 'scan' ? <Scan /> : st.tab === 'browse' ? <Browse /> : st.tab === 'binder' ? <Binder /> : <Trade />}</View>}
@@ -49,7 +50,7 @@ function Shell() {
         {TABS.map(([k, label, off, on]) => { const sel = st.tab === k; return <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: sel }} accessibilityLabel={label} onPress={() => { if (k === 'binder' && !sel) st.setFilter('all'); st.setTab(k); }} style={{ flex: 1, alignItems: 'center', paddingVertical: 9, gap: 2 }}><Icon name={sel ? on : off} color={sel ? C.accent : C.dim} /><Text style={{ color: sel ? C.accent : C.dim, fontSize: 12, fontWeight: '600' }}>{label}</Text></Pressable>; })}
       </View>
       <AddSheet />
-      <CheckSheet />
+      {st.launching ? null : <CheckSheet />}
     </SafeAreaView>
   );
 }
@@ -58,7 +59,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" />
-      <StoreProvider fallback={(error) => <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center' }}>{error ? <Empty title="Your binder couldn't open" body={`${error} Your cards are still saved on this phone.`} /> : <ActivityIndicator color={C.accent} size="large" />}</View>}><Shell /></StoreProvider>
+      <StoreProvider cover={(p) => p.error && !p.ready ? <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center' }}><Empty title="Your binder couldn't open" body={`${p.error} Your cards are still saved on this phone.`} /></View> : <Loading ready={p.ready} leaving={p.leaving} progress={p.progress} onSkip={p.skip} />}><Shell /></StoreProvider>
     </SafeAreaProvider>
   );
 }
