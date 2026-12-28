@@ -1,3 +1,4 @@
+import { foilOf } from '../src/core/variants';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { open, temp, fresh, catalog, usd, eur, fakeFetch } from './helpers';
 import { migrate } from '../src/db/schema';
@@ -352,4 +353,8 @@ test('opening the app: changing the price source takes effect, and offline gives
 test('grid: only a played raw card at the general price is labelled as a market price', () => {
   const i = (o: object) => isGeneralPrice({ price: 1, priceBasis: 'market', condition: 'LP', grader: '', ...o } as any);
   assert.deepEqual([i({}), i({ condition: 'NM' }), i({ priceBasis: 'manual' }), i({ grader: 'PSA' }), i({ price: null })], [true, false, false, false, false]);
+});
+
+test('inspect: only holo and reverse printings shine, and an unknown printing never does', () => {
+  assert.deepEqual(['holo', 'holo|||1st-edition', 'reverse', 'reverse||||pokeball', 'normal', 'normal|||1st-edition', 'unknown', ''].map(foilOf), ['holo', 'holo', 'reverse', 'reverse', null, null, null, null]);
 });

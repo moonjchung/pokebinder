@@ -5,6 +5,7 @@ import { summarize, type Portfolio } from './core/money';
 import { openAll } from './db/open';
 import * as B from './db/binder';
 import { Client } from './services/tcgdex';
+import type { Inspected } from './ui/Inspect';
 import { refreshAll, type Prefer, type RefreshReport } from './services/pricing';
 
 export type Tab = 'home' | 'scan' | 'browse' | 'binder';
@@ -34,6 +35,7 @@ type Store = {
   launching: boolean;
   toast: string | null; say: (m: string) => void;
   adding: CatalogCard | null; setAdding: (c: CatalogCard | null) => void;
+  inspecting: Inspected | null; setInspecting: (c: Inspected | null) => void;
   checking: PendingCheck | null; startCheck: (p: Omit<PendingCheck, 'at'>, url: string) => Promise<void>; endCheck: () => void;
 };
 const Ctx = createContext<Store | null>(null);
@@ -52,6 +54,7 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
   const [lastRefresh, setLastRefresh] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [adding, setAdding] = useState<CatalogCard | null>(null);
+  const [inspecting, setInspecting] = useState<Inspected | null>(null);
   const [checking, setChecking] = useState<PendingCheck | null>(null);
   const waiting = useRef<PendingCheck | null>(null);
   const [launching, setLaunching] = useState(true); const opened = useRef(Date.now());
@@ -130,6 +133,6 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const portfolio = useMemo(() => summarize(items, lots), [items, lots]);
-  const page = dbs ? <Ctx.Provider value={{ ...dbs, client, items, lots, portfolio, reload, tab, setTab, stack, push, pop, filter, setFilter, settings, set, refreshing, refresh, lastRefresh, launching, toast, say, adding, setAdding, checking, startCheck, endCheck }}>{children}</Ctx.Provider> : null;
+  const page = dbs ? <Ctx.Provider value={{ ...dbs, client, items, lots, portfolio, reload, tab, setTab, stack, push, pop, filter, setFilter, settings, set, refreshing, refresh, lastRefresh, launching, toast, say, adding, setAdding, inspecting, setInspecting, checking, startCheck, endCheck }}>{children}</Ctx.Provider> : null;
   return <>{page}{cover({ error, ready: !!dbs, leaving: !!dbs && !launching, progress: refreshing, skip: () => setLaunching(false) })}</>;
 }

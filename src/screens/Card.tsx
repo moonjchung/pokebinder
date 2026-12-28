@@ -7,6 +7,7 @@ import { addWish, listWishes, priceHistory, removeWish } from '../db/binder';
 import { getCard } from '../db/catalog';
 import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
+import { InspectPicture } from '../ui/Inspect';
 import { CheckHistory } from '../ui/checks';
 import { Btn, C, CardImage, Chip, Chips, Dim, Empty, Field, H, Icon, IconBtn, LineChart, Notice, Row, Sheet, T, Top } from '../ui/kit';
 import { cardNo, CurrencyChips, niceDate, printingsOf, QuoteText, SOURCE, useLive } from '../ui/shared';
@@ -27,7 +28,7 @@ export function CardScreen({ lang, id }: { lang: Lang; id: string }) {
   const big = Math.min(width * 0.62, 280);
   return <View style={{ flex: 1 }}><Top title={card.name} onBack={st.pop} right={<IconBtn name={wish ? 'heart' : 'heart-outline'} color={wish ? C.down : C.text} label={wish ? 'Remove from wishlist' : 'Add to wishlist'} onPress={async () => { if (wish) { await removeWish(st.user, wish); setWishes(await listWishes(st.user)); st.say('Removed from wishlist.'); } else setWishing(true); }} />} />
     <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-      <View style={{ alignItems: 'center', paddingVertical: 8 }}><CardImage card={card} width={big} high /></View>
+      <View style={{ alignItems: 'center', paddingVertical: 8 }}><InspectPicture style={{ alignSelf: 'center' }} card={card} variantKey={v?.key ?? ''} label={v?.label ?? card.setName} width={big} /></View>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 2 }}>{card.nameEn && lang === 'ja' ? <T>{card.nameEn}</T> : null}<T>{card.setName}, {cardNo(card)}</T><Dim>{[card.rarity, card.ill ? `Art by ${card.ill}` : null].filter(Boolean).join('. ')}</Dim></View>
       <H style={{ marginHorizontal: 16, marginTop: 20 }}>Printings and prices</H>
       {!res ? <View style={{ flexDirection: 'row', gap: 10, padding: 16 }}><ActivityIndicator color={C.dim} /><Dim>Getting prices</Dim></View> : null}

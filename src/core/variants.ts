@@ -34,6 +34,10 @@ export const findVariant = (options: Variant[], key: string | null) => options.f
 
 export const UNKNOWN_VARIANT = { key: 'unknown', label: 'Printing not set' };
 
+export type Foil = 'holo' | 'reverse' | null;
+/** Which parts of a printing shine. An unknown printing gets none, because that would be a guess. */
+export const foilOf = (key: string): Foil => { const t = key.split('|')[0]; return t === 'holo' || t === 'reverse' ? t : null; };
+
 export const isFirstEdition = (v: RawVariant) => (v.st ?? []).some((s) => s.toLowerCase() === '1st-edition');
 /** How many unusual traits a printing has. 0 is the ordinary version. */
 export const oddity = (v: RawVariant) =>
