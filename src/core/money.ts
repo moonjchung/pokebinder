@@ -7,6 +7,8 @@ export function money(amount: number | null | undefined, currency: string | null
   const body = Math.abs(amount).toFixed(digits).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${amount < 0 ? '−' : ''}${SIGN[currency] ?? currency + ' '}${body}`;
 }
+/** True when a played, ungraded card only has the general market price, which is not a price for its condition. */
+export const isGeneralPrice = (i: Pick<Item, 'price' | 'priceBasis' | 'condition' | 'grader'>) => i.price !== null && i.priceBasis !== 'manual' && !i.grader && i.condition !== 'NM';
 export const signed = (n: number, c: string) => (n > 0 ? '+' : '') + money(n, c);
 
 /** Accepts "12.50", "$1,234.50" and "12,50". Returns undefined when it is not a valid amount. */
@@ -42,7 +44,7 @@ export function summarize(items: Item[], lots: Lot[]): Portfolio {
     const t = get(i.currency);
     t.value += i.price * i.qty;
     if (i.priceBasis === 'manual') t.manual += i.price * i.qty;
-    else if (i.condition !== 'NM') t.assumed += i.price * i.qty;
+    else if (isGeneralPrice(i)) t.assumed += i.price * i.qty;
   }
   for (const l of lots) {
     const i = byId.get(l.itemId);

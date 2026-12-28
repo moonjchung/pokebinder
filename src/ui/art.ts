@@ -1,4 +1,4 @@
-/** The binder from the "Original" loading page. Drawn at 300 x 340. scripts/build-splash.py makes the launch picture from it. */
+/** The binder from the "Original" loading page. Drawn at 300 x 340. scripts/build-art.py makes the launch picture and icons from it. */
 export const BINDER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 340">
 <rect x="44" y="30" width="226" height="290" rx="18" fill="#152136"/>
 <rect x="190" y="42" width="84" height="256" rx="8" fill="#f6efdc"/>

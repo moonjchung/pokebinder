@@ -6,7 +6,7 @@ import { bestQuote, parseLiveCard, quotesFor } from '../src/core/prices';
 import { Decider } from '../src/core/decide';
 import { readClues, type OcrLine } from '../src/core/match';
 import { parseQuery, numKey } from '../src/core/text';
-import { summarize, money, parseAmount } from '../src/core/money';
+import { isGeneralPrice, summarize, money, parseAmount } from '../src/core/money';
 import { parseCsv, readImport, toCsv } from '../src/core/csv';
 import { Client, tcgplayerUrl } from '../src/services/tcgdex';
 import { getLive, refreshAll, returnToMarket, checkNewSets } from '../src/services/pricing';
@@ -347,4 +347,9 @@ test('opening the app: changing the price source takes effect, and offline gives
   const ids = (await cat.getAllAsync<{ id: string }>("SELECT id FROM cards WHERE lang='en' AND id LIKE 'sm1-%' LIMIT 60")).map((r) => r.id); for (const id of ids) await B.addCopies(db, [await copy(id, 'normal')]);
   await db.runAsync('UPDATE card_cache SET fetchedAt = 0'); let tries = 0, first = 0; const { Client } = await import('../src/services/tcgdex'); const off = new Client((async () => { tries++; throw new TypeError('offline'); }) as any, 0, 4, 1000, 1);
   const r = await refreshAll(db, cat, off, 'cardmarket', undefined, false, () => { first ||= tries; }); assert.ok(first > 0 && first <= 12, `told after ${first}`); assert.ok(tries <= 24, `${tries} tries`); assert.equal(r.failed, 61); assert.equal((await B.getItem(db, a))!.price, price);
+});
+
+test('grid: only a played raw card at the general price is labelled as a market price', () => {
+  const i = (o: object) => isGeneralPrice({ price: 1, priceBasis: 'market', condition: 'LP', grader: '', ...o } as any);
+  assert.deepEqual([i({}), i({ condition: 'NM' }), i({ priceBasis: 'manual' }), i({ grader: 'PSA' }), i({ price: null })], [true, false, false, false, false]);
 });
