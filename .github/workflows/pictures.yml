@@ -1,6 +1,7 @@
 name: Collect pictures
 on:
   push: { branches: [picture-scan], paths: ['vision/fetch.py', '.github/workflows/pictures.yml'] }
+  workflow_dispatch:
 jobs:
   fetch:
     runs-on: ubuntu-latest
