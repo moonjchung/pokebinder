@@ -121,11 +121,11 @@ inline Print fingerprint(const Frame &f) {
 
 // ---------- finding the card ----------
 class Finder {
-  static constexpr int LONG = 480, NT = 180;
+  static constexpr int NT = 180;
   struct Line { float a, r, c, s; int votes; };  // x*c + y*s = r
  public:
-  std::vector<Quad> find(const Frame &f, int keep = 12) {
-    int W = f.w(), H = f.h(); float k = (float)std::max(W, H) / LONG; if (k < 1) k = 1; int w = W / k, h = H / k;
+  std::vector<Quad> find(const Frame &f, int keep = 12, int detail = 480) {
+    int W = f.w(), H = f.h(); float k = (float)std::max(W, H) / detail; if (k < 1) k = 1; int w = W / k, h = H / k;
     std::vector<uint8_t> im(w * h); int st = std::max(1, (int)(k / 2));
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int X = x * k, Y = y * k; im[y * w + x] = (f.Yat(X, Y) + f.Yat(std::min(X + st, W - 1), Y) + f.Yat(X, std::min(Y + st, H - 1)) + f.Yat(std::min(X + st, W - 1), std::min(Y + st, H - 1))) >> 2; }
     std::vector<float> g(w * h), t(w * h);
@@ -148,7 +148,7 @@ class Finder {
     static float C[NT], S[NT]; static bool init = false; if (!init) { for (int i = 0; i < NT; i++) { C[i] = std::cos(i * M_PI / 180); S[i] = std::sin(i * M_PI / 180); } init = true; }
     int R = std::ceil(std::hypot(w, h)) + 2, NR = 2 * R + 1; std::vector<int> acc(NT * NR, 0);
     for (int i : pts) { int x = i % w, y = i / w; for (int e = -4; e <= 4; e++) { int a = (ori[i] + e + 180) % 180; acc[a * NR + (int)std::lround(x * C[a] + y * S[a]) + R] += 5 - std::abs(e); } }
-    std::vector<Line> lines; int need = std::max(60, (int)(std::min(w, h) * .09f * 5));
+    std::vector<Line> lines; int need = std::max(60, (int)(std::min(w, h) * .07f * 5));
     struct Peak { int v, a, r; }; std::vector<Peak> pk;
     for (int a = 0; a < NT; a++) for (int r = 1; r < NR - 1; r++) { int v = acc[a * NR + r] * 2 + acc[a * NR + r - 1] + acc[a * NR + r + 1]; if (v >= need * 2) pk.push_back({v, a, r}); }
     std::sort(pk.begin(), pk.end(), [](const Peak &x, const Peak &y) { return x.v > y.v; });
@@ -185,7 +185,7 @@ class Finder {
     struct Pair { int a, b; float ang, gap; }; std::vector<Pair> ps; float cx = w / 2.f, cy = h / 2.f, m = std::min(w, h);
     for (size_t i = 0; i < L.size(); i++) for (size_t j = i + 1; j < L.size(); j++) {
       float d = std::fabs(L[i].a - L[j].a), r1 = L[i].r - cx * L[i].c - cy * L[i].s, r2 = L[j].r - cx * L[j].c - cy * L[j].s; if (d > 90) { d = 180 - d; r2 = -r2; }
-      if (d > 21) continue; float gap = std::fabs(r1 - r2); if (gap < m * .16f) continue; ps.push_back({(int)i, (int)j, L[i].a, gap});
+      if (d > 21) continue; float gap = std::fabs(r1 - r2); if (gap < m * .13f) continue; ps.push_back({(int)i, (int)j, L[i].a, gap});
     }
     std::vector<Quad> out;
     for (size_t i = 0; i < ps.size(); i++) for (size_t j = i + 1; j < ps.size(); j++) {
@@ -193,7 +193,7 @@ class Finder {
       float ar = A.gap / B.gap; if (ar < 1) ar = 1 / ar; if (ar < 1.08f || ar > 1.95f) continue;
       P c[4]; if (!cross(L[A.a], L[B.a], c[0]) || !cross(L[A.a], L[B.b], c[1]) || !cross(L[A.b], L[B.b], c[2]) || !cross(L[A.b], L[B.a], c[3])) continue;
       bool ok = true; for (auto &p : c) if (p.x < -w * .03f || p.y < -h * .03f || p.x > w * 1.03f || p.y > h * 1.03f) { ok = false; break; } if (!ok) continue;
-      float area = 0; for (int k = 0; k < 4; k++) area += c[k].x * c[(k + 1) % 4].y - c[(k + 1) % 4].x * c[k].y; if (area < 0) { std::swap(c[1], c[3]); area = -area; } area /= 2; if (area < w * h * .035f) continue;
+      float area = 0; for (int k = 0; k < 4; k++) area += c[k].x * c[(k + 1) % 4].y - c[(k + 1) % 4].x * c[k].y; if (area < 0) { std::swap(c[1], c[3]); area = -area; } area /= 2; if (area < w * h * .02f) continue;
       float e[4]; for (int k = 0; k < 4; k++) e[k] = std::hypot(c[(k + 1) % 4].x - c[k].x, c[(k + 1) % 4].y - c[k].y);
       float s1 = e[0] + e[2], s2 = e[1] + e[3], asp = std::min(s1, s2) / std::max(s1, s2); if (asp < .56f || asp > .88f) continue;
       if (std::min(e[0], e[2]) < .66f * std::max(e[0], e[2]) || std::min(e[1], e[3]) < .66f * std::max(e[1], e[3])) continue;
@@ -221,9 +221,16 @@ class Matcher {
     for (uint32_t i = 0; i < c; i++) { if (o + 2 > n) return false; uint8_t l = d[o], k = d[o + 1]; o += 2; if (o + k + sizeof(Print) > n) return false; ids.emplace_back((const char *)d + o, k); o += k; Print p; std::memcpy(&p, d + o, sizeof p); o += sizeof p; prints.push_back(p); lang.push_back(l); }
     return true;
   }
-  Result scan(const Frame &f, int language, const Quad *hint = nullptr) {
-    Result r; std::vector<Quad> qs = finder.find(f); if (hint) qs.push_back(*hint); if (qs.empty()) return r; r.quad = qs[0]; r.card = true;
-    float best = 1;
+  Result scan(const Frame &f, int language) {
+    Result r; float best = 1; look(f, finder.find(f), language, r, best);
+    // Nothing convincing: look again in finer detail, which finds small and distant cards
+    if (best > .2f) look(f, finder.find(f, 14, 800), language, r, best);
+    return r;
+  }
+ private:
+  Finder finder;
+  void look(const Frame &f, const std::vector<Quad> &qs, int language, Result &r, float &best) {
+    if (qs.empty()) return; if (!r.card) { r.quad = qs[0]; r.card = true; }
     struct C { float d; int i; };
     for (auto &q : qs) {
       Patch p(f, q);
@@ -246,10 +253,7 @@ class Matcher {
         if (top[0].d < best) { best = top[0].d; r.quad = q; if (flip) { std::swap(r.quad.p[0], r.quad.p[2]); std::swap(r.quad.p[1], r.quad.p[3]); } r.hits.clear(); for (size_t i = 0; i < top.size() && i < 12; i++) r.hits.push_back({top[i].i, top[i].d}); }
       }
     }
-    return r;
   }
- private:
-  Finder finder;
   template <class T> static bool lessT(const T &a, const T &b) { return a.d < b.d; }
   struct Less { template <class T> bool operator()(const T &a, const T &b) const { return a.d < b.d; } };
   static constexpr Less less{};

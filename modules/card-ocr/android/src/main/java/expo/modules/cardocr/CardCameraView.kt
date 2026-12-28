@@ -202,7 +202,7 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
 
   companion object {
     private const val TAG = "CardCamera"
-    const val SURE = 0.30f
+    const val SURE = 0.25f // keep equal to src/core/decide.ts
     const val CLOSE = 0.05f
     @Volatile private var loaded = 0
   }

@@ -87,9 +87,9 @@ test('live scan: frames must agree, and a card is added once until it leaves', (
   assert.equal(see(a).do, 'wait'); assert.deepEqual(see(a), { do: 'add', id: 'a' });
   for (let i = 0; i < 40; i++) assert.equal(see(i % 7 ? a : []).do, 'wait');
   t += 700; assert.equal(see(a).do, 'wait'); assert.equal(see(a).do, 'add');
-  const c = [hit('c', 0.25), hit('b', 0.36)]; assert.equal(see(c).do, 'wait'); assert.equal(see(c).do, 'wait'); assert.deepEqual(see(c), { do: 'add', id: 'c' });
-  for (let i = 0; i < 30; i++) assert.equal(see([hit('x' + i, 0.28), hit('y', 0.36)]).do, 'wait');
-  for (let i = 0; i < 30; i++) assert.equal(see([hit('z', 0.33)]).do, 'wait');
+  const c = [hit('c', 0.2), hit('b', 0.36)]; assert.equal(see(c).do, 'wait'); assert.equal(see(c).do, 'wait'); assert.deepEqual(see(c), { do: 'add', id: 'c' });
+  for (let i = 0; i < 30; i++) assert.equal(see([hit('x' + i, 0.22), hit('y', 0.36)]).do, 'wait');
+  for (let i = 0; i < 30; i++) assert.equal(see([hit('z', 0.27)]).do, 'wait');
 });
 test('live scan: look-alikes are settled by the number, or asked about, never guessed', async () => {
   const cards = [await card('sv03-223'), await card('sv03-125')]; const two = [hit('sv03-223', 0.1), hit('sv03-125', 0.12)];

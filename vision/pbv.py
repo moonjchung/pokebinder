@@ -9,7 +9,7 @@ P = lambda a: a.ctypes.data_as(ct.c_void_p)
 def fingerprint(bgr): p, w, h = yuv(bgr); o = np.zeros(64, np.uint8); L.pb_print(*map(P, p), w, h, P(o)); return o.tobytes()
 def load(b): return L.pb_load(b, ct.c_long(len(b)))
 def scan(bgr, lang=0): p, w, h = yuv(bgr); q = np.zeros(8, np.float32); i = np.zeros(12, np.int32); d = np.zeros(12, np.float32); n = L.pb_scan(*map(P, p), w, h, lang, P(q), P(i), P(d)); return n, q.reshape(4, 2), i[:max(n, 0)], d[:max(n, 0)]
-def find(bgr): p, w, h = yuv(bgr); q = np.zeros(160, np.float32); n = L.pb_find(*map(P, p), w, h, P(q)); return q.reshape(20, 4, 2)[:n]
+def find(bgr): p, w, h = yuv(bgr); q = np.zeros(240, np.float32); n = L.pb_find(*map(P, p), w, h, P(q)); return q.reshape(30, 4, 2)[:n]
 def pack(rows): return b'PBF1' + len(rows).to_bytes(4, 'little') + b''.join(bytes([l, len(i.encode())]) + i.encode() + f for l, i, f in rows)
 def background(r, W, H, kind):
     if kind == 'plain': im = np.full((H, W, 3), r.integers(20, 235, 3), np.float32)

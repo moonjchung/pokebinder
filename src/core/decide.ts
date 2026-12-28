@@ -4,7 +4,7 @@ import { numKey } from './text';
 import type { ScanClues } from './match';
 
 /** Set from vision/evaluate.py. Distances run from 0 (same picture) to about 0.5 (unrelated). */
-export const SURE = 0.3;   // further away than this, the picture says nothing
+export const SURE = 0.25;  // further away than this, the picture says nothing
 export const CLOSE = 0.05; // cards this near the best one look alike
 const PATIENCE = 1400;     // how long to wait for text before asking, in ms
 const GONE = 500;          // a card has left when it has not been seen for this long
@@ -30,7 +30,7 @@ export class Decider {
     if (!top || top.d > SURE) { if (this.tie && now - this.tie.since > PATIENCE * 2) this.tie = null; return { do: 'wait', id: null }; }
     if (this.held?.ids.has(top.id)) { this.held.seen = now; return { do: 'wait', id: null }; }
     const alike = hits.filter((h) => h.d <= top.d + CLOSE && h.d <= SURE + CLOSE).map((h) => h.id);
-    if (alike.length === 1) { this.tie = null; return this.vote(top.id, top.d < SURE * 0.6 ? 2 : 3, now); }
+    if (alike.length === 1) { this.tie = null; return this.vote(top.id, top.d < 0.17 ? 2 : 3, now); }
     this.votes = [];
     // Same picture on several cards: wait for the number, then ask
     if (!this.tie || !this.tie.ids.some((i) => alike.includes(i)) || now - this.tie.since > PATIENCE * 3) this.tie = { ids: alike, since: now };
