@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 28, 2026, for version 1.5.0. This replaces the earlier brief and its v4 fix list.
+Updated December 28, 2026, for version 1.5.1. This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -14,7 +14,7 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 - **Prices by condition:** no free source gives these without a key, so the user looks them up. "See prices on TCGplayer" opens the card's own page set to its printing and condition, and "See sold prices on eBay" opens a sold search. On return the app asks what was found. Saving or skipping are both fine. Each answer is kept with its condition or grade, source and date.
 - **Binder:** grid or list, conditions, graded cards, storage location, notes, and a separate record for every purchase. It opens as a grid (three across on a phone) and remembers a switch to the list. Under each picture: price, a colored condition or grade badge, and the printing. The art is never covered except by a count for duplicates and a mark on cards to check. "market" next to a price means a played card only has the general market price.
 - **Home:** value, profit or loss, value over time, biggest movers, cards to check.
-- **Trade:** compares two sides with a percentage for each. Scan review shows an offer percentage.
+- **Trade calculator:** opened from a button on Home, not a tab. It compares two sides with a percentage for each. Scan review shows an offer percentage.
 - **Wishlist:** target prices, checked at each price update while the app is open.
 - **Move in and out:** CSV import from other apps, CSV export, full backup and restore.
 
@@ -69,6 +69,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 - On an Android 14 emulator, a build of the same code opened in about a second, searched offline, loaded a live TCGplayer price, a live Cardmarket price and the card picture, saved a card, kept it after a restart, ran the camera screen and exported a CSV. No crashes.
 - Version 1.1.0, same emulator: Bounsweet 18/149 and Torracat 25/149 offer Normal and Reverse Holo with separate live prices, and the scan banner and sound play.
 - Picture matching, on simulated photos of real card pictures, one frame each: the right card was offered in 98% at normal distance, 92% with strong motion blur, 85% with heavy glare, 76% when the card fills 30% of the frame's width, and 43% at 22%. Of 2,416 clear matches 2 were wrong, before the check that several frames agree. 400 empty tables gave no matches.
+- Version 1.5.1 on the emulator: the trade calculator opened from Home, kept its trade after closing, and Back returned to Home.
 - Version 1.5.0 on the emulator: the Binder opened as a grid for an updated app, with search, sorting, graded and unpriced cards, and the list choice was remembered. No crashes.
 - Version 1.4.0 on the emulator: a binder of 60 cards updated on start and carried on after the app opened, a second start fetched nothing, an offline start kept every price, and skipping worked. No crashes.
 - Version 1.3.0 on the emulator: left for TCGplayer, came back, saved a price, skipped one, saved one for another condition, and was asked again after Android closed the app. A collection put back to the 1.2 database layout opened with its card and price intact. No crashes.

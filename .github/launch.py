@@ -38,7 +38,7 @@ if sql('SELECT sum(price) FROM items') != total: fails.append('offline start cha
 own(); sh('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable'); time.sleep(8)
 # Skipping
 start(); time.sleep(2.2); sh('shell', 'input', 'tap', '540', '1200'); time.sleep(1); shot('skipped'); time.sleep(12)
-for tab in ['Binder', 'Browse', 'Trade']: tap(f'^{tab}$'); time.sleep(4); shot(tab.lower())
+for tab in ['Binder', 'Browse']: tap(f'^{tab}$'); time.sleep(4); shot(tab.lower())
 tap('^Binder$'); time.sleep(1); tap('^Card 60'); time.sleep(3); shot('card'); tap('^Edit card$'); time.sleep(2); shot('sheet')
 sh('shell', 'input', 'keyevent', '4'); time.sleep(1); tap('^Home$'); tap('^Settings$'); see('Update when the app opens: on', 'setting is there'); shot('settings')
 start(); time.sleep(12); tap('^Scan$'); time.sleep(6); shot('scan')

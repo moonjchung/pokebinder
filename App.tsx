@@ -19,7 +19,7 @@ import { Settings } from './src/screens/Settings';
 // Android's launch picture stays until the loading page has drawn itself in the same place
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const TABS: [Tab, string, IconName, IconName][] = [['home', 'Home', 'home-outline', 'home'], ['browse', 'Browse', 'search-outline', 'search'], ['scan', 'Scan', 'scan-outline', 'scan'], ['binder', 'Binder', 'albums-outline', 'albums'], ['trade', 'Trade', 'swap-horizontal-outline', 'swap-horizontal']];
+const TABS: [Tab, string, IconName, IconName][] = [['home', 'Home', 'home-outline', 'home'], ['browse', 'Browse', 'search-outline', 'search'], ['scan', 'Scan', 'scan-outline', 'scan'], ['binder', 'Binder', 'albums-outline', 'albums']];
 
 function Page({ r }: { r: Route }) {
   switch (r.name) {
@@ -28,6 +28,7 @@ function Page({ r }: { r: Route }) {
     case 'item': return <ItemScreen id={r.id} />;
     case 'wishlist': return <Wishlist />;
     case 'settings': return <Settings />;
+    case 'trade': return <Trade />;
   }
 }
 
@@ -46,7 +47,7 @@ function Shell() {
     <SafeAreaView importantForAccessibility={st.launching ? 'no-hide-descendants' : 'auto'} style={{ flex: 1, backgroundColor: C.bg }} edges={['top', 'left', 'right', 'bottom']}>
       <View style={{ flex: 1 }}>
         {/* The tab stays mounted under a page so its scroll position and search survive. The camera does not. */}
-        {covered && st.tab === 'scan' ? null : <View style={{ flex: 1, display: covered ? 'none' : 'flex' }}>{st.tab === 'home' ? <Home /> : st.tab === 'scan' ? <Scan /> : st.tab === 'browse' ? <Browse /> : st.tab === 'binder' ? <Binder /> : <Trade />}</View>}
+        {covered && st.tab === 'scan' ? null : <View style={{ flex: 1, display: covered ? 'none' : 'flex' }}>{st.tab === 'home' ? <Home /> : st.tab === 'scan' ? <Scan /> : st.tab === 'browse' ? <Browse /> : <Binder />}</View>}
         {st.stack.map((r, i) => <View key={`${i}${JSON.stringify(r)}`} style={{ flex: 1, display: i === st.stack.length - 1 ? 'flex' : 'none' }}><Page r={r} /></View>)}
       </View>
       {st.toast ? <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 16, bottom: 84, backgroundColor: C.text, borderRadius: 12, padding: 14 }}><Text style={{ color: C.bg, fontSize: 15, fontWeight: '600' }}>{st.toast}</Text></View> : null}
