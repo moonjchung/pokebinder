@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { CONDITION_NAMES, type CatalogCard, type CheckSource, type Condition, type Item, type Lot } from '../core/types';
 import { isStale } from '../core/prices';
-import { money, parseAmount, signed } from '../core/money';
+import { isGeneralPrice, money, parseAmount, signed } from '../core/money';
 import { deleteLot, editItem, isChecked, removeItem, saveLot, setManualPrice, today } from '../db/binder';
 import { getCard } from '../db/catalog';
 import { returnToMarket } from '../services/pricing';
@@ -10,11 +10,11 @@ import { findVariant } from '../core/variants';
 import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
 import { CheckHistory, fillFromMarket } from '../ui/checks';
-import { Btn, C, CardImage, Chip, Chips, Confirm, Dim, Field, H, Icon, IconBtn, Notice, Row, Sheet, T, Top } from '../ui/kit';
+import { Btn, C, CardImage, Chip, Chips, Confirm, Dim, Field, Icon, IconBtn, Notice, Panel, Row, Sheet, T, Top } from '../ui/kit';
 import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, PrintingChips, printingsOf, SOURCE, Stepper, useLive } from '../ui/shared';
 
 export function ItemScreen({ id }: { id: number }) {
-  const st = useStore(); const i = st.items.find((x) => x.id === id); const lots = useMemo(() => st.lots.filter((l) => l.itemId === id).sort((a, b) => b.id - a.id), [st.lots, id]);
+  const { width } = useWindowDimensions(); const st = useStore(); const i = st.items.find((x) => x.id === id); const lots = useMemo(() => st.lots.filter((l) => l.itemId === id).sort((a, b) => b.id - a.id), [st.lots, id]);
   const [open, setOpen] = useState<'price' | 'edit' | 'delete' | null>(null); const [lot, setLot] = useState<Lot | 'new' | null>(null); const [busy, setBusy] = useState(false);
   const [card, setCard] = useState<CatalogCard | null>(null);
   useEffect(() => { if (!i) st.pop(); else void getCard(st.catalog, i.lang, i.cardId).then(setCard).catch(() => {}); }, [i]);
@@ -23,33 +23,49 @@ export function ItemScreen({ id }: { id: number }) {
   const market = async () => { setBusy(true); const r = await returnToMarket(st.user, st.catalog, st.client, i, st.settings.prefer).catch(() => 'offline' as const); await st.reload(); setBusy(false); st.say(r === 'done' ? 'Now using the market price.' : r === 'none' ? 'There is no market price for this printing, so your price stays.' : 'Could not reach the price service, so your price stays.'); };
   const printed = i.variantKey !== 'unknown';
   const look = (source: CheckSource, url: string) => (printed ? st.startCheck({ source, cardId: i.cardId, lang: i.lang, name: i.name, printings: [{ key: i.variantKey, label: i.variantLabel }], variantKey: i.variantKey, condition: i.condition, grader: i.grader, grade: i.grade }, url) : openUrl(url, st.say));
-  return <View style={{ flex: 1 }}><Top title={i.name} onBack={st.pop} right={<IconBtn name="trash-outline" color={C.down} label="Remove from binder" onPress={() => setOpen('delete')} />} />
-    <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-      <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 16 }}><CardImage card={i} width={130} high /><View style={{ flex: 1, gap: 3 }}>{i.lang === 'ja' && i.nameEn ? <T>{i.nameEn}</T> : null}<T>{i.setName}</T><Dim>{cardNo(i)}</Dim><T style={{ marginTop: 6 }}>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]}</Dim>{i.location ? <Dim>Kept in {i.location}</Dim> : null}<T style={{ fontSize: 26, lineHeight: 34, fontWeight: '800', marginTop: 6 }}>{money(i.price, i.currency)}</T>{i.qty > 1 && i.price !== null ? <Dim>{money(i.price * i.qty, i.currency)} for {i.qty}</Dim> : null}{i.priceSource ? <Dim>{SOURCE[i.priceSource]}{i.priceUpdatedAt ? `, ${niceDate(i.priceUpdatedAt)}` : ''}</Dim> : null}</View></View>
-      <View style={{ padding: 16, gap: 10 }}>
-        {i.needsReview ? <Notice>{i.reviewNote ?? 'Check which printing this is.'}</Notice> : null}
+  // The picture is the main thing here, so it takes a bit over two fifths of the screen
+  const picture = Math.min(200, Math.round(width * 0.42)); const manual = i.priceBasis === 'manual';
+  return <View style={{ flex: 1 }}><Top title={i.name} onBack={st.pop} right={<><IconBtn name="information-circle-outline" label="Card details" onPress={() => st.push({ name: 'card', lang: i.lang, id: i.cardId })} /><IconBtn name="trash-outline" color={C.down} label="Remove from binder" onPress={() => setOpen('delete')} /></>} />
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 14 }}>
+      <View style={{ flexDirection: 'row', gap: 16 }}><CardImage card={i} width={picture} high />
+        <View style={{ flex: 1, gap: 3 }}>{i.lang === 'ja' && i.nameEn ? <T>{i.nameEn}</T> : null}<T>{i.setName}</T><Dim>{cardNo(i)}</Dim><T style={{ marginTop: 8 }}>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]}</Dim>{i.qty > 1 ? <Dim>{i.qty} copies</Dim> : null}{i.location ? <Dim>Kept in {i.location}</Dim> : null}
+          <Btn style={{ marginTop: 'auto' }} icon="create-outline" kind={i.needsReview ? 'main' : 'plain'} label="Edit card" onPress={() => setOpen('edit')} /></View></View>
+      {i.needsReview ? <Notice>{i.reviewNote ?? 'Check which printing this is.'}</Notice> : null}
+      {i.notes ? <T>{i.notes}</T> : null}
+
+      <View style={{ backgroundColor: C.cover, borderRadius: 16, padding: 16, gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+          <View style={{ flex: 1 }}><T lines={1} style={{ fontSize: i.price !== null && i.price >= 10000 ? 28 : 34, lineHeight: 42, fontWeight: '800', color: i.price === null ? C.dim : C.text }}>{money(i.price, i.currency)}</T>{i.qty > 1 && i.price !== null ? <Dim>{money(i.price * i.qty, i.currency)} for {i.qty}</Dim> : null}{i.priceSource ? <Dim>{SOURCE[i.priceSource]}{i.priceUpdatedAt ? `, ${niceDate(i.priceUpdatedAt)}` : ''}</Dim> : null}{i.manualNote ? <Dim>{i.manualNote}</Dim> : null}</View>
+          <Pressable accessibilityRole="button" accessibilityLabel={manual ? 'Change your price' : 'Enter your own price'} onPress={() => setOpen('price')} style={({ pressed }) => [{ minHeight: 44, justifyContent: 'center', borderRadius: 12, paddingHorizontal: 14, backgroundColor: C.accent }, pressed && { opacity: 0.75 }]}><T style={{ color: C.onAccent, fontWeight: '700' }}>{manual ? 'Change' : 'Your price'}</T></Pressable>
+        </View>
         {i.priceMissing ? <Notice>No price was offered at the last check, so this is the last known one.</Notice> : i.priceBasis === 'market' && isStale(i.priceUpdatedAt) ? <Notice>The source hasn't updated this price in over a week.</Notice> : null}
-        {i.priceBasis === 'market' && i.condition !== 'NM' ? <Dim>This is the general market price, not a {CONDITION_NAMES[i.condition].toLowerCase()} price. Look one up below and save it.</Dim> : null}
+        {isGeneralPrice(i) ? <Dim>This is the general market price, not a {CONDITION_NAMES[i.condition].toLowerCase()} price. Look one up below and save it.</Dim> : null}
         {i.grader && i.price === null ? <Dim>Market prices are for raw cards. Look up sold prices below and save one for this grade.</Dim> : null}
         {isChecked(i.priceSource) && i.priceUpdatedAt && Date.now() - Date.parse(i.priceUpdatedAt) > 30 * 86_400_000 ? <Notice>You looked this price up over 30 days ago.</Notice> : null}
-        {i.manualNote ? <Dim>{i.manualNote}</Dim> : null}{i.notes ? <T>{i.notes}</T> : null}
-        <Btn icon="create-outline" kind={i.needsReview ? 'main' : 'plain'} label="Edit card" onPress={() => setOpen('edit')} />
-        <Btn icon="pricetag-outline" label={i.priceBasis === 'manual' ? 'Change your price' : 'Enter your own price'} onPress={() => setOpen('price')} />
-        {i.priceBasis === 'manual' && !i.grader ? <Btn icon="refresh" label="Use the market price" busy={busy} onPress={market} /> : null}
-        <Btn icon="open-outline" label="See sold prices on eBay" onPress={() => look('ebay', ebaySoldUrl({ ...i, conditionName: CONDITION_NAMES[i.condition] }))} />
-        {!i.grader ? <Btn icon="open-outline" label="See prices on TCGplayer" disabled={!card} onPress={() => look('tcgplayer', tcgplayerUrl(card!, i.variantKey, i.condition))} /> : null}
+        <Dim style={{ marginBottom: -4 }}>Look up a price</Dim>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <LookUp title="eBay" sub="Sold prices" label="See sold prices on eBay" onPress={() => look('ebay', ebaySoldUrl({ ...i, conditionName: CONDITION_NAMES[i.condition] }))} />
+          {!i.grader ? <LookUp title="TCGplayer" sub="By condition" label="See prices on TCGplayer" disabled={!card} onPress={() => look('tcgplayer', tcgplayerUrl(card!, i.variantKey, i.condition))} /> : null}
+        </View>
         {printed ? null : <Dim>Set the printing with Edit card to save prices you find.</Dim>}
-        {i.manualUrl && /^https:\/\//.test(i.manualUrl) ? <Btn icon="link" label="Open your price source" onPress={() => openUrl(i.manualUrl!, st.say)} /> : null}
+        {manual && !i.grader ? <Btn icon="refresh" style={{ backgroundColor: C.coverRaised }} label="Use the market price" busy={busy} onPress={market} /> : null}
+        {i.manualUrl && /^https:\/\//.test(i.manualUrl) ? <Btn icon="link" style={{ backgroundColor: C.coverRaised }} label="Open your price source" onPress={() => openUrl(i.manualUrl!, st.say)} /> : null}
       </View>
+
+      <Panel title="Purchases" action="Add" actionLabel="Add a purchase" onAction={() => setLot('new')}>
+        {profit !== null ? <T style={{ paddingHorizontal: 16, paddingBottom: 8, color: profit >= 0 ? C.up : C.down }}>{signed(profit, i.currency!)} on {money(cost, i.currency)} spent</T> : null}
+        {lots.map((l) => <Row key={l.id} label="Edit purchase" onPress={() => setLot(l)}><View style={{ flex: 1 }}><T>{l.unitCost === null ? 'Cost not recorded' : `${money(l.unitCost, l.currency)} each`}</T><Dim>{l.acquiredAt ? niceDate(l.acquiredAt) : 'No date'}</Dim></View><T style={{ fontWeight: '700' }}>×{l.qty}</T><Icon name="chevron-forward" size={18} color={C.dim} /></Row>)}
+      </Panel>
       {printed ? <CheckHistory cardId={i.cardId} lang={i.lang} variantKey={i.variantKey} /> : null}
-      <H style={{ marginHorizontal: 16 }}>Purchases</H>{profit !== null ? <T style={{ marginHorizontal: 16, color: profit >= 0 ? C.up : C.down }}>{signed(profit, i.currency!)} on {money(cost, i.currency)} spent</T> : null}
-      {lots.map((l) => <Row key={l.id} label="Edit purchase" onPress={() => setLot(l)}><View style={{ flex: 1 }}><T>{l.unitCost === null ? 'Cost not recorded' : `${money(l.unitCost, l.currency)} each`}</T><Dim>{l.acquiredAt ? niceDate(l.acquiredAt) : 'No date'}</Dim></View><T style={{ fontWeight: '700' }}>×{l.qty}</T><Icon name="chevron-forward" size={18} color={C.dim} /></Row>)}
-      <View style={{ padding: 16, gap: 10 }}><Btn icon="add" label="Add a purchase" onPress={() => setLot('new')} /><Btn icon="information-circle-outline" label="Card details" onPress={() => st.push({ name: 'card', lang: i.lang, id: i.cardId })} /></View>
     </ScrollView>
     {open === 'price' ? <PriceSheet item={i} onClose={() => setOpen(null)} /> : null}{open === 'edit' ? <EditSheet item={i} onClose={() => setOpen(null)} /> : null}{lot ? <LotSheet item={i} lot={lot === 'new' ? null : lot} only={lots.length === 1} onClose={() => setLot(null)} /> : null}
     {open === 'delete' ? <Confirm title={`Remove ${i.name}?`} body={`${i.qty === 1 ? 'This card' : `All ${i.qty} copies`} will be removed, with purchase records and notes.`} yes="Remove" danger onClose={() => setOpen(null)} onYes={async () => { await removeItem(st.user, i.id); await st.reload(); st.say(`${i.name} removed.`); }} /> : null}
   </View>;
 }
+
+/** A block that opens a price site. */
+const LookUp = ({ title, sub, label, disabled, onPress }: { title: string; sub: string; label: string; disabled?: boolean; onPress: () => void }) =>
+  <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => [{ flex: 1, minHeight: 80, borderRadius: 12, padding: 12, backgroundColor: C.coverRaised, justifyContent: 'space-between' }, (pressed || disabled) && { opacity: 0.6 }]}><View style={{ alignItems: 'flex-end' }}><Icon name="open-outline" size={20} color={C.up} /></View><View><T style={{ fontWeight: '700' }}>{title}</T><Dim>{sub}</Dim></View></Pressable>;
 
 function PriceSheet({ item, onClose }: { item: Item; onClose: () => void }) {
   const st = useStore(); const man = item.priceBasis === 'manual'; const [v, setV] = useState(man ? String(item.price) : ''); const [c, setC] = useState(item.currency ?? 'USD'); const [note, setNote] = useState(item.manualNote ?? ''); const [url, setUrl] = useState(item.manualUrl ?? ''); const [err, setErr] = useState<string | null>(null);

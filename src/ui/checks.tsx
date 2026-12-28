@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { CONDITION_NAMES, type Check, type CheckKey, type CheckSource, type Condition, type Item, type Lang } from '../core/types';
 import { money, parseAmount } from '../core/money';
 import { deleteCheck, editCheck, isChecked, listChecks, saveCheck } from '../db/binder';
 import { bestQuote, quotesFor } from '../core/prices';
 import { getLive, returnToMarket } from '../services/pricing';
 import { useStore, type PendingCheck } from '../store';
-import { Btn, C, Chip, Chips, Confirm, Dim, Field, H, Icon, Notice, Row, Sheet, T } from './kit';
+import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, Notice, Panel, Row, Sheet, T } from './kit';
 import { ConditionChips, CurrencyChips, niceDate } from './shared';
 
 export const SITE: Record<CheckSource, string> = { tcgplayer: 'TCGplayer', ebay: 'eBay sold' };
@@ -45,15 +45,15 @@ function CheckForm({ p, onClose }: { p: PendingCheck; onClose: () => void }) {
 }
 
 /** Every price the user has looked up for one printing, newest first. */
-export function CheckHistory({ cardId, lang, variantKey }: { cardId: string; lang: Lang; variantKey: string }) {
+export function CheckHistory({ cardId, lang, variantKey, style }: { cardId: string; lang: Lang; variantKey: string; style?: StyleProp<ViewStyle> }) {
   const st = useStore(); const [list, setList] = useState<Check[]>([]); const [all, setAll] = useState(false); const [edit, setEdit] = useState<Check | null>(null);
   const load = useCallback(() => { listChecks(st.user, cardId, lang, variantKey).then(setList).catch(() => {}); }, [st.user, cardId, lang, variantKey]);
   useEffect(load, [load, st.items, st.checking]);
   if (!list.length) return null;
-  return <View style={{ paddingBottom: 12 }}><H style={{ marginHorizontal: 16 }}>Prices you found</H>
+  return <Panel title="Prices you found" style={style}>
     {(all ? list : list.slice(0, 5)).map((c) => <Row key={c.id} label={`${c.grader ? `${c.grader} ${c.grade}` : CONDITION_NAMES[c.condition]}, ${money(c.amount, c.currency)}, edit`} onPress={() => setEdit(c)}><View style={{ flex: 1 }}><T>{c.grader ? `${c.grader} ${c.grade}` : CONDITION_NAMES[c.condition]}</T><Dim>{SITE[c.source]}, {niceDate(c.checkedAt)}{c.used ? '' : ', record only'}</Dim></View><T style={{ fontWeight: '700' }}>{money(c.amount, c.currency)}</T><Icon name="chevron-forward" size={18} color={C.dim} /></Row>)}
     {!all && list.length > 5 ? <Btn style={{ marginHorizontal: 16 }} label={`Show all ${list.length}`} onPress={() => setAll(true)} /> : null}
-    {edit ? <EditCheck c={edit} onClose={() => setEdit(null)} onDone={load} /> : null}</View>;
+    {edit ? <EditCheck c={edit} onClose={() => setEdit(null)} onDone={load} /> : null}</Panel>;
 }
 function EditCheck({ c, onClose, onDone }: { c: Check; onClose: () => void; onDone: () => void }) {
   const st = useStore(); const [v, setV] = useState(String(c.amount)); const [cur, setCur] = useState(c.currency); const [cond, setCond] = useState<Condition>(c.condition); const [err, setErr] = useState<string | null>(null); const [del, setDel] = useState(false);
