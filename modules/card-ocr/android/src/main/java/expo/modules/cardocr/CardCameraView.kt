@@ -13,8 +13,10 @@ import android.util.Size
 import android.view.View
 import android.view.ViewGroup
 import androidx.camera.core.AspectRatio
+import androidx.camera.camera2.Camera2Config
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraXConfig
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -104,17 +106,32 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
-    val future = ProcessCameraProvider.getInstance(context)
-    future.addListener({
-      if (gone) return@addListener
-      try {
-        provider = future.get()
-        bind()
-      } catch (e: Exception) {
-        Log.e(TAG, "camera", e)
-        problem("The camera could not start. Close other camera apps and try again.")
-      }
-    }, ContextCompat.getMainExecutor(context))
+    start(0)
+  }
+
+  /** Cameras can be briefly unavailable, for instance just after another app used them, so this tries a few times. */
+  private fun start(tries: Int) {
+    if (gone) return
+    fun failed(e: Exception) {
+      Log.w(TAG, "camera start $tries", e)
+      if (tries == 2) problem("The camera isn't starting yet. Close other camera apps if this stays.")
+      if (tries < 12) postDelayed({ start(tries + 1) }, 1500)
+    }
+    try {
+      backCameraOnly()
+      val future = ProcessCameraProvider.getInstance(context)
+      future.addListener({
+        if (gone) return@addListener
+        try {
+          provider = future.get()
+          bind()
+        } catch (e: Exception) {
+          failed(e)
+        }
+      }, ContextCompat.getMainExecutor(context))
+    } catch (e: Exception) {
+      failed(e)
+    }
   }
 
   private fun bind() {
@@ -210,6 +227,19 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     const val SURE = 0.25f // keep equal to src/core/decide.ts
     const val CLOSE = 0.05f
     @Volatile private var loaded = 0
+    private var configured = false
+
+    /** Skips checking the front camera, which starts faster and avoids failing over a camera the app never uses. */
+    @androidx.annotation.OptIn(androidx.camera.lifecycle.ExperimentalCameraProviderConfiguration::class)
+    private fun backCameraOnly() {
+      if (configured) return
+      configured = true
+      try {
+        ProcessCameraProvider.configureInstance(CameraXConfig.Builder.fromConfig(Camera2Config.defaultConfig()).setAvailableCamerasLimiter(CameraSelector.DEFAULT_BACK_CAMERA).build())
+      } catch (e: IllegalStateException) {
+        Log.w(TAG, "camera already configured", e)
+      }
+    }
   }
 }
 
