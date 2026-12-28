@@ -27,4 +27,4 @@ if __name__ == '__main__':
     json.dump(out, open('results/trials.json', 'w'))
     for c in list(CASES) + ['empty']:
         o = [x for x in out if x['case'] == c]; first = sum(bool(x['hits']) and x['hits'][0][0] == x['id'] for x in o); near = sum(any(h[0] == x['id'] and h[1] < x['hits'][0][1] + .05 for h in x['hits']) for x in o); print(f"{c:9s} n {len(o)} first {first / len(o):.3f} offered {near / len(o):.3f} ms {np.median([x['ms'] for x in o]):.0f} best {np.median([x['hits'][0][1] if x['hits'] else 1 for x in o]):.3f}")
-# run 3
+# run 4

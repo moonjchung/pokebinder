@@ -233,6 +233,7 @@ class Matcher {
     if (qs.empty()) return; if (!r.card) { r.quad = qs[0]; r.card = true; }
     struct C { float d; int i; };
     for (auto &q : qs) {
+      if (best < .1f) break;  // already obvious
       Patch p(f, q);
       for (int flip = 0; flip < 2; flip++) {
         // Quick pass over every card with a few alignments, then a fine search on the closest ones
@@ -244,7 +245,7 @@ class Matcher {
           for (auto &c : add) { bool have = false; for (auto &t : top) if (t.i == c.i) { t.d = std::min(t.d, c.d); have = true; break; } if (!have) top.push_back(c); }
           std::sort(top.begin(), top.end(), less); if (top.size() > (size_t)KEEP) top.resize(KEEP);
         }
-        if (top.empty() || top[0].d > best + .12f) continue;
+        if (top.empty() || top[0].d > std::min(best + .12f, .42f)) continue;
         for (float gx : {-.06f, -.03f, 0.f, .03f, .06f}) for (float gy : {-.05f, -.025f, 0.f, .025f, .05f}) for (float dx : {-.024f, 0.f, .024f}) for (float dy : {-.018f, 0.f, .018f}) {
           if (std::fabs(gx - gy) > .062f) continue;
           Query a = p.query(dx, dy, gx, gy, flip); for (auto &t : top) t.d = std::min(t.d, dist(a, prints[t.i]));

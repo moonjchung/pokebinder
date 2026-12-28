@@ -34,10 +34,13 @@ for _ in range(5):
 print(sh('install', '-r', 'android/app/build/outputs/apk/release/app-release.apk')); sh('shell', 'pm', 'grant', 'app.pokebinder.local', 'android.permission.CAMERA')
 sh('logcat', '-c'); sh('shell', 'monkey', '-p', 'app.pokebinder.local', '1'); see('Start your binder', 'opens', 90)
 tap('^Scan$'); time.sleep(6)
-end = time.time() + 105
+end = time.time() + 90
 while time.time() < end: shot('live'); time.sleep(1.2)
 see('^Review', 'cards were scanned', 5); tap('^Review'); time.sleep(3); shot('review')
-names = [a for a, d, c, b in nodes()]; print('REVIEW', [a for a in names if a], flush=True)
+names = []
+for _ in range(9):
+    names += [a for a, d, c, b in nodes() if a]; sh('shell', 'input', 'swipe', '540', '1700', '540', '900', '400'); time.sleep(1)
+print('REVIEW', sorted({a for a in names if re.search('[A-Za-z]{4}|/', a)}), flush=True)
 print('COUNT', [a for a in names if re.match(r'^[0-9]+ scanned$', a)])
 for w in os.environ['EXPECT'].split(','):
     if w not in names: fails.append('not in view on review: ' + w)

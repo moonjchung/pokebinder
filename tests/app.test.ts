@@ -86,7 +86,8 @@ test('live scan: frames must agree, and a card is added once until it leaves', (
   const a = [hit('a', 0.1), hit('b', 0.3)];
   assert.equal(see(a).do, 'wait'); assert.deepEqual(see(a), { do: 'add', id: 'a' });
   for (let i = 0; i < 40; i++) assert.equal(see(i % 7 ? a : []).do, 'wait');
-  t += 700; assert.equal(see(a).do, 'wait'); assert.equal(see(a).do, 'add');
+  t += 3000; for (let i = 0; i < 5; i++) { t += 1500; assert.equal(see(a).do, 'wait', 'slow frames do not add it again'); }
+  for (let i = 0; i < 8; i++) see([]); assert.equal(see(a).do, 'wait'); assert.equal(see(a).do, 'add');
   const c = [hit('c', 0.2), hit('b', 0.36)]; assert.equal(see(c).do, 'wait'); assert.equal(see(c).do, 'wait'); assert.deepEqual(see(c), { do: 'add', id: 'c' });
   for (let i = 0; i < 30; i++) assert.equal(see([hit('x' + i, 0.22), hit('y', 0.36)]).do, 'wait');
   for (let i = 0; i < 30; i++) assert.equal(see([hit('z', 0.27)]).do, 'wait');
