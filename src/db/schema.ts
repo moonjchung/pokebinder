@@ -1,7 +1,7 @@
 import type { Db } from '../core/types';
 import { legacyVariantKey, UNKNOWN_VARIANT, variantLabel } from '../core/variants';
 
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 const TABLES = `
 CREATE TABLE IF NOT EXISTS items (
@@ -34,11 +34,17 @@ CREATE TABLE IF NOT EXISTS wishlist (
   PRIMARY KEY (cardId, lang, variantKey)
 ) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS card_cache (cardId TEXT NOT NULL, lang TEXT NOT NULL, json TEXT NOT NULL, fetchedAt INTEGER NOT NULL, PRIMARY KEY (cardId, lang)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS checks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  cardId TEXT NOT NULL, lang TEXT NOT NULL, variantKey TEXT NOT NULL, condition TEXT NOT NULL, grader TEXT NOT NULL DEFAULT '', grade TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL, amount REAL NOT NULL CHECK (amount > 0), currency TEXT NOT NULL, checkedAt TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS checks_card ON checks (cardId, lang, variantKey);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 `;
 
 /**
- * Opens the schema, moving any collection saved by the earlier prototypes (versions 0 to 3).
+ * Opens the schema, moving any collection saved by the earlier prototypes (versions 0 to 3) or by 1.0 to 1.2 (version 4).
  * The old table is kept, renamed, so nothing is ever lost.
  */
 export async function migrate(db: Db): Promise<{ moved: number }> {
@@ -47,6 +53,8 @@ export async function migrate(db: Db): Promise<{ moved: number }> {
   if (version === DB_VERSION) return { moved: 0 };
   let moved = 0;
   await db.withExclusiveTransactionAsync(async (tx) => {
+    // Version 5 only adds the table of looked-up prices, but the collection is copied first all the same
+    if (version === 4) await tx.execAsync('CREATE TABLE items_backup_v4 AS SELECT * FROM items; CREATE TABLE lots_backup_v4 AS SELECT * FROM lots;');
     await tx.execAsync(TABLES);
     const old = await tx.getFirstAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'binder'");
     if (old) {

@@ -62,6 +62,13 @@ export type Item = {
 export type Lot = { id: number; itemId: number; qty: number; unitCost: number | null; currency: string | null; acquiredAt: string | null; note: string | null };
 export type Wish = { cardId: string; lang: Lang; variantKey: string; variantLabel: string; target: number | null; currency: string | null; name: string; setName: string; num: string; official: number | null; setId: string; serieId: string | null; price: number | null; priceCurrency: string | null };
 
+/** Where a price was looked up by hand. */
+export type CheckSource = 'tcgplayer' | 'ebay';
+/** One exact version of a card: printing plus condition, or printing plus grade. */
+export type CheckKey = { cardId: string; lang: Lang; variantKey: string; condition: Condition; grader: string; grade: string };
+/** A price the user looked up and typed in. `used` is false when it was saved for the record only. */
+export type Check = CheckKey & { id: number; source: CheckSource; amount: number; currency: string; checkedAt: string; used: boolean };
+
 export type SqlValue = string | number | null;
 /** The part of expo-sqlite the app uses. Tests supply their own version. */
 export interface Db {

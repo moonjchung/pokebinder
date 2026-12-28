@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, useWindowDimensions, View } from 'react-native';
-import type { CatalogCard, Lang, Wish } from '../core/types';
+import type { CatalogCard, CheckSource, Lang, Wish } from '../core/types';
 import { bestQuote, quotesFor } from '../core/prices';
 import { money, parseAmount } from '../core/money';
 import { addWish, listWishes, priceHistory, removeWish } from '../db/binder';
 import { getCard } from '../db/catalog';
-import { ebaySoldUrl } from '../services/tcgdex';
+import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
+import { CheckHistory } from '../ui/checks';
 import { Btn, C, CardImage, Chip, Chips, Dim, Empty, Field, H, Icon, IconBtn, LineChart, Notice, Row, Sheet, T, Top } from '../ui/kit';
-import { cardNo, CurrencyChips, niceDate, openUrl, printingsOf, QuoteText, SOURCE, useLive } from '../ui/shared';
+import { cardNo, CurrencyChips, niceDate, printingsOf, QuoteText, SOURCE, useLive } from '../ui/shared';
 
 export function CardScreen({ lang, id }: { lang: Lang; id: string }) {
   const st = useStore(); const { width } = useWindowDimensions();
@@ -21,6 +22,8 @@ export function CardScreen({ lang, id }: { lang: Lang; id: string }) {
   useEffect(() => { if (v && best) priceHistory(st.user, id, lang, v.key, best.source).then((h) => setHist(h.map((x) => ({ day: x.day, v: x.amount, currency: x.currency })))); else setHist([]); }, [st.user, id, lang, v?.key, best?.source, res]);
   if (!card) return <Top title="" onBack={st.pop} />;
   const mine = st.items.filter((i) => i.cardId === id && i.lang === lang); const wish = wishes.find((w) => w.cardId === id && w.lang === lang && w.variantKey === v?.key);
+  // Nothing here says which copy the user means, so the pop-up asks for the condition, and for the printing unless one was picked
+  const look = (source: CheckSource, url: string) => st.startCheck({ source, cardId: card.id, lang, name: card.name, printings: options.map((o) => ({ key: o.key, label: o.label })), variantKey: options.length === 1 ? options[0].key : sel, condition: null, grader: '', grade: '' }, url);
   const big = Math.min(width * 0.62, 280);
   return <View style={{ flex: 1 }}><Top title={card.name} onBack={st.pop} right={<IconBtn name={wish ? 'heart' : 'heart-outline'} color={wish ? C.down : C.text} label={wish ? 'Remove from wishlist' : 'Add to wishlist'} onPress={async () => { if (wish) { await removeWish(st.user, wish); setWishes(await listWishes(st.user)); st.say('Removed from wishlist.'); } else setWishing(true); }} />} />
     <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
@@ -33,7 +36,8 @@ export function CardScreen({ lang, id }: { lang: Lang; id: string }) {
       {!card.variants.length && !res?.live?.variants.length ? <Dim style={{ paddingHorizontal: 16 }}>The catalog doesn't list this card's printings, so check yours before adding it.</Dim> : null}
       {best ? <Dim style={{ paddingHorizontal: 16, marginTop: 6 }}>Market prices for raw cards. The sources don't say which condition.{best.updated ? ` Updated ${niceDate(best.updated)}.` : ''}</Dim> : null}
       {hist.length > 1 ? <View style={{ paddingHorizontal: 16, marginTop: 16 }}><T>{v!.label}, {SOURCE[best!.source]}</T><LineChart points={hist} width={Math.min(width, 640) - 32} /><Dim>{niceDate(hist[0].day)}: {money(hist[0].v, hist[0].currency)}. Now: {money(hist[hist.length - 1].v, hist[0].currency)}.</Dim></View> : null}
-      <View style={{ padding: 16 }}><Btn icon="open-outline" label="See sold prices on eBay" onPress={() => openUrl(ebaySoldUrl({ ...card, variantLabel: v?.label }), st.say)} /></View>
+      <View style={{ padding: 16, gap: 10 }}><Btn icon="open-outline" label="See sold prices on eBay" onPress={() => look('ebay', ebaySoldUrl({ ...card, variantLabel: v?.label }))} />{v ? <Btn icon="open-outline" label="See prices on TCGplayer" onPress={() => look('tcgplayer', tcgplayerUrl({ ...card, variants: options, tp: card.tp ?? res?.live?.tp ?? null }, v.key))} /> : null}</View>
+      {v ? <CheckHistory cardId={id} lang={lang} variantKey={v.key} /> : null}
       {mine.length ? <><H style={{ marginHorizontal: 16 }}>In your binder</H>{mine.map((i) => <Row key={i.id} label={`${i.variantLabel}, ${i.qty}`} onPress={() => st.push({ name: 'item', id: i.id })}><View style={{ flex: 1 }}><T>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : i.condition}</Dim></View><T style={{ fontWeight: '700' }}>×{i.qty}</T><Icon name="chevron-forward" size={18} color={C.dim} /></Row>)}</> : null}
     </ScrollView>
     <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: C.line }}><Btn kind="main" icon="add" label="Add to binder" onPress={() => st.setAdding(card)} /></View>
