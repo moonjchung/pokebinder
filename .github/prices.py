@@ -37,7 +37,7 @@ away('^See prices on TCGplayer$'); sh('shell', 'am', 'kill', APP); time.sleep(2)
 if pid: fails.append('Android did not close the app, so that case was not tested')
 back() if APP in front() else launch(); see('^Did you find a price', 'asks again after Android closed the app', 40); shot('after-kill')
 tap('^HP$'); field('0.40'); see('no Heavily Played copy', 'says HP does not match', 5); shot('hp'); tap('^Save price$'); see('saved to the history', 'record kept', 8)
-tap('^Binder$'); tap('Torracat'); see(r'^\$1\.10$', 'LP card keeps its price'); scroll_to('^Prices you found$'); see('^Heavily Played, ', 'history lists it', 5); shot('history')
+tap('^Binder$'); tap('Torracat'); see(r'^\$1\.10$', 'LP card keeps its price'); scroll_to('^Heavily Played, '); see('^Heavily Played, ', 'history lists it', 5); shot('history')
 sh('shell', 'input', 'swipe', '540', '700', '540', '1700', '300')
 away('^See prices on TCGplayer$'); back(); tap('^Skip$'); gone('^Did you find a price', 'skip closes it'); sh('shell', 'input', 'keyevent', '3'); time.sleep(2); launch(); gone('^Did you find a price', 'does not ask twice')
 # Put the database back to how 1.2 left it, then open the app again
