@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
+import * as SplashScreen from 'expo-splash-screen';
 import app from '../../app.json';
 import { BINDER } from './art';
 
@@ -17,7 +18,9 @@ export function Loading({ ready, leaving, progress, onSkip }: { ready: boolean; 
   const h = Math.min(340, height * 0.4); const w = (h * 300) / 340;
   useEffect(() => {
     if (!placed) return;
-    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((r) => { calm.current = r; Animated.timing(move, { toValue: 1, duration: r ? 0 : 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); });
+    // Two frames, so the binder is really on screen before Android's picture of it goes away
+    requestAnimationFrame(() => requestAnimationFrame(() => SplashScreen.hide()));
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((r) => { calm.current = r; Animated.timing(move, { toValue: 1, delay: r ? 0 : 80, duration: r ? 0 : 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); });
   }, [placed, move]);
   useEffect(() => { if (leaving) Animated.timing(fade, { toValue: 0, duration: calm.current ? 0 : 250, useNativeDriver: true }).start(() => setGone(true)); }, [leaving, fade]);
   const part = ready && !progress ? 1 : progress?.total ? progress.done / progress.total : 0.06;

@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { BackHandler, Pressable, StatusBar, Text, View } from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StoreProvider, useStore, type Route, type Tab } from './src/store';
 import { C, Empty, Icon, T, type IconName } from './src/ui/kit';
@@ -14,6 +15,9 @@ import { Trade } from './src/screens/Trade';
 import { CardScreen, Wishlist } from './src/screens/Card';
 import { ItemScreen } from './src/screens/Item';
 import { Settings } from './src/screens/Settings';
+
+// Android's launch picture stays until the loading page has drawn itself in the same place
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const TABS: [Tab, string, IconName, IconName][] = [['home', 'Home', 'home-outline', 'home'], ['browse', 'Browse', 'search-outline', 'search'], ['scan', 'Scan', 'scan-outline', 'scan'], ['binder', 'Binder', 'albums-outline', 'albums'], ['trade', 'Trade', 'swap-horizontal-outline', 'swap-horizontal']];
 
@@ -59,7 +63,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <StatusBar barStyle="light-content" />
-      <StoreProvider cover={(p) => p.error && !p.ready ? <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center' }}><Empty title="Your binder couldn't open" body={`${p.error} Your cards are still saved on this phone.`} /></View> : <Loading ready={p.ready} leaving={p.leaving} progress={p.progress} onSkip={p.skip} />}><Shell /></StoreProvider>
+      <StoreProvider cover={(p) => p.error && !p.ready ? <View onLayout={() => SplashScreen.hide()} style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center' }}><Empty title="Your binder couldn't open" body={`${p.error} Your cards are still saved on this phone.`} /></View> : <Loading ready={p.ready} leaving={p.leaving} progress={p.progress} onSkip={p.skip} />}><Shell /></StoreProvider>
     </SafeAreaProvider>
   );
 }

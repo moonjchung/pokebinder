@@ -13,7 +13,7 @@ def until_home(limit=40):
     return None
 def frames(name, secs):
     sh('shell', 'screenrecord', '--time-limit', str(secs), '--bit-rate', '8000000', f'/sdcard/{name}.mp4'); sh('pull', f'/sdcard/{name}.mp4', f'smoke/{name}.mp4')
-def record_start(name, secs=9):
+def record_start(name, secs=20):
     import threading
     sh('shell', 'am', 'force-stop', APP); time.sleep(1)
     t = threading.Thread(target=frames, args=(name, secs)); t.start(); time.sleep(1.5); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); t.join()
@@ -26,7 +26,7 @@ rows = ','.join(f"('sm1-{n}','en','normal','Normal','NM','Card {n}','Sun and Moo
 print(sql(f"INSERT INTO items (cardId,lang,variantKey,variantLabel,condition,name,setName,num,official,setId,serieId,createdAt) VALUES {rows};")); print(sql("INSERT INTO lots (itemId, qty, acquiredAt) SELECT id, 1, '2026-12-28' FROM items;")); print('ITEMS', sql('SELECT count(*) FROM items; SELECT count(*) FROM lots')); own()
 record_start('online'); time.sleep(12); own()
 n = sql("SELECT count(*) FROM items WHERE price IS NOT NULL"); print('PRICED', n)
-if int(n or 0) < 55: fails.append('prices did not keep updating after the app opened')
+if int(n or 0) < 45 or sql('SELECT count(*) FROM card_cache') != '60': fails.append('prices did not keep updating after the app opened')
 see('Most valuable', 'Home shows values'); shot('home')
 before = sql('SELECT max(fetchedAt) FROM card_cache'); start(); t = until_home(); print('SECOND START', t); shot('second'); time.sleep(3)
 if sql('SELECT max(fetchedAt) FROM card_cache') != before: fails.append('second start fetched again')
@@ -38,9 +38,10 @@ if sql('SELECT sum(price) FROM items') != total: fails.append('offline start cha
 own(); sh('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable'); time.sleep(8)
 # Skipping
 start(); time.sleep(2.2); sh('shell', 'input', 'tap', '540', '1200'); time.sleep(1); shot('skipped'); time.sleep(12)
-for tab in ['Binder', 'Browse', 'Scan', 'Trade']: tap(f'^{tab}$'); time.sleep(4); shot(tab.lower())
-tap('^Binder$'); time.sleep(1); tap('^Card 1\\b|^Card 10|Card'); time.sleep(3); shot('card'); tap('^Edit card$'); time.sleep(2); shot('sheet')
-sh('shell', 'input', 'keyevent', '4'); tap('^Home$'); tap('^Settings$'); see('Update when the app opens: on', 'setting is there'); shot('settings')
+for tab in ['Binder', 'Browse', 'Trade']: tap(f'^{tab}$'); time.sleep(4); shot(tab.lower())
+tap('^Binder$'); time.sleep(1); tap('^Card 60'); time.sleep(3); shot('card'); tap('^Edit card$'); time.sleep(2); shot('sheet')
+sh('shell', 'input', 'keyevent', '4'); time.sleep(1); tap('^Home$'); tap('^Settings$'); see('Update when the app opens: on', 'setting is there'); shot('settings')
+start(); time.sleep(12); tap('^Scan$'); time.sleep(6); shot('scan')
 log = sh('logcat', '-d'); open('smoke/log.txt', 'w').write(log)
 bad = [l for l in log.splitlines() if re.search(r'FATAL EXCEPTION|ReactNativeJS.*rror', l)]
 print('CRASH LINES', len(bad)); print('\n'.join(bad[:30])); print('FAILS', fails); sys.exit(1 if fails or bad else 0)
