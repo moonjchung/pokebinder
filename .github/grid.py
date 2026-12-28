@@ -10,12 +10,12 @@ sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip();
 # id, set, name, num, official, serie, printing key, label, condition, grader, grade, price, currency, basis, qty, review, old
 S = [('sv03-223', 'Obsidian Flames', 'Charizard ex', '223', 197, 'sv03', 'sv', 'holo', 'Holo', 'NM', '', '', 118.4, 'USD', 'market', 1, 0, 0),
  ('sm1-25', 'Sun and Moon', 'Torracat', '25', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'LP', '', '', 1.1, 'USD', 'manual', 3, 0, 0),
- ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'MP', '', '', 0.31, 'USD', 'market', 1, 0, 0),
+ ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'MP', '', '', 1234.5, 'USD', 'market', 1, 0, 0),
  ('base1-4', 'Base Set', 'Charizard', '4', 102, 'base1', 'base', 'holo|||1st-edition', '1st Edition Holo', 'NM', 'PSA', '10', 168000, 'USD', 'manual', 1, 0, 0),
  ('swsh3-136', 'Darkness Ablaze', 'Furret', '136', 189, 'swsh3', 'swsh', 'normal', 'Normal', 'HP', '', '', None, None, None, 12, 0, 0),
  ('sm1-28', 'Sun and Moon', 'Psyduck', '28', 149, 'sm1', 'sm', 'unknown', 'Printing not set', 'NM', '', '', None, None, None, 1, 1, 0),
- ('sm1-30', 'Sun and Moon', 'Poliwag', '30', 149, 'sm1', 'sm', 'normal', 'Normal', 'DMG', '', '', 0.83, 'USD', 'market', 2, 0, 0),
- ('sm1-21', 'Sun and Moon', 'Growlithe', '21', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 0.32, 'EUR', 'market', 1, 0, 1)]
+ ('sm1-30', 'Sun and Moon', 'Poliwag', '30', 149, 'sm1', 'sm', 'normal', 'Normal', 'DMG', '', '', 88.83, 'USD', 'market', 2, 0, 0),
+ ('sm1-21', 'Sun and Moon', 'Growlithe', '21', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 77.32, 'USD', 'market', 1, 0, 1)]
 S += [(f'sm1-{n}', 'Sun and Moon', f'Card {n}', str(n), 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', n / 10, 'USD', 'market', 1, 0, 0) for n in range(40, 100)]
 q = lambda v: 'NULL' if v is None else str(v) if isinstance(v, (int, float)) else f"'{v}'"
 for c in S:
@@ -25,7 +25,7 @@ for c in S:
 print('ITEMS', sql('SELECT count(*) FROM items'))
 sql('''INSERT OR REPLACE INTO settings VALUES ('settings','{"auto":false}')'''); print('SETTINGS', sql('SELECT value FROM settings'))
 sh('shell', f'chown {OWN} {DB}*; restorecon {DB}*')
-start(); tap('^Binder$'); time.sleep(5); see('Show as list', 'opens as a grid for someone updating'); shot('grid'); tap('^Name$'); time.sleep(4); shot('grid-name')
+start(); tap('^Binder$'); time.sleep(5); see('Show as list', 'opens as a grid for someone updating'); shot('grid'); tap('^Value$'); time.sleep(4); shot('value'); tap('^No price$'); time.sleep(3); see('Furret, 136/189, Normal, Heavily Played, No price, 12 owned', 'unpriced card reads right'); shot('no-price'); tap('^All$'); tap('^Name$'); time.sleep(4); shot('grid-name')
 sh('shell', 'input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(3); shot('scrolled'); sh('shell', 'input', 'swipe', '540', '700', '540', '2200', '200'); sh('shell', 'input', 'swipe', '540', '700', '540', '2200', '200'); time.sleep(1)
 b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
 if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_('torracat'); see('Torracat, 25/149, Reverse Holo, Lightly Played, \\$1.10, 3 owned', 'search works in the grid', 6); shot('search')
