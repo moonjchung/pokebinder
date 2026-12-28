@@ -142,6 +142,7 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     onReady(mapOf())
   }
 
+  private var frames = 0
   private val quad = FloatArray(8)
   private val ids = arrayOfNulls<String>(12)
   private val far = FloatArray(12)
@@ -155,6 +156,7 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     val n = Vision.scan(y.buffer, u.buffer, v.buffer, y.rowStride, u.rowStride, u.pixelStride, image.width, image.height, rot, if (japanese) 1 else 0, quad, ids, far)
     val ms = SystemClock.elapsedRealtime() - t0
     val best = if (n > 0) far[0] else 1f
+    if (frames++ % 20 == 0) Log.d(TAG, "frame ${w}x$h turned $rot: $n matches, best ${if (n > 0) far[0] else 1f} ${ids[0]}, $ms ms")
     outline.show(if (n > 0 && best < SURE) quad else null, w, h)
     val hits = (0 until max(n, 0)).map { mapOf("id" to ids[it], "d" to far[it]) }
     val rival = if (n > 1) far[1] else 1f
