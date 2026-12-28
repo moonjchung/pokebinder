@@ -1,10 +1,16 @@
-import { requireOptionalNativeModule } from 'expo';
+import { requireNativeView, requireOptionalNativeModule } from 'expo';
+import type { ComponentType } from 'react';
+import type { ViewProps } from 'react-native';
 
 export type OcrLine = { text: string; x: number; y: number; w: number; h: number };
-const native = requireOptionalNativeModule<{ recognize(uri: string, script: 'latin' | 'japanese'): Promise<OcrLine[]> }>('CardOcr');
-
-export const isAvailable = native !== null;
-export async function recognize(uri: string, script: 'latin' | 'japanese'): Promise<OcrLine[]> {
-  if (!native) throw new Error('Card scanning needs the installed app. It does not run in Expo Go.');
-  return native.recognize(uri, script);
-}
+export type PictureHit = { id: string; d: number };
+type Ev<T> = { nativeEvent: T };
+export type CardCameraProps = ViewProps & {
+  running: boolean; japanese: boolean; torch: boolean; found: boolean; fingerprints: string | null;
+  onScan: (e: Ev<{ hits: PictureHit[]; card: boolean; ms: number }>) => void;
+  onText: (e: Ev<{ lines: OcrLine[]; card: boolean }>) => void;
+  onReady?: () => void;
+  onProblem: (e: Ev<{ message: string }>) => void;
+};
+export const isAvailable = requireOptionalNativeModule('CardOcr') !== null;
+export const CardCamera: ComponentType<CardCameraProps> | null = isAvailable ? (requireNativeView('CardOcr') as ComponentType<CardCameraProps>) : null;

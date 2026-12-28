@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.18)
+project(cardvision CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_library(cardvision SHARED jni.cpp)
+target_compile_options(cardvision PRIVATE -O3 -ffast-math -fvisibility=hidden)
+target_link_options(cardvision PRIVATE -Wl,-z,max-page-size=16384)

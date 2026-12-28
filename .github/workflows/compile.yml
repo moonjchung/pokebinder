@@ -1,0 +1,16 @@
+name: Check the native code compiles
+on:
+  push: { branches: [picture-scan], paths: ['modules/**', '.github/workflows/compile.yml'] }
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci && npx expo prebuild --platform android --no-install
+      - run: ./gradlew :card-ocr:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        working-directory: android

@@ -1,22 +1,24 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, AppState, StyleSheet, View } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { Asset } from 'expo-asset';
+import { useCameraPermissions } from 'expo-camera';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
-import { File } from 'expo-file-system';
-import { isAvailable, recognize } from '../../modules/card-ocr';
+import { CardCamera, type OcrLine, type PictureHit } from '../../modules/card-ocr';
 import type { CatalogCard, Condition } from '../core/types';
+import { Decider, SURE, type Decision } from '../core/decide';
 import { readClues } from '../core/match';
 import { findVariant } from '../core/variants';
 import { bestQuote, quotesFor } from '../core/prices';
 import { calcOffer, money, parseAmount } from '../core/money';
 import { addCopies } from '../db/binder';
-import { identify } from '../db/catalog';
+import { getCard, identify } from '../db/catalog';
 import { getLive, type LiveResult } from '../services/pricing';
 import { useStore } from '../store';
 import { Btn, C, CardImage, Chip, ChipRow, Chips, Confirm, Dim, Empty, Field, H, Icon, IconBtn, Notice, Row, Sheet, T, Top } from '../ui/kit';
 import { buzz, CardLine, cardNo, ConditionChips, CurrencyChips, LangChips, PickCard, PrintingChips, printingsOf, Stepper } from '../ui/shared';
 
 type Entry = { id: number; card: CatalogCard; live: LiveResult | null; key: string | null; auto: boolean; condition: Condition; qty: number };
+const HINT = 'Point the camera at a card';
 let nextId = 1;
 const onlyPrinting = (card: CatalogCard, r: LiveResult) => { const o = printingsOf(card, r.live); return o.length === 1 ? o[0].key : null; };
 /** Kept outside the screen so switching tabs cannot lose a stack of scanned cards. */
@@ -27,12 +29,14 @@ const useTray = () => useSyncExternalStore((w) => { watchers.add(w); return () =
 
 export function Scan() {
   const st = useStore(); const [perm, ask] = useCameraPermissions();
-  const cam = useRef<CameraView>(null); const [ready, setReady] = useState(false); const [size, setSize] = useState<string | undefined>();
+  const [ready, setReady] = useState(false); const [prints, setPrints] = useState<string | null>(null); const [problem, setProblem] = useState<string | null>(null);
   const [auto, setAuto] = useState(true); const [torch, setTorch] = useState(false); const [lang, setLang] = useState(st.settings.lang);
-  const list = useTray(); const [status, setStatus] = useState('Hold a card inside the frame'); const [reading, setReading] = useState(false);
+  const list = useTray(); const [status, setStatus] = useState(HINT);
   const [choices, setChoices] = useState<CatalogCard[] | null>(null); const [review, setReview] = useState(false); const [manual, setManual] = useState(false); const [active, setActive] = useState(true);
-  const busy = useRef(false); const byHandNext = useRef(false); const seen = useRef<{ last: string | null; added: string | null }>({ last: null, added: null });
+  const decider = useRef(new Decider()).current; const hits = useRef<{ list: PictureHit[]; at: number }>({ list: [], at: 0 }); const lines = useRef<{ list: OcrLine[]; at: number }>({ list: [], at: 0 });
+  const seen = useRef<{ last: string | null; added: string | null }>({ last: null, added: null }); const cards = useRef(new Map<string, CatalogCard>()); const open = useRef(false);
   useEffect(() => { const s = AppState.addEventListener('change', (x) => setActive(x === 'active')); return () => s.remove(); }, []);
+  useEffect(() => { Asset.fromModule(require('../../assets/fingerprints.bin')).downloadAsync().then((f) => setPrints(f.localUri ?? f.uri)).catch(() => setProblem('The card pictures could not be loaded. Cards will be read by their text.')); }, []);
 
   // Scan feedback: a white flash, a shutter sound, and the card itself with a check mark
   const player = useAudioPlayer(require('../../assets/scanned.wav'));
@@ -55,67 +59,63 @@ export function Scan() {
     void getLive(st.user, st.catalog, st.client, card.lang, card.id).catch(() => ({ live: null, fetchedAt: null, state: 'offline' as const })).then((live) => setTray((l) => l.map((e) => (e.id === id ? { ...e, live, key: e.auto ? onlyPrinting(e.card, live) : e.key } : e))));
   }, [cue, st.user, st.catalog, st.client, st.settings.condition]);
 
-  const look = useCallback(async (byHand: boolean) => {
-    if (busy.current || !cam.current) return;
-    busy.current = true; if (byHand) setReading(true);
-    try {
-      const pic = await cam.current.takePictureAsync({ quality: 0.7, shutterSound: false });
-      if (!pic?.uri) return;
-      const lines = await recognize(pic.uri, lang === 'ja' ? 'japanese' : 'latin').finally(() => { try { new File(pic.uri).delete(); } catch { /* temporary file, the system clears it */ } });
-      const res = await identify(st.catalog, readClues(lines), lang);
-      const top = res.matches[0]?.card;
-      if (byHand) {
-        if (!top) setStatus('No match. Move closer, avoid glare, or search by name.');
-        else if (res.confident) { queue(top); seen.current = { last: top.id, added: top.id }; } else setChoices(res.matches.map((m) => m.card));
-        return;
-      }
-      if (res.confident && top) {
-        // Two reads in a row must agree. The same card is not added again until it leaves the frame.
-        if (seen.current.added === top.id) return;
-        if (seen.current.last === top.id) { queue(top); seen.current = { last: top.id, added: top.id }; } else { seen.current = { last: top.id, added: seen.current.added }; setStatus(`Checking ${top.name}`); }
-      } else {
-        if (lines.length < 3) seen.current = { last: null, added: null };
-        else seen.current.last = null;
-        setStatus(lines.length < 3 ? 'Hold a card inside the frame' : top ? 'Hold steady, or tap Read card' : 'Reading. Avoid glare and fill the frame.');
-      }
-    } catch (e: any) { setStatus(e?.message?.includes('Expo Go') ? e.message : 'The camera missed that one. Trying again.'); } finally { busy.current = false; setReading(false); }
-  }, [lang, queue, st.catalog]);
+  const card = useCallback(async (id: string) => { const k = lang + id; const c = cards.current.get(k) ?? (await getCard(st.catalog, lang, id)); if (c) cards.current.set(k, c); return c; }, [lang, st.catalog]);
+  const askWhich = useCallback(async (ids: string[]) => { if (open.current) return; open.current = true; const l = (await Promise.all(ids.map(card))).filter((c): c is CatalogCard => !!c); if (l.length) setChoices(l); else open.current = false; }, [card]);
+  const act = useCallback(async (d: Decision) => {
+    if (d.do === 'add') { const c = await card(d.id); if (c) { queue(c); seen.current = { last: c.id, added: c.id }; } }
+    else if (d.do === 'ask') await askWhich(d.ids);
+  }, [card, queue, askWhich]);
 
   const paused = !!choices || review || manual || !active;
-  useEffect(() => {
-    if (!auto || !ready || paused || !isAvailable) return;
-    let on = true;
-    void (async () => { while (on) { if (!byHandNext.current) await look(false); await new Promise((r) => setTimeout(r, 250)); } })();
-    return () => { on = false; };
-  }, [auto, ready, paused, look]);
+  const live = auto && !paused;
+  useEffect(() => { open.current = !!choices; }, [choices]);
 
-  const onReady = async () => {
-    setReady(true);
-    try {
-      // About 2 megapixels reads small print well and stays quick
-      const sizes = (await cam.current?.getAvailablePictureSizesAsync()) ?? [];
-      const best = sizes.map((n) => ({ n, px: n.split('x').map(Number).reduce((a, b) => a * b, 1) })).filter((x) => x.px >= 1_800_000).sort((a, b) => a.px - b.px)[0];
-      if (best) setSize(best.n);
-    } catch { /* default size still works */ }
+  const onPictures = useCallback((l: PictureHit[]) => {
+    const now = Date.now(); hits.current = { list: l, at: now };
+    if (!live) return;
+    const d = decider.picture(l, now);
+    if (d.do === 'wait') { if (d.id) void card(d.id).then((c) => c && setStatus(decider.waitingOn().length ? `${c.name}. Reading the number to tell its versions apart` : c.name)); else if (!l.length) setStatus(HINT); } else void act(d);
+  }, [live, decider, act, card]);
+
+  const onLines = useCallback(async (l: OcrLine[]) => {
+    const now = Date.now(); lines.current = { list: l, at: now };
+    if (!live) return;
+    const tie = decider.waitingOn(); const clues = readClues(l);
+    if (tie.length) { const pool = (await Promise.all(tie.map(card))).filter((c): c is CatalogCard => !!c); await act(decider.text(clues, pool, now)); return; }
+    if (hits.current.list[0]?.d <= SURE) return; // the picture is enough
+    // No stored picture fits, so go by name and number. Two reads must agree.
+    if (l.length < 3) { seen.current = { last: null, added: null }; return; }
+    const res = await identify(st.catalog, clues, lang); const top = res.matches[0]?.card;
+    if (!res.confident || !top) { seen.current.last = null; return; }
+    if (seen.current.added === top.id) return;
+    if (seen.current.last === top.id) { queue(top); decider.hold([top.id], now); seen.current = { last: top.id, added: top.id }; } else { seen.current.last = top.id; setStatus(`Checking ${top.name}`); }
+  }, [live, decider, act, card, lang, queue, st.catalog]);
+
+  /** The button: offer whatever the camera has right now. */
+  const pickNow = async () => {
+    const now = Date.now(); const near = now - hits.current.at < 1500 ? hits.current.list.filter((h) => h.d < SURE + 0.08).slice(0, 8).map((h) => h.id) : [];
+    if (near.length) return askWhich(near);
+    const res = now - lines.current.at < 4000 ? await identify(st.catalog, readClues(lines.current.list), lang) : null;
+    if (res?.matches.length) setChoices(res.matches.map((m) => m.card)); else setStatus('No match yet. Avoid glare, or search by name.');
   };
   const count = list.reduce((n, e) => n + e.qty, 0);
 
   return <View style={{ flex: 1 }}>
     <Top title="Scan" right={<IconBtn name={torch ? 'flash' : 'flash-off'} label={torch ? 'Light off' : 'Light on'} onPress={() => setTorch(!torch)} />} />
     <View style={{ flex: 1 }}>
-      {!perm ? null : !perm.granted ? <Empty title="Use the camera to scan" body="Cards are read on this phone. Photos are deleted right after and never sent anywhere."><Btn kind="main" label={perm.canAskAgain ? 'Allow camera' : 'Turn on Camera in phone settings'} disabled={!perm.canAskAgain} onPress={ask} /><Btn label="Search by name instead" onPress={() => setManual(true)} /></Empty>
-        : <View style={x.cam}><CameraView ref={cam} style={StyleSheet.absoluteFill} facing="back" autofocus="off" enableTorch={torch} animateShutter={false} pictureSize={size} active={active} onCameraReady={onReady} />
-          <View pointerEvents="none" style={[x.frame, last && { borderColor: C.up }]} />
-          {last ? null : <View style={x.status}><T style={{ textAlign: 'center' }}>{status}</T></View>}</View>}
+      {!perm ? null : !perm.granted ? <Empty title="Use the camera to scan" body="Cards are read on this phone. The video is never saved or sent anywhere."><Btn kind="main" label={perm.canAskAgain ? 'Allow camera' : 'Turn on Camera in phone settings'} disabled={!perm.canAskAgain} onPress={ask} /><Btn label="Search by name instead" onPress={() => setManual(true)} /></Empty>
+        : !CardCamera ? <Empty title="Scanning needs the installed app" body="You can still find cards by name."><Btn label="Search by name" onPress={() => setManual(true)} /></Empty>
+        : <View style={x.cam}><CardCamera style={StyleSheet.absoluteFill} running={!paused} japanese={lang === 'ja'} torch={torch && active} found={!!last} fingerprints={prints} onReady={() => setReady(true)} onScan={(e) => onPictures(e.nativeEvent.hits)} onText={(e) => void onLines(e.nativeEvent.lines)} onProblem={(e) => setProblem(e.nativeEvent.message)} />
+          {last ? null : <View style={x.status}><T style={{ textAlign: 'center' }}>{problem ?? status}</T></View>}</View>}
       {last ? <Animated.View pointerEvents="none" accessibilityLiveRegion="assertive" style={[x.done, { opacity: pop, transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]}><CardImage card={last} width={54} /><View style={{ flex: 1 }}><T style={{ color: x.ink.color, fontWeight: '800', fontSize: 18 }}>Scanned</T><T style={{ color: x.ink.color, fontWeight: '600' }} lines={1}>{last.name}</T><T style={{ color: x.ink.color }} lines={1}>{last.setName}, {cardNo(last)}</T></View><Icon name="checkmark-circle" size={40} color={x.ink.color} /></Animated.View> : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: flash }]} />
     </View>
     <View style={{ padding: 12, gap: 12 }}>
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><LangChips value={lang} onChange={(l) => { setLang(l); st.set('lang', l); seen.current = { last: null, added: null }; }} /><Chip label={auto ? 'Auto on' : 'Auto off'} on={auto} onPress={() => setAuto(!auto)} /><Chip label={st.settings.sound ? 'Sound on' : 'Sound off'} on={st.settings.sound} onPress={() => st.set('sound', !st.settings.sound)} /></View>
-      <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} icon="search" label="By name" onPress={() => setManual(true)} /><Btn style={{ flex: 1 }} icon="scan" label="Read card" busy={reading} disabled={!perm?.granted || !ready} onPress={() => { setReading(true); byHandNext.current = true; void (async () => { while (busy.current) await new Promise((r) => setTimeout(r, 60)); await look(true); byHandNext.current = false; setReading(false); })(); }} /></View>
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><LangChips value={lang} onChange={(l) => { setLang(l); st.set('lang', l); seen.current = { last: null, added: null }; decider.reset(); hits.current.list = []; }} /><Chip label={auto ? 'Auto on' : 'Auto off'} on={auto} onPress={() => setAuto(!auto)} /><Chip label={st.settings.sound ? 'Sound on' : 'Sound off'} on={st.settings.sound} onPress={() => st.set('sound', !st.settings.sound)} /></View>
+      <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} icon="search" label="By name" onPress={() => setManual(true)} /><Btn style={{ flex: 1 }} icon="scan" label="Pick match" disabled={!perm?.granted || !ready} onPress={() => void pickNow()} /></View>
       {count ? <Btn kind="main" icon="albums" label={`Review ${count} ${count === 1 ? 'card' : 'cards'}`} onPress={() => setReview(true)} /> : null}
     </View>
-    {choices ? <Sheet title="Which one is it?" onClose={() => setChoices(null)} footer={<Btn label="None of these, search by name" onPress={() => { setChoices(null); setManual(true); }} />}><View style={{ marginHorizontal: -16 }}>{choices.map((c) => <CardLine key={c.id} card={c} onPress={() => { queue(c); seen.current = { last: c.id, added: c.id }; setChoices(null); }} />)}</View></Sheet> : null}
+    {choices ? <Sheet title="Which one is it?" onClose={() => { decider.hold(choices.map((c) => c.id), Date.now()); setChoices(null); }} footer={<Btn label="None of these, search by name" onPress={() => { decider.hold(choices.map((c) => c.id), Date.now()); setChoices(null); setManual(true); }} />}><View style={{ marginHorizontal: -16 }}>{choices.map((c) => <CardLine key={c.id} card={c} onPress={() => { queue(c); seen.current = { last: c.id, added: c.id }; decider.hold(choices.map((o) => o.id), Date.now()); setChoices(null); }} />)}</View></Sheet> : null}
     {manual ? <PickCard title="Find a card" onClose={() => setManual(false)} onPick={(c) => { queue(c); setManual(false); }} /> : null}
     {review ? <Review list={list} setList={setTray} onClose={() => setReview(false)} /> : null}
   </View>;
@@ -147,4 +147,4 @@ function Review({ list, setList, onClose }: { list: Entry[]; setList: (f: (l: En
     {clear ? <Confirm title="Clear the list?" body={`${count} scanned ${count === 1 ? 'card' : 'cards'} will be dropped without saving.`} yes="Clear" danger onYes={() => setList(() => [])} onClose={() => setClear(false)} /> : null}
   </Sheet>;
 }
-const x = StyleSheet.create({ ink: { color: '#07210F' }, done: { position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.up, borderRadius: 14, padding: 12 }, cam: { flex: 1, backgroundColor: '#000', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, frame: { height: '82%', aspectRatio: 0.717, borderWidth: 3, borderColor: C.accent, borderRadius: 14 }, status: { position: 'absolute', bottom: 10, left: 16, right: 16, backgroundColor: '#101418D9', borderRadius: 10, padding: 10 } });
+const x = StyleSheet.create({ ink: { color: '#07210F' }, done: { position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.up, borderRadius: 14, padding: 12 }, cam: { flex: 1, backgroundColor: '#000', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, status: { position: 'absolute', bottom: 10, left: 16, right: 16, backgroundColor: '#101418D9', borderRadius: 10, padding: 10 } });

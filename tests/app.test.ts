@@ -3,6 +3,7 @@ import { open, temp, fresh, catalog, usd, eur, fakeFetch } from './helpers';
 import { migrate } from '../src/db/schema';
 import * as B from '../src/db/binder'; import * as C from '../src/db/catalog'; import { flagGuessedPrintings } from '../src/db/repair';
 import { bestQuote, parseLiveCard, quotesFor } from '../src/core/prices';
+import { Decider } from '../src/core/decide';
 import { readClues, type OcrLine } from '../src/core/match';
 import { parseQuery, numKey } from '../src/core/text';
 import { summarize, money, parseAmount } from '../src/core/money';
@@ -77,6 +78,27 @@ test('printings: cards the first version may have guessed are flagged once, noth
   const x = (await B.getItem(db, a))!; assert.deepEqual([x.needsReview, x.variantKey, x.price, x.qty], [true, 'normal', 1, 1]);
   assert.equal((await B.getItem(db, b))!.needsReview, false); assert.equal((await B.getItem(db, c))!.needsReview, false);
   assert.equal((await db.getAllAsync('SELECT * FROM items_backup_v1_0')).length, 3);
+});
+
+const hit = (id: string, d: number) => ({ id, d });
+test('live scan: frames must agree, and a card is added once until it leaves', () => {
+  const d = new Decider(); let t = 1000; const see = (h: any[]) => d.picture(h, (t += 80));
+  const a = [hit('a', 0.1), hit('b', 0.3)];
+  assert.equal(see(a).do, 'wait'); assert.deepEqual(see(a), { do: 'add', id: 'a' });
+  for (let i = 0; i < 40; i++) assert.equal(see(i % 7 ? a : []).do, 'wait');
+  t += 700; assert.equal(see(a).do, 'wait'); assert.equal(see(a).do, 'add');
+  const c = [hit('c', 0.25), hit('b', 0.36)]; assert.equal(see(c).do, 'wait'); assert.equal(see(c).do, 'wait'); assert.deepEqual(see(c), { do: 'add', id: 'c' });
+  for (let i = 0; i < 30; i++) assert.equal(see([hit('x' + i, 0.28), hit('y', 0.36)]).do, 'wait');
+  for (let i = 0; i < 30; i++) assert.equal(see([hit('z', 0.33)]).do, 'wait');
+});
+test('live scan: look-alikes are settled by the number, or asked about, never guessed', async () => {
+  const cards = [await card('sv03-223'), await card('sv03-125')]; const two = [hit('sv03-223', 0.1), hit('sv03-125', 0.12)];
+  let d = new Decider(), t = 0; for (let i = 0; i < 6; i++) assert.equal(d.picture(two, (t += 100)).do, 'wait');
+  assert.equal(d.text(readClues(lines(['999/197', 5])), cards, t).do, 'wait');
+  assert.deepEqual(d.text(readClues(lines(['125/197', 5])), cards, t), { do: 'add', id: 'sv03-125' });
+  for (let i = 0; i < 30; i++) assert.equal(d.picture(two, (t += 100)).do, 'wait');
+  d = new Decider(); t = 0; let r: any; for (let i = 0; i < 16; i++) { r = d.picture(two, (t += 100)); if (r.do !== 'wait') break; }
+  assert.equal(r.do, 'ask'); assert.deepEqual([...r.ids].sort(), ['sv03-125', 'sv03-223']);
 });
 
 test('search: number, set size, name, padding, Japanese by English name', async () => {
