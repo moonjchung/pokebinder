@@ -68,6 +68,10 @@ export function CardImage({ card, width, high, dim }: { card: Pic; width: number
   return <Image accessibilityLabel={card.name} source={{ uri }} style={[box, dim && { opacity: 0.32 }]} contentFit="cover" cachePolicy="disk" recyclingKey={uri} onError={() => setBad(true)} />;
 }
 
+const GRADE_COLOR: Record<string, string> = { NM: '#8FD0AF', LP: '#C3D88A', MP: '#E9C766', HP: '#F2A65A', DMG: '#F0937F' };
+/** Condition or grade, always in words as well as colour. */
+export const CondBadge = ({ condition, grader, grade }: { condition: string; grader: string; grade: string }) => <View style={{ backgroundColor: grader ? C.text : GRADE_COLOR[condition] ?? C.dim, borderRadius: 5, paddingHorizontal: 5 }}><Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={{ color: '#0D1524', fontSize: 12, lineHeight: 17, fontWeight: '800' }}>{grader ? `${grader} ${grade}` : condition}</Text></View>;
+
 export function LineChart({ points, width, height = 120, color = C.accent }: { points: { day: string; v: number }[]; width: number; height?: number; color?: string }) {
   if (points.length < 2 || width < 40) return null;
   const t = points.map((p) => Date.parse(p.day)); const vs = points.map((p) => p.v);

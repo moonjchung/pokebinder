@@ -15,8 +15,8 @@ export type Route =
   | { name: 'item'; id: number }
   | { name: 'wishlist' }
   | { name: 'settings' };
-export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang; sound: boolean };
-const DEFAULTS: Settings = { sound: true, prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
+export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang; sound: boolean; grid: boolean };
+const DEFAULTS: Settings = { sound: true, grid: true, prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
 
 /** A price site the user has been sent to. Kept on disk, because Android may close the app meanwhile. */
 export type PendingCheck = { source: CheckSource; cardId: string; lang: Lang; name: string; printings: { key: string; label: string }[]; variantKey: string | null; condition: Condition | null; grader: string; grade: string; at: number };

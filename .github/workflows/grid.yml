@@ -1,0 +1,34 @@
+name: Binder grid test
+on: { push: { branches: [binder-grid] }, workflow_dispatch: }
+permissions: { contents: write }
+jobs:
+  grid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci && npm run typecheck && npm test && npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        working-directory: android
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim"
+          script: bash -c "set -o pipefail; python3 -u .github/grid.py 2>&1 | tee prices.txt"
+      - if: always()
+        run: |
+          mkdir -p smoke && cp prices.txt smoke/ || true
+          cd smoke && git init -q -b smoke-results && git add -A
+          git -c user.name=smoke -c user.email=noreply@github.com commit -qm "Binder grid test results"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" smoke-results
