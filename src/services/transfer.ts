@@ -16,18 +16,19 @@ export async function buildCsv(db: Db): Promise<string> {
 }
 
 export async function buildBackup(db: Db): Promise<string> {
-  return JSON.stringify({ app: 'pokebinder', version: 4, savedAt: new Date().toISOString(), items: await listItems(db), lots: await listLots(db), wishlist: await listWishes(db),
-    prices: await db.getAllAsync('SELECT * FROM price_history'), values: await db.getAllAsync('SELECT * FROM value_history'), settings: await db.getAllAsync('SELECT * FROM settings') });
+  return JSON.stringify({ app: 'pokebinder', version: 5, savedAt: new Date().toISOString(), items: await listItems(db), lots: await listLots(db), wishlist: await listWishes(db),
+    prices: await db.getAllAsync('SELECT * FROM price_history'), values: await db.getAllAsync('SELECT * FROM value_history'), checks: await db.getAllAsync('SELECT cardId, lang, variantKey, condition, grader, grade, source, amount, currency, checkedAt, used FROM checks ORDER BY id'),
+    settings: await db.getAllAsync("SELECT * FROM settings WHERE key != 'pendingCheck'") });
 }
 
-export type Backup = { savedAt: string; items: Item[]; lots: Lot[]; wishlist: Wish[]; prices: any[]; values: any[]; settings: any[] };
+export type Backup = { savedAt: string; items: Item[]; lots: Lot[]; wishlist: Wish[]; prices: any[]; values: any[]; checks: any[]; settings: any[] };
 
 /** Checks a whole backup before anything is touched. */
 export function readBackup(text: string): Backup {
   let b: any;
   try { b = JSON.parse(text); } catch { throw new Error('This file is not a PokéBinder backup.'); }
   if (b?.app !== 'pokebinder' || !Array.isArray(b.items) || !Array.isArray(b.lots)) throw new Error('This file is not a PokéBinder backup.');
-  if (b.version > 4) throw new Error('This backup was made by a newer version of the app. Update the app first.');
+  if (b.version > 5) throw new Error('This backup was made by a newer version of the app. Update the app first.');
   const ids = new Set<number>(); const withLots = new Set<number>(); const seen = new Set<string>();
   const num = (v: any) => v === null || v === undefined || (typeof v === 'number' && Number.isFinite(v) && v >= 0);
   b.items.forEach((i: any, n: number) => {
@@ -39,14 +40,17 @@ export function readBackup(text: string): Backup {
     if (!ids.has(l?.itemId) || !Number.isSafeInteger(l.qty) || l.qty < 1 || !num(l.unitCost)) throw new Error(`Backup purchase ${n + 1} is damaged. Nothing was changed.`);
     withLots.add(l.itemId);
   });
+  (b.checks ?? []).forEach((c: any, n: number) => {
+    if (typeof c?.cardId !== 'string' || !['en', 'ja'].includes(c.lang) || typeof c.variantKey !== 'string' || !(CONDITIONS as readonly string[]).includes(c.condition) || !['tcgplayer', 'ebay'].includes(c.source) || !num(c.amount) || !c.amount || typeof c.currency !== 'string' || typeof c.checkedAt !== 'string') throw new Error(`Backup price record ${n + 1} is damaged. Nothing was changed.`);
+  });
   if (withLots.size !== ids.size) throw new Error('The backup has a card with no quantity. Nothing was changed.');
-  return { savedAt: String(b.savedAt ?? ''), items: b.items, lots: b.lots, wishlist: b.wishlist ?? [], prices: b.prices ?? [], values: b.values ?? [], settings: b.settings ?? [] };
+  return { savedAt: String(b.savedAt ?? ''), items: b.items, lots: b.lots, wishlist: b.wishlist ?? [], prices: b.prices ?? [], values: b.values ?? [], checks: b.checks ?? [], settings: b.settings ?? [] };
 }
 
 /** Replaces the whole collection with the backup, all or nothing. */
 export async function restoreBackup(db: Db, b: Backup) {
   await db.withExclusiveTransactionAsync(async (tx) => {
-    await tx.execAsync('DELETE FROM lots; DELETE FROM items; DELETE FROM wishlist; DELETE FROM price_history; DELETE FROM value_history;');
+    await tx.execAsync('DELETE FROM lots; DELETE FROM items; DELETE FROM wishlist; DELETE FROM price_history; DELETE FROM value_history; DELETE FROM checks;');
     const cols = ['id', 'cardId', 'lang', 'name', 'nameEn', 'setId', 'setName', 'num', 'official', 'serieId', 'rarity', 'variantKey', 'variantLabel', 'condition', 'grader', 'grade', 'price', 'currency', 'priceBasis', 'priceSource', 'priceUpdatedAt', 'priceCheckedAt', 'priceMissing', 'manualNote', 'manualUrl', 'location', 'notes', 'needsReview', 'reviewNote', 'createdAt'];
     const plain = (v: any) => (typeof v === 'boolean' ? Number(v) : v ?? null);
     for (const i of b.items as any[]) await tx.runAsync(`INSERT INTO items (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`, cols.map((c) => c === 'grader' || c === 'grade' ? i[c] ?? '' : c === 'createdAt' ? i[c] ?? new Date().toISOString() : plain(i[c])));
@@ -54,6 +58,7 @@ export async function restoreBackup(db: Db, b: Backup) {
     for (const w of b.wishlist) await addWish(tx, { ...w, target: w.target ?? null, currency: w.currency ?? null, official: w.official ?? null, serieId: w.serieId ?? null, price: w.price ?? null, priceCurrency: w.priceCurrency ?? null });
     for (const p of b.prices) await tx.runAsync('INSERT INTO price_history VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING', [p.cardId, p.lang, p.variantKey, p.source, p.day, p.amount, p.currency]);
     for (const v of b.values) await tx.runAsync('INSERT INTO value_history VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING', [v.day, v.currency, v.value, v.cost, v.cards]);
+    for (const c of b.checks) await tx.runAsync('INSERT INTO checks (cardId, lang, variantKey, condition, grader, grade, source, amount, currency, checkedAt, used) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [c.cardId, c.lang, c.variantKey, c.condition, c.grader ?? '', c.grade ?? '', c.source, c.amount, c.currency, c.checkedAt, c.used ? 1 : 0]);
     for (const s of b.settings) await tx.runAsync('INSERT INTO settings VALUES (?,?) ON CONFLICT DO UPDATE SET value=excluded.value', [s.key, s.value]);
   });
 }

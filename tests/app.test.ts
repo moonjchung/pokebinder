@@ -8,7 +8,7 @@ import { readClues, type OcrLine } from '../src/core/match';
 import { parseQuery, numKey } from '../src/core/text';
 import { summarize, money, parseAmount } from '../src/core/money';
 import { parseCsv, readImport, toCsv } from '../src/core/csv';
-import { Client } from '../src/services/tcgdex';
+import { Client, tcgplayerUrl } from '../src/services/tcgdex';
 import { getLive, refreshAll, returnToMarket, checkNewSets } from '../src/services/pricing';
 import { buildBackup, buildCsv, matchPrinting, planImport, readBackup, restoreBackup, runImport } from '../src/services/transfer';
 
@@ -275,4 +275,58 @@ test('money: currencies stay apart, amounts parse safely', async () => {
 test('scale: 3,000 entries list and total quickly', async () => {
   const db = await fresh(); const rows = await cat.getAllAsync<any>("SELECT id FROM cards WHERE lang='en' LIMIT 3000"); const base = await copy('sv03-223', 'holo');
   await B.addCopies(db, rows.map((r) => ({ ...base, card: { ...base.card, id: r.id } }))); const t = Date.now(); const p = await B.snapshot(db); const ms = Date.now() - t; console.log(`   ${p.cards} cards in ${ms} ms`); assert.ok(ms < 1000);
+});
+
+const k = (cardId: string, variantKey: string, condition: any = 'NM', grader = '', grade = '') => ({ cardId, lang: 'en' as const, variantKey, condition, grader, grade });
+const mq = { source: 'tcgplayer' as const, amount: 5, currency: 'USD' as const, low: null, updated: null };
+test('looked-up prices: only the matching printing and condition changes, and updates leave it alone', async () => {
+  const db = await fresh(); const [nm, lp, rev] = await B.addCopies(db, [await copy('swsh3-136', 'normal', { quote: mq }), await copy('swsh3-136', 'normal', { quote: mq, condition: 'LP' }), await copy('swsh3-136', 'reverse', { quote: mq, condition: 'LP' })]);
+  assert.equal(await B.saveCheck(db, k('swsh3-136', 'normal', 'LP'), { source: 'ebay', amount: 3, currency: 'USD', use: true }), true);
+  const price = async (id: number) => (await B.getItem(db, id))!.price;
+  assert.deepEqual([await price(nm), await price(lp), await price(rev)], [5, 3, 5]); assert.equal((await B.getItem(db, lp))!.priceSource, 'checked-ebay');
+  await refreshAll(db, cat, client({ 'swsh3-136': furret }), 'tcgplayer'); assert.deepEqual([await price(nm), await price(lp), await price(rev)], [0.1, 3, 0.4]);
+  assert.equal(await B.saveCheck(db, k('swsh3-136', 'normal', 'HP'), { source: 'tcgplayer', amount: 1, currency: 'USD', use: true }), false);
+  assert.equal(await B.saveCheck(db, k('swsh3-136', 'normal', 'LP'), { source: 'tcgplayer', amount: 9, currency: 'USD', use: false }), false); assert.equal(await price(lp), 3);
+  assert.equal((await B.listChecks(db, 'swsh3-136', 'en', 'normal')).length, 3);
+  for (const amount of [0, -1, NaN]) await assert.rejects(B.saveCheck(db, k('swsh3-136', 'normal'), { source: 'ebay', amount, currency: 'USD', use: true }));
+  await assert.rejects(B.saveCheck(db, k('swsh3-136', 'unknown'), { source: 'ebay', amount: 1, currency: 'USD', use: true }));
+});
+test('looked-up prices: a new copy uses the newest one with its real date, a typed price or an existing entry does not change', async () => {
+  const db = await fresh(); const use = { source: 'tcgplayer' as const, currency: 'USD', use: true };
+  await B.saveCheck(db, k('swsh3-136', 'reverse', 'LP'), { ...use, amount: 1 }, '2026-10-01T00:00:00.000Z'); await B.saveCheck(db, k('swsh3-136', 'reverse', 'LP'), { ...use, amount: 2 }, '2026-11-01T00:00:00.000Z');
+  await B.saveCheck(db, k('swsh3-136', 'normal', 'NM', 'PSA', '10'), { source: 'ebay', currency: 'USD', use: true, amount: 40 });
+  const [a, g, t] = await B.addCopies(db, [await copy('swsh3-136', 'reverse', { quote: mq, condition: 'LP' }), await copy('swsh3-136', 'normal', { grader: 'PSA', grade: '10' }), await copy('swsh3-136', 'normal', { quote: mq, condition: 'HP', manual: { amount: 7, currency: 'USD' } })]);
+  const i = (await B.getItem(db, a))!; assert.deepEqual([i.price, i.priceUpdatedAt], [2, '2026-11-01T00:00:00.000Z']); assert.equal((await B.getItem(db, g))!.price, 40);
+  await B.saveCheck(db, k('swsh3-136', 'normal', 'HP'), { ...use, amount: 1, use: false }); await B.addCopies(db, [await copy('swsh3-136', 'normal', { condition: 'HP' })]); assert.equal((await B.getItem(db, t))!.price, 7);
+  await returnToMarket(db, cat, client({ 'swsh3-136': furret }), i, 'tcgplayer'); await B.addCopies(db, [await copy('swsh3-136', 'reverse', { condition: 'LP' })]); assert.equal((await B.getItem(db, a))!.price, 0.4, 'going back to market sticks');
+});
+test('looked-up prices: editing the card or the record never leaves the wrong price behind', async () => {
+  const db = await fresh(); const use = { source: 'ebay' as const, currency: 'USD', use: true }; const [a] = await B.addCopies(db, [await copy('swsh3-136', 'normal', { quote: mq, condition: 'LP' })]);
+  const e = (condition: any) => B.editItem(db, a, { variantKey: 'normal', variantLabel: 'Normal', condition, grader: '', grade: '', location: null, notes: null }); const price = async () => (await B.getItem(db, a))!.price;
+  await B.saveCheck(db, k('swsh3-136', 'normal', 'LP'), { ...use, amount: 3 }); await B.saveCheck(db, k('swsh3-136', 'normal', 'HP'), { ...use, amount: 1 });
+  await e('HP'); assert.equal(await price(), 1); await e('NM'); assert.equal(await price(), null); await e('LP'); assert.equal(await price(), 3);
+  await B.setManualPrice(db, a, { amount: 8, currency: 'USD' }); await e('HP'); assert.equal(await price(), 8, 'a typed price stays with the card'); await e('LP');
+  await B.saveCheck(db, k('swsh3-136', 'normal', 'LP'), { ...use, amount: 4 }); const [n, o] = (await B.listChecks(db, 'swsh3-136', 'en', 'normal')).filter((c) => c.condition === 'LP');
+  await B.editCheck(db, n.id, { amount: 4.5, currency: 'USD', condition: 'LP' }); assert.equal(await price(), 4.5);
+  await B.deleteCheck(db, n.id); assert.equal(await price(), 3); await B.deleteCheck(db, o.id); assert.equal(await price(), null);
+  await B.setManualPrice(db, a, { amount: 8, currency: 'USD' }); await B.saveCheck(db, k('swsh3-136', 'normal', 'LP'), { ...use, use: false, amount: 2 }); await B.deleteCheck(db, (await B.listChecks(db, 'swsh3-136', 'en', 'normal'))[0].id); assert.equal(await price(), 8);
+});
+test('looked-up prices: backups carry them, and older backups still restore', async () => {
+  const db = await fresh(); await B.addCopies(db, [await copy('swsh3-136', 'normal', { condition: 'LP' })]); await B.saveCheck(db, k('swsh3-136', 'normal', 'LP'), { source: 'ebay', amount: 3, currency: 'USD', use: true }); await B.setSetting(db, 'pendingCheck', '{}');
+  const text = await buildBackup(db); const d2 = await fresh(); await restoreBackup(d2, readBackup(text)); assert.equal((await B.listChecks(d2, 'swsh3-136', 'en', 'normal'))[0].amount, 3); assert.equal((await B.listItems(d2))[0].price, 3); assert.equal(await B.getSetting(d2, 'pendingCheck'), null);
+  const o = JSON.parse(text); o.checks[0].amount = -1; assert.throws(() => readBackup(JSON.stringify(o)), /Nothing was changed/); delete o.checks; o.version = 4; await restoreBackup(d2, readBackup(JSON.stringify(o))); assert.equal((await B.listItems(d2)).length, 1);
+});
+test('migration: a version 1.2 collection is copied first and comes through unchanged', async () => {
+  const db = await fresh(); await B.addCopies(db, [await copy('sv03-223', 'holo', { unitCost: 50, costCurrency: 'USD', manual: { amount: 99, currency: 'USD', note: 'n' } }), await copy('swsh3-136', 'reverse', { qty: 4 })]);
+  await db.execAsync('DROP TABLE checks; PRAGMA user_version = 4'); const items = await B.listItems(db), lots = await B.listLots(db);
+  assert.deepEqual(await migrate(db), { moved: 0 }); assert.deepEqual(await B.listItems(db), items); assert.deepEqual(await B.listLots(db), lots);
+  assert.equal((await db.getAllAsync('SELECT * FROM items_backup_v4')).length, 2); assert.equal((await db.getAllAsync('SELECT * FROM lots_backup_v4')).length, 2);
+  await B.saveCheck(db, k('swsh3-136', 'reverse'), { source: 'ebay', amount: 1, currency: 'USD', use: true }); assert.deepEqual(await migrate(db), { moved: 0 });
+});
+test('links: TCGplayer opens the exact card, printing and condition, or searches', async () => {
+  assert.equal(tcgplayerUrl(await card('sm1-25'), 'reverse', 'LP'), 'https://www.tcgplayer.com/product/126896?Language=English&Printing=Reverse%20Holofoil&Condition=Lightly%20Played');
+  assert.equal(tcgplayerUrl(await card('swsh3-136'), 'normal'), 'https://www.tcgplayer.com/product/219333?Language=English&Printing=Normal');
+  const c = await card('swsh3-136'); const special = { ...c, variants: [...c.variants, { t: 'reverse', f: 'pokeball', key: 'reverse||||pokeball', label: 'x' }] };
+  assert.match(tcgplayerUrl(special, 'reverse||||pokeball', 'DMG'), /search\/pokemon\/product\?productLineName=pokemon&q=Furret%20136%2F189$/, 'a special foil never opens the ordinary page');
+  assert.match(tcgplayerUrl({ ...c, variants: [], tp: null }, 'normal'), /search/);
 });

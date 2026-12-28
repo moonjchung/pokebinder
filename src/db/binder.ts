@@ -1,4 +1,4 @@
-import type { CatalogCard, Condition, Db, Item, Lot, Quote, SqlValue, Wish } from '../core/types';
+import type { CatalogCard, Check, CheckKey, CheckSource, Condition, Db, Item, Lot, Quote, SqlValue, Wish } from '../core/types';
 import { summarize, type Portfolio } from '../core/money';
 
 const SELECT = `SELECT i.*, COALESCE((SELECT SUM(qty) FROM lots WHERE itemId = i.id), 0) AS qty,
@@ -30,7 +30,7 @@ async function addInside(tx: Db, c: NewCopy): Promise<number> {
   // Market prices are for raw cards, so a graded card only ever gets a price the user entered
   const q = c.manual || graded ? null : c.quote ?? null;
   const key: SqlValue[] = [c.card.id, c.card.lang, c.variantKey, graded ? 'NM' : c.condition, c.grader ?? '', graded ? c.grade ?? '' : ''];
-  await tx.runAsync(
+  const { changes: isNew } = await tx.runAsync(
     `INSERT INTO items (cardId, lang, variantKey, condition, grader, grade, name, nameEn, setId, setName, num, official, serieId, rarity, variantLabel, needsReview, reviewNote, createdAt)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`,
     [...key, c.card.name, c.card.nameEn, c.card.setId, c.card.setName, c.card.num, c.card.official, c.card.serieId, c.card.rarity, c.variantLabel, unknown ? 1 : 0, unknown ? 'Choose which printing this is.' : null, now]);
@@ -39,6 +39,7 @@ async function addInside(tx: Db, c: NewCopy): Promise<number> {
   if (c.location) await tx.runAsync('UPDATE items SET location = ? WHERE id = ?', [c.location, id]);
   if (c.notes) await tx.runAsync('UPDATE items SET notes = ? WHERE id = ?', [c.notes, id]);
   if (c.manual) await writeManual(tx, id, c.manual);
+  else if (isNew && await applyCheck(tx, { cardId: c.card.id, lang: c.card.lang, variantKey: c.variantKey, condition: key[3] as Condition, grader: key[4] as string, grade: key[5] as string }, 'market')) return id;
   else if (q) await tx.runAsync(`UPDATE items SET price=?, currency=?, priceBasis='market', priceSource=?, priceUpdatedAt=?, priceCheckedAt=?, priceMissing=0 WHERE id=? AND (priceBasis IS NULL OR priceBasis != 'manual')`, [q.amount, q.currency, q.source, q.updated, now, id]);
   return id;
 }
@@ -49,10 +50,8 @@ export async function addCopies(db: Db, list: NewCopy[]): Promise<number[]> {
   return ids;
 }
 
-const writeManual = (tx: Db, id: number, m: { amount: number; currency: string; note?: string | null; url?: string | null }) => {
-  const now = new Date().toISOString();
-  return tx.runAsync(`UPDATE items SET price=?, currency=?, priceBasis='manual', priceSource='manual', priceUpdatedAt=?, priceCheckedAt=?, priceMissing=0, manualNote=?, manualUrl=? WHERE id=?`, [m.amount, m.currency, now, now, m.note ?? null, m.url ?? null, id]);
-};
+const writeManual = (tx: Db, id: number, m: { amount: number; currency: string; note?: string | null; url?: string | null }, source = 'manual', at = new Date().toISOString()) =>
+  tx.runAsync(`UPDATE items SET price=?, currency=?, priceBasis='manual', priceSource=?, priceUpdatedAt=?, priceCheckedAt=?, priceMissing=0, manualNote=?, manualUrl=? WHERE id=?`, [m.amount, m.currency, source, at, at, m.note ?? null, m.url ?? null, id]);
 export const setManualPrice = async (db: Db, id: number, m: { amount: number; currency: string; note?: string | null; url?: string | null }) => { await writeManual(db, id, m); };
 
 /** Swaps a hand-entered price for a market price. Call only once a quote is in hand. */
@@ -106,10 +105,13 @@ export async function editItem(db: Db, id: number, e: { variantKey: string; vari
     const twin = await tx.getFirstAsync<any>('SELECT * FROM items WHERE cardId=? AND lang=? AND variantKey=? AND condition=? AND grader=? AND grade=? AND id != ?', [cur.cardId, cur.lang, e.variantKey, cond, e.grader, grade, id]);
     const printingChanged = cur.variantKey !== e.variantKey || cur.grader !== e.grader || cur.grade !== grade;
     // A market price belongs to one printing of a raw card, so it cannot follow the card to another. A typed price is kept.
-    const dropPrice = printingChanged && cur.priceBasis === 'market';
+    // A looked-up price belongs to one printing and condition, so it stays behind too. It is still in the price history.
+    const moved = printingChanged || cur.condition !== cond;
+    const checked = isChecked(cur.priceSource);
+    const dropPrice = (printingChanged && cur.priceBasis === 'market') || (moved && checked);
     if (twin) {
       await tx.runAsync('UPDATE lots SET itemId=? WHERE itemId=?', [twin.id, id]);
-      if (cur.priceBasis === 'manual' && twin.priceBasis !== 'manual')
+      if (cur.priceBasis === 'manual' && !checked && twin.priceBasis !== 'manual')
         await tx.runAsync(`UPDATE items SET price=?, currency=?, priceBasis='manual', priceSource='manual', priceUpdatedAt=?, priceMissing=0, manualNote=?, manualUrl=? WHERE id=?`, [cur.price, cur.currency, cur.priceUpdatedAt, cur.manualNote, cur.manualUrl, twin.id]);
       await tx.runAsync('UPDATE items SET location=COALESCE(?, location), notes=COALESCE(?, notes) WHERE id=?', [e.location, e.notes, twin.id]);
       await tx.runAsync('DELETE FROM items WHERE id=?', [id]);
@@ -119,9 +121,69 @@ export async function editItem(db: Db, id: number, e: { variantKey: string; vari
     const unknown = e.variantKey === 'unknown';
     await tx.runAsync('UPDATE items SET variantKey=?, variantLabel=?, condition=?, grader=?, grade=?, location=?, notes=?, needsReview=?, reviewNote=CASE WHEN ? THEN reviewNote ELSE NULL END WHERE id=?',
       [e.variantKey, e.variantLabel, cond, e.grader, grade, e.location, e.notes, unknown ? 1 : 0, unknown ? 1 : 0, id]);
-    if (dropPrice) await tx.runAsync('UPDATE items SET price=NULL, currency=NULL, priceBasis=NULL, priceSource=NULL, priceUpdatedAt=NULL, priceCheckedAt=NULL, priceMissing=0 WHERE id=?', [id]);
+    if (dropPrice) await clearPrice(tx, id);
+    if (moved) await applyCheck(tx, { cardId: cur.cardId, lang: cur.lang, variantKey: e.variantKey, condition: cond, grader: e.grader, grade }, 'market');
   });
   return result;
+}
+
+/** Prices the user looked up on TCGplayer or eBay and typed in. */
+export const isChecked = (priceSource: string | null) => !!priceSource?.startsWith('checked-');
+const clearPrice = (tx: Db, id: number) => tx.runAsync('UPDATE items SET price=NULL, currency=NULL, priceBasis=NULL, priceSource=NULL, priceUpdatedAt=NULL, priceCheckedAt=NULL, priceMissing=0, manualNote=NULL, manualUrl=NULL WHERE id=?', [id]);
+const KEY = 'cardId=? AND lang=? AND variantKey=? AND condition=? AND grader=? AND grade=?';
+const keyOf = (k: CheckKey): SqlValue[] => [k.cardId, k.lang, k.variantKey, k.condition, k.grader, k.grade];
+const check = (r: any): Check => ({ ...r, used: !!r.used });
+
+export const latestCheck = async (db: Db, k: CheckKey): Promise<Check | null> => { const r = await db.getFirstAsync<any>(`SELECT * FROM checks WHERE ${KEY} AND used=1 ORDER BY checkedAt DESC, id DESC`, keyOf(k)); return r ? check(r) : null; };
+export const listChecks = async (db: Db, cardId: string, lang: string, variantKey: string): Promise<Check[]> => (await db.getAllAsync<any>('SELECT * FROM checks WHERE cardId=? AND lang=? AND variantKey=? ORDER BY checkedAt DESC, id DESC', [cardId, lang, variantKey])).map(check);
+
+/**
+ * Gives the matching binder entry its newest looked-up price. Says whether it did.
+ * 'any' may replace every price and is only for a save the user just made. 'market' leaves a typed price alone.
+ * 'checked' only touches an entry that already uses a looked-up price.
+ */
+async function applyCheck(tx: Db, k: CheckKey, over: 'any' | 'market' | 'checked'): Promise<boolean> {
+  if (k.variantKey === 'unknown') return false;
+  const i = await tx.getFirstAsync<{ id: number; priceSource: string | null; priceBasis: string | null }>(`SELECT id, priceSource, priceBasis FROM items WHERE ${KEY}`, keyOf(k));
+  if (!i || (over === 'checked' && !isChecked(i.priceSource)) || (over === 'market' && i.priceBasis === 'manual' && !isChecked(i.priceSource))) return false;
+  const c = await latestCheck(tx, k);
+  if (!c) { if (over === 'checked') await clearPrice(tx, i.id); return false; }
+  await writeManual(tx, i.id, c, `checked-${c.source}`, c.checkedAt);
+  return true;
+}
+
+const checkAmount = (n: number) => { if (!Number.isFinite(n) || n <= 0) throw new Error('Enter a price above zero.'); };
+/** Records a looked-up price. With `use`, it also becomes the value of the matching card, now or when one is added later. */
+export async function saveCheck(db: Db, k: CheckKey, c: { source: CheckSource; amount: number; currency: string; use: boolean }, at = new Date().toISOString()): Promise<boolean> {
+  checkAmount(c.amount);
+  if (k.variantKey === 'unknown') throw new Error('Choose which printing this is first.');
+  let applied = false;
+  await db.withExclusiveTransactionAsync(async (tx) => {
+    await tx.runAsync('INSERT INTO checks (cardId, lang, variantKey, condition, grader, grade, source, amount, currency, checkedAt, used) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [...keyOf(k), c.source, c.amount, c.currency, at, c.use ? 1 : 0]);
+    if (c.use) applied = await applyCheck(tx, k, 'any');
+  });
+  return applied;
+}
+/** Corrects a record, and the card value that came from it. */
+export async function editCheck(db: Db, id: number, e: { amount: number; currency: string; condition: Condition }) {
+  checkAmount(e.amount);
+  await db.withExclusiveTransactionAsync(async (tx) => {
+    const old = await tx.getFirstAsync<any>('SELECT * FROM checks WHERE id=?', [id]);
+    if (!old) return;
+    const condition = old.grader ? old.condition : e.condition;
+    await tx.runAsync('UPDATE checks SET amount=?, currency=?, condition=? WHERE id=?', [e.amount, e.currency, condition, id]);
+    await applyCheck(tx, old, 'checked');
+    if (condition !== old.condition && old.used) await applyCheck(tx, { ...old, condition }, 'market');
+  });
+}
+/** Deletes a record. A card valued by it goes back to the record before, or to no price if there is none. */
+export async function deleteCheck(db: Db, id: number) {
+  await db.withExclusiveTransactionAsync(async (tx) => {
+    const old = await tx.getFirstAsync<any>('SELECT * FROM checks WHERE id=?', [id]);
+    if (!old) return;
+    await tx.runAsync('DELETE FROM checks WHERE id=?', [id]);
+    await applyCheck(tx, old, 'checked');
+  });
 }
 
 export async function recordQuotes(db: Db, card: { cardId: string; lang: string }, quotes: { variantKey: string; quote: Quote }[], day = today()) {

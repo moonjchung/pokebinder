@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StoreProvider, useStore, type Route, type Tab } from './src/store';
 import { C, Empty, Icon, T, type IconName } from './src/ui/kit';
 import { AddSheet } from './src/ui/shared';
+import { CheckSheet } from './src/ui/checks';
 import { Home } from './src/screens/Home';
 import { Scan } from './src/screens/Scan';
 import { Browse, SetScreen } from './src/screens/Browse';
@@ -48,6 +49,7 @@ function Shell() {
         {TABS.map(([k, label, off, on]) => { const sel = st.tab === k; return <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: sel }} accessibilityLabel={label} onPress={() => { if (k === 'binder' && !sel) st.setFilter('all'); st.setTab(k); }} style={{ flex: 1, alignItems: 'center', paddingVertical: 9, gap: 2 }}><Icon name={sel ? on : off} color={sel ? C.accent : C.dim} /><Text style={{ color: sel ? C.accent : C.dim, fontSize: 12, fontWeight: '600' }}>{label}</Text></Pressable>; })}
       </View>
       <AddSheet />
+      <CheckSheet />
     </SafeAreaView>
   );
 }

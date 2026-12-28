@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, Pressable, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { CONDITIONS, CONDITION_NAMES, CURRENCIES, GRADERS, type CatalogCard, type Condition, type Lang, type Quote, type Variant } from '../core/types';
+import { CONDITIONS, CONDITION_NAMES, CURRENCIES, GRADERS, type CatalogCard, type Check, type Condition, type Lang, type Quote, type Variant } from '../core/types';
 import { findVariant, GENERIC_VARIANTS } from '../core/variants';
 import { bestQuote, isStale, quotesFor, type LiveCard } from '../core/prices';
 import { money, parseAmount } from '../core/money';
-import { addCopies } from '../db/binder';
+import { addCopies, latestCheck } from '../db/binder';
 import { search, type SearchResult } from '../db/catalog';
 import { getLive, type LiveResult } from '../services/pricing';
 import { useStore } from '../store';
@@ -13,7 +13,7 @@ import { Btn, C, CardImage, Chip, Chips, Dim, Field, H, Icon, IconBtn, Notice, R
 
 export const buzz = () => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
 export const cardNo = (c: { num: string; official: number | null }) => (c.official ? `${c.num}/${c.official}` : c.num);
-export const SOURCE: Record<string, string> = { tcgplayer: 'TCGplayer', cardmarket: 'Cardmarket', manual: 'Your price' };
+export const SOURCE: Record<string, string> = { tcgplayer: 'TCGplayer', cardmarket: 'Cardmarket', manual: 'Your price', 'checked-tcgplayer': 'You found this on TCGplayer', 'checked-ebay': 'You found this on eBay sold' };
 export const niceDate = (iso: string | null) => { if (!iso) return ''; const d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
 export const openUrl = (url: string, fail: (m: string) => void) => Linking.openURL(url).catch(() => fail('No browser could open that link.'));
 
@@ -41,8 +41,8 @@ export function QuoteText({ quote, state }: { quote: Quote | null; state?: LiveR
 }
 
 export function CurrencyChips({ value, onChange }: { value: string; onChange: (c: string) => void }) { return <Chips>{CURRENCIES.map((c) => <Chip key={c} label={c} on={c === value} onPress={() => onChange(c)} />)}</Chips>; }
-export function ConditionChips({ value, onChange }: { value: Condition; onChange: (c: Condition) => void }) {
-  return <View style={{ gap: 6 }}><Chips>{CONDITIONS.map((c) => <Chip key={c} label={c} on={c === value} onPress={() => onChange(c)} />)}</Chips><Dim>{CONDITION_NAMES[value]}</Dim></View>;
+export function ConditionChips({ value, onChange }: { value: Condition | null; onChange: (c: Condition) => void }) {
+  return <View style={{ gap: 6 }}><Chips>{CONDITIONS.map((c) => <Chip key={c} label={c} on={c === value} onPress={() => onChange(c)} />)}</Chips>{value ? <Dim>{CONDITION_NAMES[value]}</Dim> : null}</View>;
 }
 export function Stepper({ value, onChange, min = 1 }: { value: number; onChange: (n: number) => void; min?: number }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.raised, borderRadius: 22 }}><IconBtn name="remove" label="One fewer" disabled={value <= min} onPress={() => onChange(value - 1)} /><T style={{ minWidth: 26, textAlign: 'center', fontWeight: '700' }}>{value}</T><IconBtn name="add" label="One more" onPress={() => onChange(value + 1)} /></View>;
@@ -75,6 +75,10 @@ function AddForm({ card, onClose }: { card: CatalogCard; onClose: () => void }) 
   const quotes = chosen && res?.live ? quotesFor(chosen.key, res.live) : [];
   const quote = bestQuote(quotes, settings.prefer);
 
+  // A price the user already looked up for this printing and condition is what the new card will use
+  const [found, setFound] = useState<Check | null>(null);
+  useEffect(() => { let on = true; setFound(null); if (key) latestCheck(user, { cardId: card.id, lang: card.lang, variantKey: key, condition: graded ? 'NM' : cond, grader: graded ? g.grader : '', grade: graded ? g.grade : '' }).then((c) => on && setFound(c)).catch(() => {}); return () => { on = false; }; }, [user, key, cond, graded, g.grader, g.grade]);
+
   const save = async () => {
     const cost = parseAmount(paid), manual = parseAmount(price);
     if (!chosen) return setErr('Choose which printing you have.');
@@ -89,7 +93,7 @@ function AddForm({ card, onClose }: { card: CatalogCard; onClose: () => void }) 
   return (
     <Sheet title={`Add ${card.name}`} onClose={onClose} footer={<>{err ? <Notice tone={C.down}>{err}</Notice> : null}<Btn kind="main" label={qty > 1 ? `Add ${qty} cards` : 'Add to binder'} busy={busy} onPress={save} /></>}>
       <View style={{ flexDirection: 'row', gap: 14 }}><CardImage card={card} width={84} /><View style={{ flex: 1, gap: 3 }}><T style={{ fontWeight: '700' }}>{card.setName}</T><Dim>{cardNo(card)}{card.rarity ? `, ${card.rarity}` : ''}</Dim>
-        {chosen ? graded ? <Dim>Market prices are for raw cards. Enter your own price for a graded one.</Dim> : quote ? <T style={{ color: C.up, fontWeight: '700' }}>{money(quote.amount, quote.currency)} <Dim>{SOURCE[quote.source]}</Dim></T> : <Dim>{res ? 'No market price for this printing' : 'Getting price…'}</Dim> : null}</View></View>
+        {chosen ? found ? <><T style={{ color: C.up, fontWeight: '700' }}>{money(found.amount, found.currency)}</T><Dim>{SOURCE[`checked-${found.source}`]}, {niceDate(found.checkedAt)}</Dim></> : graded ? <Dim>Market prices are for raw cards. Enter your own price for a graded one.</Dim> : quote ? <T style={{ color: C.up, fontWeight: '700' }}>{money(quote.amount, quote.currency)} <Dim>{SOURCE[quote.source]}</Dim></T> : <Dim>{res ? 'No market price for this printing' : 'Getting price…'}</Dim> : null}</View></View>
       <View style={{ gap: 8 }}><Dim>Printing</Dim><PrintingChips options={options} value={key} onChange={(k) => { touched.current = true; setKey(k); setErr(null); }} /></View>
       <View style={{ gap: 8 }}><Chips><Chip label="Raw" on={!graded} onPress={() => setGraded(false)} /><Chip label="Graded" on={graded} onPress={() => setGraded(true)} /></Chips></View>
       {graded ? <GradePicker {...g} onChange={(grader, grade) => setG({ grader, grade })} /> : <ConditionChips value={cond} onChange={setCond} />}

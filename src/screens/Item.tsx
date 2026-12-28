@@ -1,40 +1,47 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { CONDITION_NAMES, type CatalogCard, type Condition, type Item, type Lot } from '../core/types';
+import { CONDITION_NAMES, type CatalogCard, type CheckSource, type Condition, type Item, type Lot } from '../core/types';
 import { isStale } from '../core/prices';
 import { money, parseAmount, signed } from '../core/money';
-import { deleteLot, editItem, removeItem, saveLot, setManualPrice, today } from '../db/binder';
+import { deleteLot, editItem, isChecked, removeItem, saveLot, setManualPrice, today } from '../db/binder';
 import { getCard } from '../db/catalog';
-import { returnToMarket, getLive } from '../services/pricing';
-import { bestQuote, quotesFor } from '../core/prices';
+import { returnToMarket } from '../services/pricing';
 import { findVariant } from '../core/variants';
-import { ebaySoldUrl } from '../services/tcgdex';
+import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
+import { CheckHistory, fillFromMarket } from '../ui/checks';
 import { Btn, C, CardImage, Chip, Chips, Confirm, Dim, Field, H, Icon, Notice, Row, Sheet, T, Top } from '../ui/kit';
 import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, PrintingChips, printingsOf, SOURCE, Stepper, useLive } from '../ui/shared';
 
 export function ItemScreen({ id }: { id: number }) {
   const st = useStore(); const i = st.items.find((x) => x.id === id); const lots = useMemo(() => st.lots.filter((l) => l.itemId === id).sort((a, b) => b.id - a.id), [st.lots, id]);
   const [open, setOpen] = useState<'price' | 'edit' | 'delete' | null>(null); const [lot, setLot] = useState<Lot | 'new' | null>(null); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (!i) st.pop(); }, [i]);
+  const [card, setCard] = useState<CatalogCard | null>(null);
+  useEffect(() => { if (!i) st.pop(); else void getCard(st.catalog, i.lang, i.cardId).then(setCard).catch(() => {}); }, [i]);
   if (!i) return null;
   const known = lots.filter((l) => l.unitCost !== null && l.currency === i.currency); const cost = known.reduce((n, l) => n + l.unitCost! * l.qty, 0); const n = known.reduce((x, l) => x + l.qty, 0); const profit = i.price !== null && n ? i.price * n - cost : null;
   const market = async () => { setBusy(true); const r = await returnToMarket(st.user, st.catalog, st.client, i, st.settings.prefer).catch(() => 'offline' as const); await st.reload(); setBusy(false); st.say(r === 'done' ? 'Now using the market price.' : r === 'none' ? 'There is no market price for this printing, so your price stays.' : 'Could not reach the price service, so your price stays.'); };
+  const printed = i.variantKey !== 'unknown';
+  const look = (source: CheckSource, url: string) => (printed ? st.startCheck({ source, cardId: i.cardId, lang: i.lang, name: i.name, printings: [{ key: i.variantKey, label: i.variantLabel }], variantKey: i.variantKey, condition: i.condition, grader: i.grader, grade: i.grade }, url) : openUrl(url, st.say));
   return <View style={{ flex: 1 }}><Top title={i.name} onBack={st.pop} />
     <ScrollView contentContainerStyle={{ paddingBottom: 32 }}>
       <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 16 }}><CardImage card={i} width={130} high /><View style={{ flex: 1, gap: 3 }}>{i.lang === 'ja' && i.nameEn ? <T>{i.nameEn}</T> : null}<T>{i.setName}</T><Dim>{cardNo(i)}</Dim><T style={{ marginTop: 6 }}>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]}</Dim>{i.location ? <Dim>Kept in {i.location}</Dim> : null}<T style={{ fontSize: 26, lineHeight: 34, fontWeight: '800', marginTop: 6 }}>{money(i.price, i.currency)}</T>{i.qty > 1 && i.price !== null ? <Dim>{money(i.price * i.qty, i.currency)} for {i.qty}</Dim> : null}{i.priceSource ? <Dim>{SOURCE[i.priceSource]}{i.priceUpdatedAt ? `, ${niceDate(i.priceUpdatedAt)}` : ''}</Dim> : null}</View></View>
       <View style={{ padding: 16, gap: 10 }}>
         {i.needsReview ? <Notice>{i.reviewNote ?? 'Check which printing this is.'}</Notice> : null}
         {i.priceMissing ? <Notice>No price was offered at the last check, so this is the last known one.</Notice> : i.priceBasis === 'market' && isStale(i.priceUpdatedAt) ? <Notice>The source hasn't updated this price in over a week.</Notice> : null}
-        {i.priceBasis === 'market' && i.condition !== 'NM' ? <Dim>This is the general market price, not a {CONDITION_NAMES[i.condition].toLowerCase()} price. Check sold listings and enter your own.</Dim> : null}
-        {i.grader && i.price === null ? <Dim>Market prices are for raw cards. Check sold listings, then enter your own price for this grade.</Dim> : null}
+        {i.priceBasis === 'market' && i.condition !== 'NM' ? <Dim>This is the general market price, not a {CONDITION_NAMES[i.condition].toLowerCase()} price. Look one up below and save it.</Dim> : null}
+        {i.grader && i.price === null ? <Dim>Market prices are for raw cards. Look up sold prices below and save one for this grade.</Dim> : null}
+        {isChecked(i.priceSource) && i.priceUpdatedAt && Date.now() - Date.parse(i.priceUpdatedAt) > 30 * 86_400_000 ? <Notice>You looked this price up over 30 days ago.</Notice> : null}
         {i.manualNote ? <Dim>{i.manualNote}</Dim> : null}{i.notes ? <T>{i.notes}</T> : null}
         <Btn icon="create-outline" kind={i.needsReview ? 'main' : 'plain'} label="Edit card" onPress={() => setOpen('edit')} />
         <Btn icon="pricetag-outline" label={i.priceBasis === 'manual' ? 'Change your price' : 'Enter your own price'} onPress={() => setOpen('price')} />
         {i.priceBasis === 'manual' && !i.grader ? <Btn icon="refresh" label="Use the market price" busy={busy} onPress={market} /> : null}
-        <Btn icon="open-outline" label="See sold prices on eBay" onPress={() => openUrl(ebaySoldUrl({ ...i, conditionName: CONDITION_NAMES[i.condition] }), st.say)} />
+        <Btn icon="open-outline" label="See sold prices on eBay" onPress={() => look('ebay', ebaySoldUrl({ ...i, conditionName: CONDITION_NAMES[i.condition] }))} />
+        {!i.grader ? <Btn icon="open-outline" label="See prices on TCGplayer" disabled={!card} onPress={() => look('tcgplayer', tcgplayerUrl(card!, i.variantKey, i.condition))} /> : null}
+        {printed ? null : <Dim>Set the printing with Edit card to save prices you find.</Dim>}
         {i.manualUrl && /^https:\/\//.test(i.manualUrl) ? <Btn icon="link" label="Open your price source" onPress={() => openUrl(i.manualUrl!, st.say)} /> : null}
       </View>
+      {printed ? <CheckHistory cardId={i.cardId} lang={i.lang} variantKey={i.variantKey} /> : null}
       <H style={{ marginHorizontal: 16 }}>Purchases</H>{profit !== null ? <T style={{ marginHorizontal: 16, color: profit >= 0 ? C.up : C.down }}>{signed(profit, i.currency!)} on {money(cost, i.currency)} spent</T> : null}
       {lots.map((l) => <Row key={l.id} label="Edit purchase" onPress={() => setLot(l)}><View style={{ flex: 1 }}><T>{l.unitCost === null ? 'Cost not recorded' : `${money(l.unitCost, l.currency)} each`}</T><Dim>{l.acquiredAt ? niceDate(l.acquiredAt) : 'No date'}</Dim></View><T style={{ fontWeight: '700' }}>×{l.qty}</T><Icon name="chevron-forward" size={18} color={C.dim} /></Row>)}
       <View style={{ padding: 16, gap: 10 }}><Btn icon="add" label="Add a purchase" onPress={() => setLot('new')} /><Btn icon="information-circle-outline" label="Card details" onPress={() => st.push({ name: 'card', lang: i.lang, id: i.cardId })} /><Btn kind="danger" icon="trash-outline" label="Remove from binder" onPress={() => setOpen('delete')} /></View>
@@ -60,7 +67,7 @@ function EditSheet({ item, onClose }: { item: Item; onClose: () => void }) {
       const v = findVariant(opts, key);
       const id = await editItem(st.user, item.id, { variantKey: key, variantLabel: v?.label ?? item.variantLabel, condition: cond, grader: g.grader, grade: g.grade, location: loc.trim() || null, notes: notes.trim() || null });
       if (id !== item.id) { st.say('Combined with the matching card already in your binder.'); st.pop(); st.push({ name: 'item', id }); }
-      if (key !== item.variantKey && !g.grader && item.priceBasis !== 'manual') { const r = await getLive(st.user, st.catalog, st.client, item.lang, item.cardId); const q = r.live ? bestQuote(quotesFor(key, r.live), st.settings.prefer) : null; if (q) await st.user.runAsync(`UPDATE items SET price=?, currency=?, priceBasis='market', priceSource=?, priceUpdatedAt=?, priceCheckedAt=?, priceMissing=0 WHERE id=? AND (priceBasis IS NULL OR priceBasis != 'manual')`, [q.amount, q.currency, q.source, q.updated, new Date().toISOString(), id]); }
+      await fillFromMarket(st, id).catch(() => {});
       await st.reload(); onClose(); if (id === item.id) st.say('Saved.');
     } catch { st.say('That change was not saved. Try again.'); setBusy(false); }
   };
