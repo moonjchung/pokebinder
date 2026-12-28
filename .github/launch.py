@@ -22,12 +22,8 @@ start(); see('Start your binder', 'empty binder opens'); shot('empty')
 sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip()
 # 60 real cards with no price yet, from one set
 sh('shell', 'am', 'force-stop', APP)
-vals = ','.join(f"('sm1-{n}','en','normal','Normal','NM','','','Card {n}','Sun and Moon','{n}','149','sm1','sm')" for n in range(1, 61))
-cols = [r.split('|')[1] for r in sql('PRAGMA table_info(items)').splitlines()]; print('COLUMNS', cols)
-want = ['cardId', 'lang', 'variantKey', 'variantLabel', 'condition', 'grader', 'grade', 'name', 'setName', 'num', 'official', 'setId', 'serieId']
-have = [w for w in want if w in cols]; keep = [i for i, w in enumerate(want) if w in cols]
-rows = ','.join('(' + ','.join(re.findall(r"'[^']*'", v)[i] for i in keep) + ')' for v in re.findall(r'\([^)]*\)', vals))
-print(sql(f"INSERT INTO items ({','.join(have)}) VALUES {rows};")); print(sql("INSERT INTO lots (itemId, qty, acquiredAt) SELECT id, 1, '2026-12-28' FROM items;")); print('ITEMS', sql('SELECT count(*) FROM items; SELECT count(*) FROM lots')); own()
+rows = ','.join(f"('sm1-{n}','en','normal','Normal','NM','Card {n}','Sun and Moon','{n}',149,'sm1','sm','2026-12-28')" for n in range(1, 61))
+print(sql(f"INSERT INTO items (cardId,lang,variantKey,variantLabel,condition,name,setName,num,official,setId,serieId,createdAt) VALUES {rows};")); print(sql("INSERT INTO lots (itemId, qty, acquiredAt) SELECT id, 1, '2026-12-28' FROM items;")); print('ITEMS', sql('SELECT count(*) FROM items; SELECT count(*) FROM lots')); own()
 record_start('online'); time.sleep(12); own()
 n = sql("SELECT count(*) FROM items WHERE price IS NOT NULL"); print('PRICED', n)
 if int(n or 0) < 55: fails.append('prices did not keep updating after the app opened')
