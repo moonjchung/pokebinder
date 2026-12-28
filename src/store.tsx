@@ -7,14 +7,14 @@ import * as B from './db/binder';
 import { Client } from './services/tcgdex';
 import { refreshAll, type Prefer, type RefreshReport } from './services/pricing';
 
-export type Tab = 'home' | 'scan' | 'browse' | 'binder' | 'trade';
+export type Tab = 'home' | 'scan' | 'browse' | 'binder';
 export type BinderFilter = 'all' | 'review' | 'unpriced' | 'graded' | 'typed';
 export type Route =
   | { name: 'card'; lang: Lang; id: string }
   | { name: 'set'; lang: Lang; id: string }
   | { name: 'item'; id: number }
   | { name: 'wishlist' }
-  | { name: 'settings' };
+  | { name: 'settings' } | { name: 'trade' };
 export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang; sound: boolean; grid: boolean };
 const DEFAULTS: Settings = { sound: true, grid: true, prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
 
