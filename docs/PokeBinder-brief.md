@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 27, 2026, for version 1.2.0. This replaces the earlier brief and its v4 fix list.
+Updated December 28, 2026, for version 1.3.0. This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -11,6 +11,7 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 - **Scan:** watches live video, snaps an outline to the card at any angle, and matches its picture against 27,790 stored fingerprints. It needs no connection. Two or three frames must agree. When cards share the same art, the printed number decides, and if that can't be read the app asks. A white flash, a shutter sound and a green "Scanned" banner confirm each card. The sound can be turned off on the Scan screen and stays quiet when the phone is on silent or vibrate. The queue is reviewed before saving.
 - **Browse:** 35,160 English and Japanese cards offline. Japanese cards can be found by English Pokémon name. Set pages show what is owned and missing.
 - **Prices:** TCGplayer (USD) and Cardmarket (EUR) through TCGdex, for the exact printing. Price history builds up on the phone from the first day of use.
+- **Prices by condition:** no free source gives these without a key, so the user looks them up. "See prices on TCGplayer" opens the card's own page set to its printing and condition, and "See sold prices on eBay" opens a sold search. On return the app asks what was found. Saving or skipping are both fine. Each answer is kept with its condition or grade, source and date.
 - **Binder:** list or 9-pocket pages, conditions, graded cards, storage location, notes, and a separate record for every purchase.
 - **Home:** value, profit or loss, value over time, biggest movers, cards to check.
 - **Trade:** compares two sides with a percentage for each. Scan review shows an offer percentage.
@@ -24,6 +25,16 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 3. With neither, all the standard printings are offered and none is picked.
 
 TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & Moon, and answers "Normal" for them. That answer is ignored. An "Other" button covers anything the sources miss.
+
+## How looked-up prices work
+
+- The app never reads prices off TCGplayer or eBay pages. Their terms don't allow it, so the user types them.
+- A saved price changes a card only when printing, condition and grade all match. "Only keep a record" saves it without using it.
+- A copy added later takes the newest saved price for its exact version, with the date it was looked up.
+- If a card's printing or condition is edited, a looked-up price stays behind with the old version. A price typed on the card itself stays with the card.
+- The question is stored on the phone for two hours, so it still appears if Android closes the app.
+- About 96% of English cards and 49% of Japanese ones open their exact TCGplayer page. The rest open a search.
+- JustTCG offers prices by condition with a free key. It isn't used, because the app has no API keys.
 
 ## How scanning works
 
@@ -44,11 +55,12 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Tested
 
-- 33 automated tests pass on a real SQLite engine with the real card list.
+- 39 automated tests pass on a real SQLite engine with the real card list.
 - The release APK builds on GitHub.
 - On an Android 14 emulator, a build of the same code opened in about a second, searched offline, loaded a live TCGplayer price, a live Cardmarket price and the card picture, saved a card, kept it after a restart, ran the camera screen and exported a CSV. No crashes.
 - Version 1.1.0, same emulator: Bounsweet 18/149 and Torracat 25/149 offer Normal and Reverse Holo with separate live prices, and the scan banner and sound play.
 - Picture matching, on simulated photos of real card pictures, one frame each: the right card was offered in 98% at normal distance, 92% with strong motion blur, 85% with heavy glare, 76% when the card fills 30% of the frame's width, and 43% at 22%. Of 2,416 clear matches 2 were wrong, before the check that several frames agree. 400 empty tables gave no matches.
+- Version 1.3.0 on the emulator: left for TCGplayer, came back, saved a price, skipped one, saved one for another condition, and was asked again after Android closed the app. A collection put back to the 1.2 database layout opened with its card and price intact. No crashes.
 - Version 1.2.0 on the emulator, with a video of four moving, tilted cards as the camera: all four were scanned, none twice while in view.
 
 ## Not tested yet
@@ -58,7 +70,8 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Known limits
 
-- No free source gives prices by condition or grade, so those need a typed price.
+- Prices by condition or grade have to be looked up and typed in.
+- In Android's split screen the app may not notice the return from a price site. "Enter your own price" still works.
 - Scanning is weaker with strong glare, very small or distant cards, and backgrounds close to the card's color.
 - The scanner can't tell a normal card from a reverse holo.
 - Sets added from Settings after the app was built have no fingerprints, so those cards are read by text.
