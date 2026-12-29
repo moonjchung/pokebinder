@@ -14,7 +14,7 @@ def check(ok, what, *info):
     print('OK ' if ok else 'FAIL', what, *info, flush=True)
     if not ok: fails.append(what)
 def version(): return re.findall(r'versionName=(\S+)|versionCode=(\d+)', sh('shell', 'dumpsys', 'package', APP))[:2]
-T = date.today(); day = lambda n: (T - timedelta(days=n)).isoformat()
+API = int(sh('shell', 'getprop', 'ro.build.version.sdk') or 0); T = date.today(); day = lambda n: (T - timedelta(days=n)).isoformat()
 boot(); sh('logcat', '-c')
 sh('uninstall', APP); old = sh('install', 'old.apk'); print('OLD', old.strip()[-200:], version(), flush=True); upgraded = 'Success' in old
 # The published 1.9.0 is built for real phones and can't run here, so this only proves Android accepts the update over it
@@ -47,7 +47,7 @@ for name in ['Charizard ex', 'Bounsweet', 'Torracat', 'Psyduck', 'Charizard, 4']
     back(); time.sleep(1)
 tap('^Bounsweet'); time.sleep(3); tap('^Remove from binder$'); time.sleep(2); shot('confirm'); tap('^Cancel$'); tap('^See prices on TCGplayer$'); time.sleep(8); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(4); see('^Did you find a price', 'price question'); shot('price-question'); tap('^Skip$')
 tap('^Card details$'); time.sleep(6); shot('details'); up(); shot('details-down'); tap('^Add to binder$'); time.sleep(3); shot('add'); back(); back(); back()
-tap('^Home$'); time.sleep(2); tap('^Wishlist$'); time.sleep(3); shot('wishlist'); back(); tap('^Settings$'); time.sleep(2); shot('settings'); up(); up(); shot('settings-down'); back(); tap('^Trade calculator$'); time.sleep(2); tap('^My binder$'); time.sleep(2); shot('trade-pick'); tap('^Charizard ex$'); time.sleep(2); shot('trade'); back()
+tap('^Home$'); time.sleep(2); tap('^Wishlist$'); time.sleep(3); shot('wishlist'); back(); tap('^Settings$'); time.sleep(2); shot('settings'); tap('^Live blur: on$', 8) if API >= 31 else None; back(); tap('^Binder$'); time.sleep(4); shot('no-blur'); tap('^Home$'); time.sleep(1); tap('^Settings$'); time.sleep(2); tap('^Live blur: off$', 8) if API >= 31 else check(not find('^Live blur', 2), 'older phones have no blur switch'); up(); up(); shot('settings-down'); back(); tap('^Trade calculator$'); time.sleep(2); tap('^My binder$'); time.sleep(2); shot('trade-pick'); tap('^Charizard ex$'); time.sleep(2); shot('trade'); back()
 tap('^Browse$'); time.sleep(4); shot('browse'); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
 if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_('charizard'); time.sleep(5); back(); time.sleep(2); shot('browse-search'); up(); shot('browse-under-glass')
 start(); tap('^Browse$'); time.sleep(3); tap('^Sun .*Moon, '); time.sleep(6); shot('set')

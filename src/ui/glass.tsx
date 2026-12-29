@@ -10,6 +10,8 @@ import { C, FOIL, frost, frostSolid } from './theme';
 type Ref = React.RefObject<React.ComponentRef<typeof View> | null>;
 /** Android 12 brought quick blurring. Older phones get a nearly solid panel instead. */
 export const CAN_BLUR = Platform.OS === 'android' && Number(Platform.Version) >= 31;
+/** Off when the user turned live blur off in Settings. */
+export const LiveBlur = createContext(true);
 /** Everything behind the tab bar and the pop-ups. */
 export const page: Ref = createRef();
 
@@ -19,7 +21,7 @@ export function Frost({ target, shape, deep, still }: { target: Ref; shape: View
   // Changing the strength once it is connected makes it stick.
   const [set, setSet] = useState(false);
   useEffect(() => { const t = setTimeout(() => setSet(true), 60); return () => clearTimeout(t); }, []);
-  const live = CAN_BLUR && !still;
+  const live = useContext(LiveBlur) && CAN_BLUR && !still;
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
     {live ? <BlurView blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" intensity={set ? 60 : 59} blurReductionFactor={deep ? 1.1 : 1.6} tint="dark" style={[StyleSheet.absoluteFill, shape, { overflow: 'hidden' }]} /> : null}
     <View style={[StyleSheet.absoluteFill, live ? frost : frostSolid, deep && live ? { backgroundColor: 'rgba(16,14,27,0.46)' } : null, shape]} /></View>;

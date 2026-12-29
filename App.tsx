@@ -5,7 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StoreProvider, useStore, type Route, type Tab } from './src/store';
 import { C, Empty, Icon, T, type IconName } from './src/ui/kit';
-import { BAR, Frost, page, PageDepth, Stage, useBar } from './src/ui/glass';
+import { BAR, Frost, LiveBlur, page, PageDepth, Stage, useBar } from './src/ui/glass';
 import { AddSheet } from './src/ui/shared';
 import { CheckSheet } from './src/ui/checks';
 import { Loading } from './src/ui/Loading';
@@ -48,7 +48,7 @@ function Shell() {
   const covered = st.stack.length > 0; const bar = useBar(); const [typing, setTyping] = useState(false);
   useEffect(() => { const a = Keyboard.addListener('keyboardDidShow', () => setTyping(true)), b = Keyboard.addListener('keyboardDidHide', () => setTyping(false)); return () => { a.remove(); b.remove(); }; }, []);
   return (
-    <><View importantForAccessibility={st.launching || st.inspecting ? 'no-hide-descendants' : 'auto'} style={{ flex: 1, backgroundColor: C.bg }}>
+    <LiveBlur.Provider value={st.settings.blur}><View importantForAccessibility={st.launching || st.inspecting ? 'no-hide-descendants' : 'auto'} style={{ flex: 1, backgroundColor: C.bg }}>
       <Stage top={st.stack.length} keep={st.stack.at(-1)?.name === 'card'}><SafeAreaView style={{ flex: 1 }} edges={['top', 'left', 'right']}>
         {/* The tab stays mounted under a page so its scroll position and search survive. The camera does not. */}
         {covered && st.tab === 'scan' ? null : <View style={{ flex: 1, display: covered ? 'none' : 'flex' }}>{st.tab === 'home' ? <Home /> : st.tab === 'scan' ? <Scan /> : st.tab === 'browse' ? <Browse /> : <Binder />}</View>}
@@ -61,7 +61,7 @@ function Shell() {
       </View>}
       <AddSheet />
       {st.launching ? null : <CheckSheet />}
-    </View><Inspect /></>
+    </View><Inspect /></LiveBlur.Provider>
   );
 }
 
