@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture } from 'react-native-gesture-handler';
+import { GestureDetector, usePanGesture, useSimultaneousGestures, useTapGesture, type PanGestureConfig, type TapGestureConfig } from 'react-native-gesture-handler';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { averagePaid, draw, localDay, matching, nearest, percent, rangesFor, startOf, type Point, type RangeKey, type Series } from '../core/graph';
 import { money } from '../core/money';
@@ -8,6 +8,7 @@ import { CONDITION_NAMES, type Item, type Lot } from '../core/types';
 import { listChecks, priceHistory, today } from '../db/binder';
 import { useStore } from '../store';
 import { C, Dim, H, T } from './kit';
+import { PagerPan } from './pager';
 import { niceDate, SOURCE } from './shared';
 
 const HEIGHT = 170;
@@ -52,10 +53,12 @@ function Lines({ data, series, lots, width, pick, setPick }: { data: Data; serie
   const shown = useMemo(() => points.filter((p) => p.day >= from), [points, from]);
   const d = useMemo(() => draw(shown, data.dots.filter((p) => (market ? p.day >= from : false)), paid?.v ?? null, width, HEIGHT), [shown, data.dots, from, market, paid, width]);
   useEffect(() => setHeld(null), [shown]);
-  const show = (x: number) => setHeld(nearest(d.line, x));
-  // Sideways reads the graph, up and down still scrolls the page
-  const pan = usePanGesture({ runOnJS: true, activeOffsetX: [-8, 8], failOffsetY: [-12, 12], onActivate: (e) => show(e.x), onUpdate: (e) => show(e.x), onDeactivate: () => setHeld(null) });
-  const tap = useTapGesture({ runOnJS: true, onActivate: (e) => { const n = nearest(d.line, e.x); setHeld((h) => (h === n ? null : n)); } });
+  // Sideways reads the graph instead of changing cards, up and down still scrolls the page
+  const swipe = useContext(PagerPan);
+  const drag = useMemo<PanGestureConfig>(() => { const show = (e: { x: number }) => setHeld(nearest(d.line, e.x)); return { runOnJS: true, block: swipe ?? undefined, activeOffsetX: [-8, 8], failOffsetY: [-12, 12], onActivate: show, onUpdate: show, onDeactivate: () => setHeld(null) }; }, [d, swipe]);
+  const pan = usePanGesture(drag);
+  const touch = useMemo<TapGestureConfig>(() => ({ runOnJS: true, onActivate: (e) => { const n = nearest(d.line, e.x); setHeld((h) => (h === n ? null : n)); } }), [d]);
+  const tap = useTapGesture(touch);
   const all = useSimultaneousGestures(pan, tap);
   const path = useMemo(() => d.line.map((p, n) => `${n ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' '), [d]);
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { CONDITION_NAMES, type CatalogCard, type CheckSource, type Condition, type Item, type Lot } from '../core/types';
 import { isStale } from '../core/prices';
@@ -12,14 +12,39 @@ import { useStore } from '../store';
 import { InspectPicture } from '../ui/Inspect';
 import { CheckHistory, fillFromMarket } from '../ui/checks';
 import { PriceGraph } from '../ui/graph';
+import { Pager } from '../ui/pager';
+import { reorder } from '../core/pager';
 import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, IconBtn, Notice, Panel, Row, Sheet, T, Top } from '../ui/kit';
 import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, PrintingChips, printingsOf, SOURCE, Stepper, useLive } from '../ui/shared';
 
-export function ItemScreen({ id }: { id: number }) {
+/** A card in the binder. Opened from the binder, `ids` holds the cards in the order they were showing, to swipe through. */
+export function ItemScreen({ id, ids }: { id: number; ids?: number[] }) {
+  const st = useStore(); const { viewed } = st;
+  // The order is fixed on opening, so a new price doesn't move a card somewhere else mid-swipe
+  const [row, setRow] = useState(() => (ids?.includes(id) ? { ids, index: ids.indexOf(id), jump: 0 } : { ids: [id], index: 0, jump: 0 })); const [sure, setSure] = useState(false);
+  const now = row.ids[row.index]; const i = st.items.find((x) => x.id === now); const many = row.ids.length > 1;
+  useEffect(() => { if (ids) viewed.current = now; }, [now]);
+  useEffect(() => {
+    const alive = new Set(st.items.map((x) => x.id)); if (row.ids.every((x) => alive.has(x))) return;
+    const next = reorder(row.ids, row.index, alive); if (next) setRow({ ...next, jump: row.jump + 1 }); else st.pop();
+  }, [st.items]);
+  const swiped = useCallback((index: number) => setRow((r) => ({ ...r, index })), []);
+  const step = (d: number) => setRow((r) => (r.ids[r.index + d] === undefined ? r : { ids: r.ids, index: r.index + d, jump: r.jump + 1 }));
+  const combined = useCallback((became: number) => setRow((r) => { const n = reorder(r.ids, r.index, new Set([...r.ids, became]), became); return n ? { ...n, jump: r.jump + 1 } : r; }), []);
+  const page = useCallback((x: number) => <ItemPage id={x} onCombined={combined} />, [combined]);
+  if (!i) return null;
+  return <View style={{ flex: 1 }}><Top title={i.name} onBack={st.pop} sub={many ? <View accessible accessibilityRole="adjustable" accessibilityLabel={`Card ${row.index + 1} of ${row.ids.length}`} accessibilityActions={[{ name: 'increment', label: 'Next card' }, { name: 'decrement', label: 'Previous card' }]} onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}><Dim>{row.index + 1} of {row.ids.length}</Dim></View> : null}
+    right={<><IconBtn name="information-circle-outline" label="Card details" onPress={() => st.push({ name: 'card', lang: i.lang, id: i.cardId })} /><IconBtn name="trash-outline" color={C.down} label="Remove from binder" onPress={() => setSure(true)} /></>} />
+    <Pager ids={row.ids} index={row.index} jump={row.jump} onIndex={swiped} render={page} />
+    {sure ? <Confirm title={`Remove ${i.name}?`} body={`${i.qty === 1 ? 'This card' : `All ${i.qty} copies`} will be removed, with purchase records and notes.`} yes="Remove" danger onClose={() => setSure(false)} onYes={async () => { await removeItem(st.user, i.id); await st.reload(); st.say(`${i.name} removed.`); }} /> : null}
+  </View>;
+}
+
+const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; onCombined: (id: number) => void }) {
   const { width } = useWindowDimensions(); const st = useStore(); const i = st.items.find((x) => x.id === id); const lots = useMemo(() => st.lots.filter((l) => l.itemId === id).sort((a, b) => b.id - a.id), [st.lots, id]);
-  const [open, setOpen] = useState<'price' | 'edit' | 'delete' | null>(null); const [lot, setLot] = useState<Lot | 'new' | null>(null); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<'price' | 'edit' | null>(null); const [lot, setLot] = useState<Lot | 'new' | null>(null); const [busy, setBusy] = useState(false);
   const [card, setCard] = useState<CatalogCard | null>(null);
-  useEffect(() => { if (!i) st.pop(); else void getCard(st.catalog, i.lang, i.cardId).then(setCard).catch(() => {}); }, [i]);
+  useEffect(() => { if (i) void getCard(st.catalog, i.lang, i.cardId).then(setCard).catch(() => {}); }, [i]);
   if (!i) return null;
   const known = lots.filter((l) => l.unitCost !== null && l.currency === i.currency); const cost = known.reduce((n, l) => n + l.unitCost! * l.qty, 0); const n = known.reduce((x, l) => x + l.qty, 0); const profit = i.price !== null && n ? i.price * n - cost : null;
   const market = async () => { setBusy(true); const r = await returnToMarket(st.user, st.catalog, st.client, i, st.settings.prefer).catch(() => 'offline' as const); await st.reload(); setBusy(false); st.say(r === 'done' ? 'Now using the market price.' : r === 'none' ? 'There is no market price for this printing, so your price stays.' : 'Could not reach the price service, so your price stays.'); };
@@ -27,7 +52,7 @@ export function ItemScreen({ id }: { id: number }) {
   const look = (source: CheckSource, url: string) => (printed ? st.startCheck({ source, cardId: i.cardId, lang: i.lang, name: i.name, printings: [{ key: i.variantKey, label: i.variantLabel }], variantKey: i.variantKey, condition: i.condition, grader: i.grader, grade: i.grade }, url) : openUrl(url, st.say));
   // The picture is the main thing here, so it takes a bit over two fifths of the screen
   const picture = Math.min(200, Math.round(width * 0.42)); const manual = i.priceBasis === 'manual';
-  return <View style={{ flex: 1 }}><Top title={i.name} onBack={st.pop} right={<><IconBtn name="information-circle-outline" label="Card details" onPress={() => st.push({ name: 'card', lang: i.lang, id: i.cardId })} /><IconBtn name="trash-outline" color={C.down} label="Remove from binder" onPress={() => setOpen('delete')} /></>} />
+  return <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 14 }}>
       <View style={{ flexDirection: 'row', gap: 16 }}><InspectPicture card={i} variantKey={i.variantKey} label={i.grader ? `${i.variantLabel}, ${i.grader} ${i.grade}` : i.variantLabel} width={picture} />
         <View style={{ flex: 1, gap: 3 }}>{i.lang === 'ja' && i.nameEn ? <T>{i.nameEn}</T> : null}<T>{i.setName}</T><Dim>{cardNo(i)}</Dim><T style={{ marginTop: 8 }}>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]}</Dim>{i.qty > 1 ? <Dim>{i.qty} copies</Dim> : null}{i.location ? <Dim>Kept in {i.location}</Dim> : null}
@@ -61,10 +86,9 @@ export function ItemScreen({ id }: { id: number }) {
       </Panel>
       {printed ? <CheckHistory cardId={i.cardId} lang={i.lang} variantKey={i.variantKey} /> : null}
     </ScrollView>
-    {open === 'price' ? <PriceSheet item={i} onClose={() => setOpen(null)} /> : null}{open === 'edit' ? <EditSheet item={i} onClose={() => setOpen(null)} /> : null}{lot ? <LotSheet item={i} lot={lot === 'new' ? null : lot} only={lots.length === 1} onClose={() => setLot(null)} /> : null}
-    {open === 'delete' ? <Confirm title={`Remove ${i.name}?`} body={`${i.qty === 1 ? 'This card' : `All ${i.qty} copies`} will be removed, with purchase records and notes.`} yes="Remove" danger onClose={() => setOpen(null)} onYes={async () => { await removeItem(st.user, i.id); await st.reload(); st.say(`${i.name} removed.`); }} /> : null}
+    {open === 'price' ? <PriceSheet item={i} onClose={() => setOpen(null)} /> : null}{open === 'edit' ? <EditSheet item={i} onCombined={onCombined} onClose={() => setOpen(null)} /> : null}{lot ? <LotSheet item={i} lot={lot === 'new' ? null : lot} only={lots.length === 1} onClose={() => setLot(null)} /> : null}
   </View>;
-}
+});
 
 /** A block that opens a price site. */
 const LookUp = ({ title, sub, label, disabled, onPress }: { title: string; sub: string; label: string; disabled?: boolean; onPress: () => void }) =>
@@ -75,7 +99,7 @@ function PriceSheet({ item, onClose }: { item: Item; onClose: () => void }) {
   return <Sheet title="Your price" onClose={onClose} footer={<>{err ? <Notice tone={C.down}>{err}</Notice> : null}<Btn kind="main" label="Save price" onPress={async () => { const n = parseAmount(v); if (!n) return setErr('Enter a number above zero.'); if (url.trim() && !/^https:\/\//.test(url.trim())) return setErr('The link should start with https://'); await setManualPrice(st.user, item.id, { amount: n, currency: c, note: note.trim() || null, url: url.trim() || null }); await st.reload(); onClose(); st.say('Price saved. Updates will leave it alone.'); }} /></>}>
     <Field label="Value of one card" keyboardType="decimal-pad" value={v} onChangeText={setV} autoFocus /><CurrencyChips value={c} onChange={setC} /><Field label="Where it came from" placeholder="eBay sold, card show" value={note} onChangeText={setNote} /><Field label="Link" placeholder="Optional" autoCapitalize="none" autoCorrect={false} value={url} onChangeText={setUrl} /></Sheet>;
 }
-function EditSheet({ item, onClose }: { item: Item; onClose: () => void }) {
+function EditSheet({ item, onClose, onCombined }: { item: Item; onClose: () => void; onCombined: (id: number) => void }) {
   const st = useStore(); const [card, setCard] = useState<CatalogCard | null>(null); const [key, setKey] = useState(item.variantKey); const [cond, setCond] = useState<Condition>(item.condition); const [g, setG] = useState({ grader: item.grader, grade: item.grade }); const [loc, setLoc] = useState(item.location ?? ''); const [notes, setNotes] = useState(item.notes ?? ''); const [busy, setBusy] = useState(false);
   useEffect(() => { getCard(st.catalog, item.lang, item.cardId).then(setCard); }, []);
   const { res } = useLive(item.lang, item.cardId);
@@ -85,7 +109,7 @@ function EditSheet({ item, onClose }: { item: Item; onClose: () => void }) {
     try {
       const v = findVariant(opts, key);
       const id = await editItem(st.user, item.id, { variantKey: key, variantLabel: v?.label ?? item.variantLabel, condition: cond, grader: g.grader, grade: g.grade, location: loc.trim() || null, notes: notes.trim() || null });
-      if (id !== item.id) { st.say('Combined with the matching card already in your binder.'); st.pop(); st.push({ name: 'item', id }); }
+      if (id !== item.id) { st.say('Combined with the matching card already in your binder.'); onCombined(id); }
       await fillFromMarket(st, id).catch(() => {});
       await st.reload(); onClose(); if (id === item.id) st.say('Saved.');
     } catch { st.say('That change was not saved. Try again.'); setBusy(false); }

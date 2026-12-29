@@ -5,6 +5,7 @@ import { migrate } from '../src/db/schema';
 import * as B from '../src/db/binder'; import * as C from '../src/db/catalog'; import { flagGuessedPrintings } from '../src/db/repair';
 import { bestQuote, parseLiveCard, quotesFor } from '../src/core/prices';
 import * as G from '../src/core/graph';
+import { landing, reorder, scrollFor } from '../src/core/pager';
 import { Decider } from '../src/core/decide';
 import { readClues, type OcrLine } from '../src/core/match';
 import { parseQuery, numKey } from '../src/core/text';
@@ -401,4 +402,18 @@ test('graph: what was paid is averaged in one currency, and a far-off cost does 
   assert.deepEqual([G.draw(p, [], 60, 200, 100).paidOff, G.draw(p, [], 0.5, 200, 100).paidOff], ['above', 'below']);
   const flat = G.draw([{ day: '2026-12-01', v: 100 }, { day: '2026-12-02', v: 100.01 }], [], null, 200, 100); assert.ok(Math.abs(flat.line[0].y - flat.line[1].y) < 1, 'a cent on a $100 card is not a cliff');
   assert.equal(G.nearest(near.line, 40), 1); assert.deepEqual([G.percent(5, 5.5), G.percent(100, 100.01)], ['10%', 'under 1%']);
+});
+
+test('swiping: one card at a time, a short drag springs back, and the ends hold', () => {
+  const l = (i: number, dx: number, vx = 0) => landing(i, 5, dx, vx, 400);
+  assert.deepEqual([l(2, -150), l(2, 150), l(2, -60), l(2, -40, -900), l(2, 40, 900)], [3, 1, 2, 3, 1]); assert.equal(l(2, -390, -9000), 3);
+  assert.equal(l(2, -200, 900), 2, 'flicked back'); assert.deepEqual([l(4, -300, -900), l(0, 300, 900)], [4, 0]);
+});
+test('swiping: the order holds when cards are removed or combined', () => {
+  const r = (i: number, gone: number[], became?: number) => reorder([10, 20, 30, 40], i, new Set([10, 20, 30, 40].filter((x) => !gone.includes(x))), became);
+  assert.deepEqual(r(2, [10]), { ids: [20, 30, 40], index: 1 }); assert.equal(r(2, [30]), null, 'the open card is gone');
+  assert.deepEqual(r(2, [], 10), { ids: [20, 10, 40], index: 1 }, 'combined with an earlier card, still in the same place'); assert.deepEqual(r(0, [], 40), { ids: [40, 20, 30], index: 0 });
+});
+test('swiping: the binder scrolls back only when the card is off screen', () => {
+  const s = { head: 200, row: 100 }; assert.equal(scrollFor(1, s, { y: 0, height: 600 }), null); assert.equal(scrollFor(20, s, { y: 0, height: 600 }), 1950); assert.equal(scrollFor(0, s, { y: 900, height: 600 }), 0);
 });

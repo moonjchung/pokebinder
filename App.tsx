@@ -27,7 +27,7 @@ function Page({ r }: { r: Route }) {
   switch (r.name) {
     case 'card': return <CardScreen lang={r.lang} id={r.id} />;
     case 'set': return <SetScreen lang={r.lang} id={r.id} />;
-    case 'item': return <ItemScreen id={r.id} />;
+    case 'item': return <ItemScreen id={r.id} ids={r.ids} />;
     case 'wishlist': return <Wishlist />;
     case 'settings': return <Settings />;
     case 'trade': return <Trade />;
@@ -50,7 +50,7 @@ function Shell() {
       <View style={{ flex: 1 }}>
         {/* The tab stays mounted under a page so its scroll position and search survive. The camera does not. */}
         {covered && st.tab === 'scan' ? null : <View style={{ flex: 1, display: covered ? 'none' : 'flex' }}>{st.tab === 'home' ? <Home /> : st.tab === 'scan' ? <Scan /> : st.tab === 'browse' ? <Browse /> : <Binder />}</View>}
-        {st.stack.map((r, i) => <View key={`${i}${JSON.stringify(r)}`} style={{ flex: 1, display: i === st.stack.length - 1 ? 'flex' : 'none' }}><Page r={r} /></View>)}
+        {st.stack.map((r, i) => <View key={[i, r.name, 'lang' in r ? r.lang : '', 'id' in r ? r.id : ''].join(':')} style={{ flex: 1, display: i === st.stack.length - 1 ? 'flex' : 'none' }}><Page r={r} /></View>)}
       </View>
       {st.toast ? <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 16, bottom: 84, backgroundColor: C.text, borderRadius: 12, padding: 14 }}><Text style={{ color: C.bg, fontSize: 15, fontWeight: '600' }}>{st.toast}</Text></View> : null}
       <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.panel }}>
