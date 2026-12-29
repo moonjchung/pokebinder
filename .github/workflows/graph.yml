@@ -1,5 +1,5 @@
 name: Price graph test
-on: { push: { branches: [swipe-cards, price-graph] }, workflow_dispatch: }
+on: { push: { branches: [holo-glass, swipe-cards, price-graph] }, workflow_dispatch: }
 permissions: { contents: write }
 jobs:
   graph:

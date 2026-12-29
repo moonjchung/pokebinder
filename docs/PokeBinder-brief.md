@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 28, 2026, for version 1.9.0. This replaces the earlier brief and its v4 fix list.
+Updated December 29, 2026, for version 1.0.0 (Android build 12), which follows 1.9.0. This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -8,6 +8,7 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 
 ## What it does
 
+- **Look, "Holo":** near-black with frosted glass. The pink, violet and blue foil is kept for main buttons, selections and a thin line on each page's main panel. A card's page is lit by its own blurred picture. The Binder and Browse headers, the floating tab bar and pop-ups blur what is behind them. Phones before Android 12 get nearly solid panels, and Settings can turn live blur off. Colors are in `src/ui/theme.ts`, glass in `src/ui/glass.tsx`.
 - **Scan:** watches live video, snaps an outline to the card at any angle, and matches its picture against 27,790 stored fingerprints. It needs no connection. Two or three frames must agree. When cards share the same art, the printed number decides, and if that can't be read the app asks. A white flash, a shutter sound and a green "Scanned" banner confirm each card. The sound can be turned off on the Scan screen and stays quiet when the phone is on silent or vibrate. The queue is reviewed before saving.
 - **Browse:** 35,160 English and Japanese cards offline. Japanese cards can be found by English Pokémon name. Set pages show what is owned and missing.
 - **Prices:** TCGplayer (USD) and Cardmarket (EUR) through TCGdex, for the exact printing. Price history builds up on the phone from the first day of use.
@@ -16,7 +17,7 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 - **Swiping between cards:** on a card opened from the Binder, swipe left or right for the next or previous one, in the order the Binder was showing, with its sort, group and search. The top shows the place, like "12 of 148". The order is fixed until the user goes back, so a new price doesn't move a card mid-swipe. Going back scrolls the Binder to the last card seen. Dragging on the price graph reads prices instead, and inspect has no swiping, by the user's choice. Cards opened from Home or Browse don't swipe. The code is in `src/core/pager.ts` and `src/ui/pager.tsx`.
 - **Card inspect:** tapping the picture on a card's page, or holding a card in the Binder grid, opens it on a dark stage. Drag to tilt in 3D, pinch or double-tap to zoom up to 3x, drag to move around when zoomed. Holo and reverse holo printings get a drawn foil effect, not the card's real pattern. Built with react-native-gesture-handler and react-native-reanimated in `src/ui/Inspect.tsx`.
 - **Prices by condition:** no free source gives these without a key, so the user looks them up. "See prices on TCGplayer" opens the card's own page set to its printing and condition, and "See sold prices on eBay" opens a sold search. On return the app asks what was found. Saving or skipping are both fine. Each answer is kept with its condition or grade, source and date.
-- **Binder:** grid or list, conditions, graded cards, storage location, notes, and a separate record for every purchase. It opens as a grid (three across on a phone) and remembers a switch to the list. Under each picture: price, a colored condition or grade badge, and the printing. The art is never covered except by a count for duplicates and a mark on cards to check. "market" next to a price means a played card only has the general market price.
+- **Binder:** grid or list, conditions, graded cards, storage location, notes, and a separate record for every purchase. Search and sorting open from buttons at the top. It opens as a grid (three across on a phone) and remembers a switch to the list. Under each picture: price, a colored condition or grade badge, and the printing. The art is never covered except by a count for duplicates and a mark on cards to check. "market" next to a price means a played card only has the general market price.
 - **Home:** value, profit or loss, value over time, biggest movers, cards to check.
 - **Trade calculator:** opened from a button on Home, not a tab. It compares two sides with a percentage for each. Scan review shows an offer percentage.
 - **Wishlist:** target prices, checked at each price update while the app is open.
@@ -32,14 +33,13 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Opening the app
 
-- The loading page uses the "Original" art from the user's "Card binder splash screen" design: a teal binder on navy, in the Fredoka font. Android's own launch picture is the same binder in the same place.
+- The loading page uses the "Original" art from the user's "Card binder splash screen" design: the binder in the Holo foil colors on near-black, in the Fredoka font. Android's own launch picture is the same binder in the same place.
 - Prices update on every start, with real progress on the page. The app opens after 5 seconds at most and the rest carries on behind it. A tap skips the wait, and a failed connection ends it.
 - Every raw card is checked on the first start of each day, so the price graph has no gaps on days the app is opened. After that, cards checked in the last 12 hours are skipped.
 - A card with a typed price is looked up too, for its graph. Its value never changes from that.
 - An update that was cut off is finished on the next start.
 - "Update prices" on Home always checks every card. Requests go out about 9 a second, to stay polite to TCGdex.
 - Settings can turn the update on start off.
-- Colors: dark navy backgrounds, gold for buttons and selections, teal for the value panel, cream text, mint for gains and coral for losses. They are all set in `src/ui/kit.tsx`.
 - The app icon is the same binder. `scripts/build-art.py` makes the icons and launch picture from `src/ui/art.ts`.
 
 ## How looked-up prices work
@@ -71,6 +71,9 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Tested
 
+- Version 1.0.0 (build 12) on emulators with Android 14 and 11: every screen looked at, all earlier phone tests, and Android accepted it over the published 1.9.0. Drawing a card page while swiping is about a third slower than in 1.9.0 on software graphics. Scrolling with live blur is about four times slower there, which a real graphics chip should handle but hasn't been measured.
+- The emulator's usual software graphics (swiftshader_indirect) shuts down when a 1.0 card page is swiped, whatever the glass settings. ANGLE (swangle_indirect) doesn't, so the swipe test uses it. No crash was seen in the app itself.
+- Swiping, same slow phone: no swipe lost in about 125, slow and fast. A flick made while the last card was still sliding used to be ignored, in 1.9.0 too, and now counts. A slow drag changes the card after a fifth of the screen.
 - 52 automated tests pass on a real SQLite engine with the real card list.
 - The release APK builds on GitHub.
 - On an Android 14 emulator, a build of the same code opened in about a second, searched offline, loaded a live TCGplayer price, a live Cardmarket price and the card picture, saved a card, kept it after a restart, ran the camera screen and exported a CSV. No crashes.
@@ -88,6 +91,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Not tested yet
 
+- How smooth the glass look is on a physical phone.
 - The live picture scanner has not been tried on a physical phone or a real card.
 - CSV import has not been tried with a real file exported from Collectr or Sorted.
 

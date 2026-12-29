@@ -1,6 +1,8 @@
 name: Card swipe test
-on: { push: { branches: [swipe-cards] }, workflow_dispatch: }
+on: { push: { branches: [holo-glass, swipe-cards] }, workflow_dispatch: }
 permissions: { contents: write }
+# The usual software graphics (swiftshader_indirect) shuts the emulator down when a 1.0 card page is swiped,
+# with or without blur, glow or shadows. The same build survives on ANGLE, which is slower, so this test waits longer.
 jobs:
   swipe:
     runs-on: ubuntu-latest
@@ -24,7 +26,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim"
+          emulator-options: "-no-window -gpu swangle_indirect -noaudio -no-boot-anim"
           script: bash -c "set -o pipefail; python3 -u .github/swipe.py 2>&1 | tee prices.txt"
       - if: always()
         run: |

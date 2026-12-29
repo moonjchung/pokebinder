@@ -1,5 +1,5 @@
 name: Price look-up test
-on: { push: { branches: [swipe-cards, price-graph, price-checks, trash-top, card-inspect] }, workflow_dispatch: }
+on: { push: { branches: [holo-glass, swipe-cards, price-graph, price-checks, trash-top, card-inspect] }, workflow_dispatch: }
 permissions: { contents: write }
 jobs:
   prices:

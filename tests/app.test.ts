@@ -406,8 +406,8 @@ test('graph: what was paid is averaged in one currency, and a far-off cost does 
 
 test('swiping: one card at a time, a short drag springs back, and the ends hold', () => {
   const l = (i: number, dx: number, vx = 0) => landing(i, 5, dx, vx, 400);
-  assert.deepEqual([l(2, -150), l(2, 150), l(2, -60), l(2, -40, -900), l(2, 40, 900)], [3, 1, 2, 3, 1]); assert.equal(l(2, -390, -9000), 3);
-  assert.equal(l(2, -200, 900), 2, 'flicked back'); assert.deepEqual([l(4, -300, -900), l(0, 300, 900)], [4, 0]);
+  assert.deepEqual([l(2, -150), l(2, 150), l(2, -70), l(2, -40, -900), l(2, 40, 900)], [3, 1, 2, 3, 1]); assert.equal(l(2, -390, -9000), 3);
+  assert.equal(l(2, -90), 3, 'a slow drag needs a fifth of the screen'); assert.equal(l(2, -200, 900), 2, 'flicked back'); assert.deepEqual([l(4, -300, -900), l(0, 300, 900)], [4, 0]);
 });
 test('swiping: the order holds when cards are removed or combined', () => {
   const r = (i: number, gone: number[], became?: number) => reorder([10, 20, 30, 40], i, new Set([10, 20, 30, 40].filter((x) => !gone.includes(x))), became);

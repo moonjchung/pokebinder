@@ -1,5 +1,5 @@
 name: Card inspect test
-on: { push: { branches: [swipe-cards, card-inspect] }, workflow_dispatch: }
+on: { push: { branches: [holo-glass, swipe-cards, card-inspect] }, workflow_dispatch: }
 permissions: { contents: write }
 jobs:
   inspect:

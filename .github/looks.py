@@ -1,0 +1,57 @@
+# A tour of every screen with real cards, and updating from 1.9.0 with a collection in place
+import re, sys, time
+from datetime import date, timedelta
+from phone import *
+APP = 'app.pokebinder.local'; DB = f'/data/data/{APP}/files/SQLite/pokebinder.db'; NEW = 'android/app/build/outputs/apk/release/app-release.apk'
+def sql(q):
+    open('/tmp/q.sql', 'w').write(q + '\n'); sh('push', '/tmp/q.sql', '/data/local/tmp/q.sql'); return sh('shell', f'sqlite3 {DB} < /data/local/tmp/q.sql 2>&1').strip()
+def own(): sh('shell', f'chown {OWN} {DB}*; restorecon {DB}*')
+def stop(): sh('shell', 'am', 'force-stop', APP); time.sleep(1)
+def start(): stop(); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(11)
+def back(): sh('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
+def up(): sh('shell', 'input', 'swipe', '540', '1700', '540', '700', '500'); time.sleep(2)
+def check(ok, what, *info):
+    print('OK ' if ok else 'FAIL', what, *info, flush=True)
+    if not ok: fails.append(what)
+def version(): return re.findall(r'versionName=(\S+)|versionCode=(\d+)', sh('shell', 'dumpsys', 'package', APP))[:2]
+API = int(sh('shell', 'getprop', 'ro.build.version.sdk') or 0); T = date.today(); day = lambda n: (T - timedelta(days=n)).isoformat()
+boot(); sh('logcat', '-c')
+sh('uninstall', APP); old = sh('install', 'old.apk'); print('OLD', old.strip()[-200:], version(), flush=True); upgraded = 'Success' in old
+# The published 1.9.0 is built for real phones and can't run here, so this only proves Android accepts the update over it
+r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.9.0', version(), r.strip()[-120:])
+sh('shell', 'pm', 'grant', APP, 'android.permission.CAMERA'); start(); see('Start your binder', 'opens', 90); shot('empty')
+sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip(); stop()
+S = [('sv03-223', 'Obsidian Flames', 'Charizard ex', '223', 197, 'sv03', 'sv', 'holo', 'Holo', 'NM', '', '', 118.4, 'market', 96), ('sm1-25', 'Sun and Moon', 'Torracat', '25', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'LP', '', '', 1.1, 'manual', None), ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 5.64, 'market', 4.5),
+ ('base1-4', 'Base Set', 'Charizard', '4', 102, 'base1', 'base', 'holo', 'Holo', 'NM', 'PSA', '9', 2400, 'manual', 1800), ('sm1-28', 'Sun and Moon', 'Psyduck', '28', 149, 'sm1', 'sm', 'unknown', 'Printing not set', 'NM', '', '', None, None, None), ('sm1-59', 'Sun and Moon', 'Drowzee', '59', 149, 'sm1', 'sm', 'normal', 'Normal', 'MP', '', '', 2.1, 'market', 1),
+ ('swsh3-136', 'Darkness Ablaze', 'Furret', '136', 189, 'swsh3', 'swsh', 'normal', 'Normal', 'HP', '', '', None, None, None)] + [(f'sm1-{n}', 'Sun and Moon', f'Card {n}', str(n), 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', n / 20, 'market', None) for n in range(60, 100)]
+q = lambda v: 'NULL' if v is None else str(v) if isinstance(v, (int, float)) else f"'{v}'"
+for c in reversed(S):
+    e = sql(f"INSERT INTO items (cardId,lang,setName,name,num,official,setId,serieId,variantKey,variantLabel,condition,grader,grade,price,currency,priceBasis,priceSource,priceUpdatedAt,needsReview,createdAt) VALUES ({q(c[0])},'en',{','.join(map(q, c[1:13]))},{q('USD' if c[12] else None)},{q(c[13])},{q('tcgplayer' if c[13] == 'market' else c[13])},'{day(0)}T10:00:00Z',{1 if c[7] == 'unknown' else 0},'{day(0)}'); INSERT INTO lots (itemId,qty,unitCost,currency,acquiredAt) VALUES (last_insert_rowid(),1,{q(c[14])},{q('USD' if c[14] else None)},'{day(30)}');")
+    if e: print('SQL', e)
+import math
+sql('INSERT INTO price_history VALUES ' + ','.join(f"('{i}','en','{k}','tcgplayer','{day(n)}',{round(p * (1 - n / 700 + .04 * math.sin(n / 5)) if n else p, 2)},'USD')" for i, k, p in (('sm1-18', 'normal', 5.64), ('sv03-223', 'holo', 118.4), ('sm1-59', 'normal', 2.1)) for n in range(0, 130)))
+sql('INSERT INTO value_history VALUES ' + ','.join(f"('{day(n)}','USD',{2528 - n * 3 + 60 * math.sin(n / 6)},1900,47)" for n in range(0, 90)))
+sql("INSERT INTO checks (cardId,lang,variantKey,condition,grader,grade,source,amount,currency,checkedAt,used) VALUES ('sm1-18','en','normal','NM','','','ebay',5.1,'USD','" + day(40) + "T17:00:00.000Z',0); INSERT INTO wishlist (cardId,lang,variantKey,variantLabel,target,currency,name,setName,num,official,setId,serieId,price,priceCurrency,addedAt) VALUES ('sm1-60','en','normal','Normal',2,'USD','Hypno','Sun and Moon','60',149,'sm1','sm',1.5,'USD','" + day(3) + "')")
+sql("""INSERT OR REPLACE INTO settings VALUES ('settings','{"auto":false}')"""); own()
+before = sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items'); own()
+r = sh('install', '-r', NEW)
+check(any(v == '1.0.0' for v, _ in version()) and any(c == '12' for _, c in version()), 'shows as 1.0.0', version())
+stop(); sh('shell', 'screenrecord --time-limit 7 /sdcard/l.mp4 & sleep 1; am start -n ' + APP + '/.MainActivity; wait'); sh('pull', '/sdcard/l.mp4', 'smoke/launch.mp4'); time.sleep(4)
+check(sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items') == before, 'every card, purchase and price is still there', before); own()
+start(); see('^Update prices$', 'Home'); time.sleep(3); shot('home'); up(); shot('home-down')
+tap('^Binder$'); time.sleep(6); shot('binder'); sh('shell', 'input', 'swipe', '540', '1500', '540', '1240', '600'); time.sleep(3); shot('binder-under-glass'); tap('^Sort$'); time.sleep(2); shot('binder-sort'); tap('^Search$'); time.sleep(2); shot('binder-search'); check(not find('^Browse$', 2), 'the tabs step aside for the keyboard'); back(); see('^Browse$', 'and come back'); tap('^Close search$'); tap('^Sort$'); tap('^Show as list$'); time.sleep(3); shot('binder-list'); tap('^Show as grid$')
+time.sleep(3)
+for name in ['Charizard ex', 'Bounsweet', 'Torracat', 'Psyduck', 'Charizard, 4']:
+    tap(f'^{name}'); time.sleep(5); s = name.split(',')[0].replace(' ', '-').lower() + ('-graded' if '4' in name else ''); shot('card-' + s)
+    if name == 'Bounsweet': up(); shot('card-down'); tap('^Edit card$|^Add a purchase$'); time.sleep(3); shot('sheet'); back(); time.sleep(1)
+    back(); time.sleep(1)
+tap('^Bounsweet'); time.sleep(3); tap('^Remove from binder$'); time.sleep(2); shot('confirm'); tap('^Cancel$'); tap('^See prices on TCGplayer$'); time.sleep(8); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(4); see('^Did you find a price', 'price question'); shot('price-question'); tap('^Skip$')
+tap('^Card details$'); time.sleep(6); shot('details'); up(); shot('details-down'); tap('^Add to binder$'); time.sleep(3); shot('add'); back(); back(); back()
+tap('^Home$'); time.sleep(2); tap('^Wishlist$'); time.sleep(3); shot('wishlist'); back(); tap('^Settings$'); time.sleep(2); shot('settings'); tap('^Live blur: on$', 8) if API >= 31 else None; back(); tap('^Binder$'); time.sleep(4); shot('no-blur'); tap('^Home$'); time.sleep(1); tap('^Settings$'); time.sleep(2); tap('^Live blur: off$', 8) if API >= 31 else check(not find('^Live blur', 2), 'older phones have no blur switch'); up(); up(); shot('settings-down'); back(); tap('^Trade calculator$'); time.sleep(2); tap('^My binder$'); time.sleep(2); shot('trade-pick'); tap('^Charizard ex$'); time.sleep(2); shot('trade'); back()
+tap('^Browse$'); time.sleep(4); shot('browse'); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
+if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_('charizard'); time.sleep(5); back(); time.sleep(2); shot('browse-search'); up(); shot('browse-under-glass')
+start(); tap('^Browse$'); time.sleep(3); tap('^Sun .*Moon, '); time.sleep(6); shot('set')
+tap('^Scan$'); time.sleep(6); shot('scan'); sh('shell', 'input', 'keyevent', '3'); sh('shell', 'input', 'swipe', '540', '1900', '540', '500', '300'); time.sleep(3); shot('icons')
+log = sh('logcat', '-d'); open('smoke/log.txt', 'w').write(log)
+bad = [l for l in log.splitlines() if re.search(r'FATAL EXCEPTION|ReactNativeJS.*rror|worklet.*rror', l, re.I)]
+print('CRASH LINES', len(bad)); print('\n'.join(bad[:30])); print('FAILS', fails); sys.exit(1 if fails or bad else 0)
