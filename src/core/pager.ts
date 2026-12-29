@@ -1,4 +1,4 @@
-/** Which card a swipe lands on: at most one step, and only for a real push. `dx` is how far the row was dragged, right being positive. */
+/** Which card a swipe lands on: at most one step, and only for a real push. `dx` is how far the finger went, right being positive. */
 export function landing(index: number, count: number, dx: number, vx: number, width: number): number {
   'worklet';
   const flick = Math.abs(vx) > 450 && Math.abs(dx) > 12;

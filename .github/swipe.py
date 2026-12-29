@@ -68,10 +68,10 @@ tap('^Card details$'); time.sleep(3); back(); at(4, 'Card 57', 'details and back
 tap('^Remove from binder$'); tap('^Cancel$'); at(4, 'Card 57', 'Cancel keeps the card')
 run([l for _ in range(6) for l in [*N, 'sleep 0.12']]); settle(10)
 time.sleep(3); w = ' | '.join(a or d for a, d, c, b in nodes()); m = re.search(r'Card (\d+) \| Card (\d+) of 61', w) or re.search(r'Card (\d+).*?Card (\d+) of 61', w); print('FAST', m and m.groups())
-check(m and int(m[2]) >= 9 and int(m[1]) == 61 - int(m[2]), 'fast swipes keep the title and place together', m and m.groups()); p = int(m[2]) if m else 10; see(f'^Inspect Card {61 - p}$', 'and show that card'); shot('fast')
+check(m and int(m[2]) == 10 and int(m[1]) == 61 - int(m[2]), 'fast swipes keep the title and place together', m and m.groups()); p = int(m[2]) if m else 10; see(f'^Inspect Card {61 - p}$', 'and show that card'); shot('fast')
 def count(moves, move, wait):
     run([l for _ in range(moves) for l in [*move, f'sleep {wait}']]); time.sleep(8); return place()
-e = count(50 - p, N, .5); check(e >= 49, 'swipes register going forward', e); f = count(e - 20, P, .15); check(f <= e - 29, 'and going back quickly', f)
+e = count(50 - p, N, .5); check(e == 50, 'no swipe is lost going forward', e); f = count(e - 20, P, .15); check(f == 20, 'or going back quickly', f)
 while f < 34: nxt(wait=.9); f += 1
 time.sleep(1); at(34, 'Card 27', 'far down the binder'); back(); time.sleep(2); see('^Card 27, ', 'the binder comes back to that card', 6); shot('returned'); tap('^Card 27, '); at(33, 'Card 27', 'the repriced card has moved in the new order'); back(); time.sleep(1); see('^Card 27, ', 'and stays put', 6)
 # Search decides what is swiped through

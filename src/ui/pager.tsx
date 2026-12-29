@@ -28,7 +28,8 @@ export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; in
     },
     onDeactivate: (e) => {
       'worklet';
-      const next = e.canceled ? at.value : landing(at.value, count, x.value + at.value * W, e.velocityX, W);
+      // Judged by how far the finger went, not by where the row is: it may still be sliding from the swipe before
+      const next = e.canceled ? at.value : landing(at.value, count, e.translationX, e.velocityX, W);
       if (next !== at.value) { at.value = next; scheduleOnRN(onIndex, next); }
       // Keep the finger's speed only when it already heads for the resting place
       const way = -next * W - x.value, speed = way * e.velocityX > 0 ? e.velocityX : 0;
