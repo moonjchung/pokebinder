@@ -1,0 +1,16 @@
+Performing Streamed Install
+Success
+
+OK  opens
+ITEMS 61
+OK  opens 
+FRAMES swipe ['Total frames rendered: 214', '50th percentile: 150ms', '90th percentile: 200ms']
+FRAMES scroll card page ['Total frames rendered: 68', '50th percentile: 150ms', '90th percentile: 200ms']
+LOST bounce 1 0 of 16
+LOST bounce 0.4 0 of 16
+LOST bounce 0.15 0 of 16
+LOST run 0.8 0 of 20 1 21 1
+LOST run 0.4 0 of 20 1 21 1
+LOST run 0.15 0 of 20 1 21 1
+FRAMES scroll binder ['Total frames rendered: 58', '50th percentile: 150ms', '90th percentile: 250ms']
+FRAMES scroll home ['Total frames rendered: 31', '50th percentile: 129ms', '90th percentile: 200ms']
