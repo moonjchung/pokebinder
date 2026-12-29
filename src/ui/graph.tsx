@@ -7,7 +7,9 @@ import { money } from '../core/money';
 import { CONDITION_NAMES, type Item, type Lot } from '../core/types';
 import { listChecks, priceHistory, today } from '../db/binder';
 import { useStore } from '../store';
+import { foil } from './glass';
 import { C, Dim, H, T } from './kit';
+import { glass, pill } from './theme';
 import { PagerPan } from './pager';
 import { niceDate, SOURCE } from './shared';
 
@@ -34,9 +36,9 @@ export function PriceGraph({ item: i, lots, width }: { item: Item; lots: Lot[]; 
   }, [st.user, prefer, i, st.checking]);
   if (!data) return null;
   const { series } = data;
-  return <View style={{ backgroundColor: C.panel, borderRadius: 16, padding: 16, gap: 10 }}>
-    {series && series.points.length > 1 ? <Lines data={data} series={series} lots={lots} width={width - 32} pick={pick} setPick={setPick} />
-      : <><H>Price history</H>{series ? <Svg width={width - 32} height={40}><Path d={`M9 20H${width - 41}`} stroke={C.line} strokeWidth={2} strokeDasharray="3 7" strokeLinecap="round" /><Circle cx={9} cy={20} r={5} fill={series.kind === 'market' ? C.up : C.accent} /></Svg> : null}
+  return <View style={{ ...glass, borderRadius: 22, padding: 16, gap: 10 }}>
+    {series && series.points.length > 1 ? <Lines data={data} series={series} lots={lots} width={width - 34} pick={pick} setPick={setPick} />
+      : <><H>Price history</H>{series ? <Svg width={width - 34} height={40}><Path d={`M9 20H${width - 41}`} stroke={C.line} strokeWidth={2} strokeDasharray="3 7" strokeLinecap="round" /><Circle cx={9} cy={20} r={5} fill={series.kind === 'market' ? C.up : C.accent} /></Svg> : null}
         <T style={{ fontWeight: '600' }}>{!series ? 'No prices saved yet' : series.kind === 'market' ? `Tracking since ${niceDate(series.points[0].day)}` : `One price found, ${niceDate(series.points[0].day)}`}</T>
         <Dim>{series?.kind === 'market' ? `${money(series.points[0].v, series.currency)} is the first price saved. The line starts with the next day's price.`
           : series ? 'The graph starts when you save a price on another day.'
@@ -72,13 +74,14 @@ function Lines({ data, series, lots, width, pick, setPick }: { data: Data; serie
       <Svg width={width} height={HEIGHT}>
         <Path d={`${path} L${end.x.toFixed(1)} ${HEIGHT} L${d.line[0].x.toFixed(1)} ${HEIGHT} Z`} fill={color} opacity={0.13} />
         {d.paidY !== null ? <Path d={`M9 ${d.paidY.toFixed(1)}H${width - 9}`} stroke={C.text} strokeWidth={1.5} strokeDasharray="3 5" opacity={0.75} /> : null}
+        <Path d={path} stroke={color} strokeWidth={9} opacity={0.16} fill="none" strokeLinejoin="round" />
         <Path d={path} stroke={color} strokeWidth={2.4} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-        {(market ? d.dots : d.line).map((p, n) => <Circle key={n} cx={p.x} cy={p.y} r={5.5} fill={C.accent} stroke={C.panel} strokeWidth={2} />)}
+        {(market ? d.dots : d.line).map((p, n) => <Circle key={n} cx={p.x} cy={p.y} r={5.5} fill={C.accent} stroke={C.solid} strokeWidth={2} />)}
         {on ? <Path d={`M${on.x.toFixed(1)} 0V${HEIGHT}`} stroke={C.text} strokeWidth={1.2} opacity={0.6} /> : null}
-        {on || market ? <Circle cx={(on ?? end).x} cy={(on ?? end).y} r={5} fill={on ? C.text : color} stroke={C.panel} strokeWidth={2} /> : null}
+        {on || market ? <Circle cx={(on ?? end).x} cy={(on ?? end).y} r={5} fill={on ? C.text : color} stroke={C.solid} strokeWidth={2} /> : null}
       </Svg></View></GestureDetector>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Dim>{niceDate(shown[0].day)}</Dim><Dim>{ends}</Dim></View>
-    {ranges.length ? <View style={{ flexDirection: 'row', gap: 6 }}>{ranges.map((r) => <Pressable key={r} accessibilityRole="button" accessibilityLabel={`Show ${r === 'All' ? 'all prices' : r}`} accessibilityState={{ selected: r === range }} onPress={() => setPick(r)} style={({ pressed }) => [{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: r === range ? C.accent : C.raised }, pressed && { opacity: 0.75 }]}><T style={{ fontSize: 14, fontWeight: '700', color: r === range ? C.onAccent : C.text }}>{r}</T></Pressable>)}</View> : null}
+    {ranges.length ? <View style={{ flexDirection: 'row', gap: 6 }}>{ranges.map((r) => <Pressable key={r} accessibilityRole="button" accessibilityLabel={`Show ${r === 'All' ? 'all prices' : r}`} accessibilityState={{ selected: r === range }} onPress={() => setPick(r)} style={({ pressed }) => [{ flex: 1, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' }, pill, r === range && foil, pressed && { opacity: 0.75 }]}><T style={{ fontSize: 14, fontWeight: '700', color: r === range ? C.onAccent : C.text }}>{r}</T></Pressable>)}</View> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 }}>
       {market ? <Key mark={<View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: color }} />} text={`${SOURCE[data.source!]} market`} /> : null}
       {!market || d.dots.length ? <Key mark={<View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: C.accent }} />} text="Prices you found" /> : null}

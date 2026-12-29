@@ -54,7 +54,7 @@ for name in ['Charizard ex', 'Torracat', 'Bounsweet']:
     else: tap('^Close$'); see('^Edit card$', 'the X closes it')
     key('4')
 tap('^Binder$'); time.sleep(2); b = find('^Torracat, '); x, y = str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2); sh('shell', 'input', 'swipe', x, y, x, y, '900'); time.sleep(3); see('^Drag to tilt', 'holding a card in the grid opens it'); shot('held')
-sh('shell', 'input', 'tap', '540', '330'); time.sleep(2); see('^Search your cards$', 'tapping beside the card closes it')
+sh('shell', 'input', 'tap', '540', '330'); time.sleep(2); see('^Sort$', 'tapping beside the card closes it')
 tap('^Torracat, '); see('^Edit card$', 'a normal tap still opens the page'); key('4')
 def film():
     sh('shell', 'screenrecord', '--time-limit', '9', '--bit-rate', '12000000', '/sdcard/i.mp4'); sh('pull', '/sdcard/i.mp4', 'smoke/inspect.mp4')

@@ -15,6 +15,7 @@ import { getCard, identify } from '../db/catalog';
 import { getLive, type LiveResult } from '../services/pricing';
 import { useStore } from '../store';
 import { Btn, C, CardImage, Chip, ChipRow, Chips, Confirm, Dim, Empty, Field, H, Icon, IconBtn, Notice, Row, Sheet, T, Top } from '../ui/kit';
+import { useBar } from '../ui/glass';
 import { buzz, CardLine, cardNo, ConditionChips, CurrencyChips, LangChips, PickCard, PrintingChips, printingsOf, Stepper } from '../ui/shared';
 
 type Entry = { id: number; card: CatalogCard; live: LiveResult | null; key: string | null; auto: boolean; condition: Condition; qty: number };
@@ -98,7 +99,7 @@ export function Scan() {
     const res = now - lines.current.at < 4000 ? await identify(st.catalog, readClues(lines.current.list), lang) : null;
     if (res?.matches.length) setChoices(res.matches.map((m) => m.card)); else setStatus('No match yet. Avoid glare, or search by name.');
   };
-  const count = list.reduce((n, e) => n + e.qty, 0);
+  const count = list.reduce((n, e) => n + e.qty, 0); const { room } = useBar();
 
   return <View style={{ flex: 1 }}>
     <Top title="Scan" right={<IconBtn name={torch ? 'flash' : 'flash-off'} label={torch ? 'Light off' : 'Light on'} onPress={() => setTorch(!torch)} />} />
@@ -110,7 +111,7 @@ export function Scan() {
       {last ? <Animated.View pointerEvents="none" accessibilityLiveRegion="assertive" style={[x.done, { opacity: pop, transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]}><CardImage card={last} width={54} /><View style={{ flex: 1 }}><T style={{ color: x.ink.color, fontWeight: '800', fontSize: 18 }}>Scanned</T><T style={{ color: x.ink.color, fontWeight: '600' }} lines={1}>{last.name}</T><T style={{ color: x.ink.color }} lines={1}>{last.setName}, {cardNo(last)}</T></View><Icon name="checkmark-circle" size={40} color={x.ink.color} /></Animated.View> : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: flash }]} />
     </View>
-    <View style={{ padding: 12, gap: 12 }}>
+    <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room - 6, gap: 10 }}>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><LangChips value={lang} onChange={(l) => { setLang(l); st.set('lang', l); seen.current = { last: null, added: null }; decider.reset(); hits.current.list = []; }} /><Chip label={auto ? 'Auto on' : 'Auto off'} on={auto} onPress={() => setAuto(!auto)} /><Chip label={st.settings.sound ? 'Sound on' : 'Sound off'} on={st.settings.sound} onPress={() => st.set('sound', !st.settings.sound)} /></View>
       <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} icon="search" label="By name" onPress={() => setManual(true)} /><Btn style={{ flex: 1 }} icon="scan" label="Pick match" disabled={!perm?.granted || !ready} onPress={() => void pickNow()} /></View>
       {count ? <Btn kind="main" icon="albums" label={`Review ${count} ${count === 1 ? 'card' : 'cards'}`} onPress={() => setReview(true)} /> : null}
@@ -147,4 +148,4 @@ function Review({ list, setList, onClose }: { list: Entry[]; setList: (f: (l: En
     {clear ? <Confirm title="Clear the list?" body={`${count} scanned ${count === 1 ? 'card' : 'cards'} will be dropped without saving.`} yes="Clear" danger onYes={() => setList(() => [])} onClose={() => setClear(false)} /> : null}
   </Sheet>;
 }
-const x = StyleSheet.create({ ink: { color: '#0A2018' }, done: { position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.up, borderRadius: 14, padding: 12 }, cam: { flex: 1, backgroundColor: '#000', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, status: { position: 'absolute', bottom: 10, left: 16, right: 16, backgroundColor: '#0D1524D9', borderRadius: 10, padding: 10 } });
+const x = StyleSheet.create({ ink: { color: '#0A2018' }, done: { position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.up, borderRadius: 20, padding: 12 }, cam: { flex: 1, backgroundColor: '#000', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, status: { position: 'absolute', bottom: 10, left: 16, right: 16, backgroundColor: 'rgba(10,10,16,0.82)', borderRadius: 16, padding: 10 } });

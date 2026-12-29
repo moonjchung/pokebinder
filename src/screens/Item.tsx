@@ -12,6 +12,8 @@ import { useStore } from '../store';
 import { InspectPicture } from '../ui/Inspect';
 import { CheckHistory, fillFromMarket } from '../ui/checks';
 import { PriceGraph } from '../ui/graph';
+import { foil, FoilEdge, useBar, useGlow } from '../ui/glass';
+import { glass, pill } from '../ui/theme';
 import { Pager } from '../ui/pager';
 import { reorder } from '../core/pager';
 import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, IconBtn, Notice, Panel, Row, Sheet, T, Top } from '../ui/kit';
@@ -32,6 +34,7 @@ export function ItemScreen({ id, ids }: { id: number; ids?: number[] }) {
   const step = (d: number) => setRow((r) => (r.ids[r.index + d] === undefined ? r : { ids: r.ids, index: r.index + d, jump: r.jump + 1 }));
   const combined = useCallback((became: number) => setRow((r) => { const n = reorder(r.ids, r.index, new Set([...r.ids, became]), became); return n ? { ...n, jump: r.jump + 1 } : r; }), []);
   const page = useCallback((x: number) => <ItemPage id={x} onCombined={combined} />, [combined]);
+  useGlow(i);
   if (!i) return null;
   return <View style={{ flex: 1 }}><Top title={i.name} onBack={st.pop} sub={many ? <View accessible accessibilityRole="adjustable" accessibilityLabel={`Card ${row.index + 1} of ${row.ids.length}`} accessibilityActions={[{ name: 'increment', label: 'Next card' }, { name: 'decrement', label: 'Previous card' }]} onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}><Dim>{row.index + 1} of {row.ids.length}</Dim></View> : null}
     right={<><IconBtn name="information-circle-outline" label="Card details" onPress={() => st.push({ name: 'card', lang: i.lang, id: i.cardId })} /><IconBtn name="trash-outline" color={C.down} label="Remove from binder" onPress={() => setSure(true)} /></>} />
@@ -41,7 +44,7 @@ export function ItemScreen({ id, ids }: { id: number; ids?: number[] }) {
 }
 
 const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; onCombined: (id: number) => void }) {
-  const { width } = useWindowDimensions(); const st = useStore(); const i = st.items.find((x) => x.id === id); const lots = useMemo(() => st.lots.filter((l) => l.itemId === id).sort((a, b) => b.id - a.id), [st.lots, id]);
+  const { width } = useWindowDimensions(); const { room } = useBar(); const st = useStore(); const i = st.items.find((x) => x.id === id); const lots = useMemo(() => st.lots.filter((l) => l.itemId === id).sort((a, b) => b.id - a.id), [st.lots, id]);
   const [open, setOpen] = useState<'price' | 'edit' | null>(null); const [lot, setLot] = useState<Lot | 'new' | null>(null); const [busy, setBusy] = useState(false);
   const [card, setCard] = useState<CatalogCard | null>(null);
   useEffect(() => { if (i) void getCard(st.catalog, i.lang, i.cardId).then(setCard).catch(() => {}); }, [i]);
@@ -53,17 +56,17 @@ const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; 
   // The picture is the main thing here, so it takes a bit over two fifths of the screen
   const picture = Math.min(200, Math.round(width * 0.42)); const manual = i.priceBasis === 'manual';
   return <View style={{ flex: 1 }}>
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 14 }}>
+    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: room, gap: 14 }}>
       <View style={{ flexDirection: 'row', gap: 16 }}><InspectPicture card={i} variantKey={i.variantKey} label={i.grader ? `${i.variantLabel}, ${i.grader} ${i.grade}` : i.variantLabel} width={picture} />
         <View style={{ flex: 1, gap: 3 }}>{i.lang === 'ja' && i.nameEn ? <T>{i.nameEn}</T> : null}<T>{i.setName}</T><Dim>{cardNo(i)}</Dim><T style={{ marginTop: 8 }}>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]}</Dim>{i.qty > 1 ? <Dim>{i.qty} copies</Dim> : null}{i.location ? <Dim>Kept in {i.location}</Dim> : null}
           <Btn style={{ marginTop: 'auto' }} icon="create-outline" kind={i.needsReview ? 'main' : 'plain'} label="Edit card" onPress={() => setOpen('edit')} /></View></View>
       {i.needsReview ? <Notice>{i.reviewNote ?? 'Check which printing this is.'}</Notice> : null}
       {i.notes ? <T>{i.notes}</T> : null}
 
-      <View style={{ backgroundColor: C.cover, borderRadius: 16, padding: 16, gap: 12 }}>
+      <View style={[glass, { borderRadius: 22, padding: 16, gap: 12 }]}><FoilEdge />
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
           <View style={{ flex: 1 }}><T lines={1} style={{ fontSize: i.price !== null && i.price >= 10000 ? 28 : 34, lineHeight: 42, fontWeight: '800', color: i.price === null ? C.dim : C.text }}>{money(i.price, i.currency)}</T>{i.qty > 1 && i.price !== null ? <Dim>{money(i.price * i.qty, i.currency)} for {i.qty}</Dim> : null}{i.priceSource ? <Dim>{SOURCE[i.priceSource]}{i.priceUpdatedAt ? `${isChecked(i.priceSource) ? '\n' : ', '}${niceDate(i.priceUpdatedAt)}` : ''}</Dim> : null}{i.manualNote ? <Dim>{i.manualNote}</Dim> : null}</View>
-          <Pressable accessibilityRole="button" accessibilityLabel={manual ? 'Change your price' : 'Enter your own price'} onPress={() => setOpen('price')} style={({ pressed }) => [{ minHeight: 44, justifyContent: 'center', borderRadius: 12, paddingHorizontal: 14, backgroundColor: C.accent }, pressed && { opacity: 0.75 }]}><T style={{ color: C.onAccent, fontWeight: '700' }}>{manual ? 'Change' : 'Your price'}</T></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={manual ? 'Change your price' : 'Enter your own price'} onPress={() => setOpen('price')} style={({ pressed }) => [{ minHeight: 44, justifyContent: 'center', borderRadius: 22, paddingHorizontal: 16 }, foil, pressed && { opacity: 0.75 }]}><T style={{ color: C.onAccent, fontWeight: '700' }}>{manual ? 'Change' : 'Your price'}</T></Pressable>
         </View>
         {i.priceMissing ? <Notice>No price was offered at the last check, so this is the last known one.</Notice> : i.priceBasis === 'market' && isStale(i.priceUpdatedAt) ? <Notice>The source hasn't updated this price in over a week.</Notice> : null}
         {isGeneralPrice(i) ? <Dim>This is the general market price, not a {CONDITION_NAMES[i.condition].toLowerCase()} price. Look one up below and save it.</Dim> : null}
@@ -75,8 +78,8 @@ const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; 
           {!i.grader ? <LookUp title="TCGplayer" sub="By condition" label="See prices on TCGplayer" disabled={!card} onPress={() => look('tcgplayer', tcgplayerUrl(card!, i.variantKey, i.condition))} /> : null}
         </View>
         {printed ? null : <Dim>Set the printing with Edit card to save prices you find.</Dim>}
-        {manual && !i.grader ? <Btn icon="refresh" style={{ backgroundColor: C.coverRaised }} label="Use the market price" busy={busy} onPress={market} /> : null}
-        {i.manualUrl && /^https:\/\//.test(i.manualUrl) ? <Btn icon="link" style={{ backgroundColor: C.coverRaised }} label="Open your price source" onPress={() => openUrl(i.manualUrl!, st.say)} /> : null}
+        {manual && !i.grader ? <Btn icon="refresh" label="Use the market price" busy={busy} onPress={market} /> : null}
+        {i.manualUrl && /^https:\/\//.test(i.manualUrl) ? <Btn icon="link" label="Open your price source" onPress={() => openUrl(i.manualUrl!, st.say)} /> : null}
       </View>
 
       {printed ? <PriceGraph item={i} lots={lots} width={width - 32} /> : null}
@@ -92,7 +95,7 @@ const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; 
 
 /** A block that opens a price site. */
 const LookUp = ({ title, sub, label, disabled, onPress }: { title: string; sub: string; label: string; disabled?: boolean; onPress: () => void }) =>
-  <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => [{ flex: 1, minHeight: 80, borderRadius: 12, padding: 12, backgroundColor: C.coverRaised, justifyContent: 'space-between' }, (pressed || disabled) && { opacity: 0.6 }]}><View style={{ alignItems: 'flex-end' }}><Icon name="open-outline" size={20} color={C.up} /></View><View><T style={{ fontWeight: '700' }}>{title}</T><Dim>{sub}</Dim></View></Pressable>;
+  <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => [pill, { flex: 1, minHeight: 80, borderRadius: 16, padding: 12, justifyContent: 'space-between' }, (pressed || disabled) && { opacity: 0.6 }]}><View style={{ alignItems: 'flex-end' }}><Icon name="open-outline" size={20} color={C.up} /></View><View><T style={{ fontWeight: '700' }}>{title}</T><Dim>{sub}</Dim></View></Pressable>;
 
 function PriceSheet({ item, onClose }: { item: Item; onClose: () => void }) {
   const st = useStore(); const man = item.priceBasis === 'manual'; const [v, setV] = useState(man ? String(item.price) : ''); const [c, setC] = useState(item.currency ?? 'USD'); const [note, setNote] = useState(item.manualNote ?? ''); const [url, setUrl] = useState(item.manualUrl ?? ''); const [err, setErr] = useState<string | null>(null);

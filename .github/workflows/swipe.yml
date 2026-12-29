@@ -1,5 +1,5 @@
 name: Card swipe test
-on: { push: { branches: [swipe-cards] }, workflow_dispatch: }
+on: { push: { branches: [holo-glass, swipe-cards] }, workflow_dispatch: }
 permissions: { contents: write }
 jobs:
   swipe:

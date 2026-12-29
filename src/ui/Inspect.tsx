@@ -15,7 +15,7 @@ import { C, CardImage, Dim, IconBtn, T } from './kit';
 type Pic = { lang: Lang; serieId: string | null; setId: string; num: string; name: string };
 export type Inspected = { card: Pic; label: string; foil: Foil; from: { x: number; y: number; width: number } | null };
 
-const PILL = '#070C16D9';
+const PILL = '#08070ED9';
 const RATIO = 1.395, MAX_TILT = 32, MAX_ZOOM = 3, STEP = 2.2;
 const SPRING = { damping: 14, stiffness: 130, mass: 0.9 };
 const SETTLE = { damping: 24, stiffness: 180 };
@@ -121,7 +121,7 @@ function Stage({ it, onClose }: { it: Inspected; onClose: () => void }) {
   const glare = useAnimatedStyle(() => ({ opacity: 0.5 * lean(), transform: [{ translateX: (ry.value / MAX_TILT) * w * 1.1 }, { translateY: (-rx.value / MAX_TILT) * h * 0.4 }] }));
 
   return <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#070C16' }, back]} />
+    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#08070E' }, back]} />
     <GestureDetector gesture={all}>
       <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
         <Animated.View accessible accessibilityLabel={`${it.card.name}, ${it.label}`} style={[{ width: w, height: h, borderRadius: w * 0.045, overflow: 'hidden', backgroundColor: C.raised }, body]}>

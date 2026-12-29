@@ -7,14 +7,16 @@ import { pickText, shareText } from '../services/files';
 import { buildBackup, buildCsv, planImport, readBackup, restoreBackup, runImport, type Backup, type ImportPlan } from '../services/transfer';
 import { useStore } from '../store';
 import { Btn, C, Chip, Chips, Confirm, Dim, H, Notice, Sheet, T, Top } from '../ui/kit';
+import { useBar } from '../ui/glass';
+import { glass } from '../ui/theme';
 import { ConditionChips, niceDate, openUrl } from '../ui/shared';
 
 export function Settings() {
-  const st = useStore(); const [busy, setBusy] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [backup, setBackup] = useState<Backup | null>(null); const [plan, setPlan] = useState<ImportPlan | null>(null); const [built, setBuilt] = useState<string | null>(null);
+  const st = useStore(); const { room } = useBar(); const [busy, setBusy] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [backup, setBackup] = useState<Backup | null>(null); const [plan, setPlan] = useState<ImportPlan | null>(null); const [built, setBuilt] = useState<string | null>(null);
   useEffect(() => { builtOn(st.catalog).then(setBuilt); }, []);
   const run = (k: string, f: () => Promise<void>) => async () => { setErr(null); setBusy(k); try { await f(); } catch (e: any) { setErr(e?.message ?? 'That did not work. Nothing was changed.'); } finally { setBusy(null); } };
-  const Sec = ({ title, children }: { title: string; children: React.ReactNode }) => <View style={{ gap: 12, paddingHorizontal: 16, paddingBottom: 28 }}><H>{title}</H>{children}</View>;
-  return <View style={{ flex: 1 }}><Top title="Settings" onBack={st.pop} /><ScrollView contentContainerStyle={{ paddingTop: 8 }}>
+  const Sec = ({ title, children }: { title: string; children: React.ReactNode }) => <View style={[glass, { gap: 12, marginHorizontal: 16, marginBottom: 14, borderRadius: 22, padding: 16 }]}><H>{title}</H>{children}</View>;
+  return <View style={{ flex: 1 }}><Top title="Settings" onBack={st.pop} /><ScrollView contentContainerStyle={{ paddingTop: 4, paddingBottom: room }}>
     {err ? <View style={{ padding: 16 }}><Notice tone={C.down}>{err}</Notice></View> : null}
     {Sec({ title: 'Prices', children: <><Dim>Use first</Dim><Chips><Chip label="TCGplayer (USD)" on={st.settings.prefer === 'tcgplayer'} onPress={() => st.set('prefer', 'tcgplayer')} /><Chip label="Cardmarket (EUR)" on={st.settings.prefer === 'cardmarket'} onPress={() => st.set('prefer', 'cardmarket')} /></Chips><Dim>If a card has no price there, the other one is used in its own currency. Takes effect at the next update.</Dim><Chips><Chip label={st.settings.auto ? 'Update when the app opens: on' : 'Update when the app opens: off'} on={st.settings.auto} onPress={() => st.set('auto', !st.settings.auto)} /></Chips><Dim>Every card is checked the first time you open the app each day. After that, cards checked in the last 12 hours are skipped. Update prices on Home checks every card.</Dim></> })}
     {Sec({ title: 'New cards start as', children: <ConditionChips value={st.settings.condition} onChange={(c) => st.set('condition', c)} /> })}

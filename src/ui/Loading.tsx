@@ -4,8 +4,9 @@ import { SvgXml } from 'react-native-svg';
 import * as SplashScreen from 'expo-splash-screen';
 import app from '../../app.json';
 import { BINDER } from './art';
+import { Aura } from './glass';
+import { C, FOIL } from './theme';
 
-export const NAVY = '#1f2f4a';
 // Android's own launch picture is 160 wide for a drawing 340 wide, in the middle of the screen
 const START = 160 / 340;
 
@@ -30,12 +31,13 @@ export function Loading({ ready, leaving, progress, onSkip }: { ready: boolean; 
   // Until the page has measured itself, a close guess keeps the binder where Android drew it
   const from = placed ? box.all! / 2 - box.art! : height / 2 - (height * 0.18 + 85 + h / 2);
   return (
-    <Animated.View pointerEvents={leaving ? 'none' : 'auto'} accessibilityViewIsModal style={[StyleSheet.absoluteFill, { backgroundColor: NAVY, opacity: fade }]} onLayout={(e) => { const all = e.nativeEvent.layout.height; setBox((b) => ({ ...b, all })); }}>
+    <Animated.View pointerEvents={leaving ? 'none' : 'auto'} accessibilityViewIsModal style={[StyleSheet.absoluteFill, { backgroundColor: C.bg, opacity: fade }]} onLayout={(e) => { const all = e.nativeEvent.layout.height; setBox((b) => ({ ...b, all })); }}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: move }]}><Aura /></Animated.View>
       <Pressable accessibilityRole="button" accessibilityLabel={ready ? 'Skip and open the app' : 'Opening the app'} disabled={!ready} onPress={onSkip} style={[x.page, { paddingTop: height * 0.114 }]}>
         <Animated.View style={{ opacity: move, alignItems: 'center' }}><Text maxFontSizeMultiplier={1.15} numberOfLines={1} style={x.name}>PokéBinder</Text><Text maxFontSizeMultiplier={1.3} style={x.line}>Your collection, in pockets</Text></Animated.View>
         <Animated.View onLayout={(e) => { const l = e.nativeEvent.layout; setBox((b) => ({ ...b, art: l.y + l.height / 2 })); }} style={{ marginTop: height * 0.066, width: w, height: h, transform: [{ translateY: move.interpolate({ inputRange: [0, 1], outputRange: [from, 0] }) }, { scale: move.interpolate({ inputRange: [0, 1], outputRange: [(START * 340) / h, 1] }) }] }}><SvgXml xml={BINDER} width={w} height={h} /></Animated.View>
         <Animated.View style={{ opacity: move, marginTop: 'auto', alignItems: 'center' }}>
-          <View style={x.track}><Animated.View style={{ height: '100%', backgroundColor: '#e9b949', width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} /></View>
+          <View style={x.track}><Animated.View style={{ height: '100%', backgroundColor: C.accent, backgroundImage: FOIL, borderRadius: 5, width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} /></View>
           <Text accessibilityLiveRegion="none" maxFontSizeMultiplier={1.4} style={x.text}>{text}</Text>
           <Text maxFontSizeMultiplier={1.4} style={x.small}>{progress?.total ? 'Tap to skip' : `v${app.expo.version}`}</Text>
         </Animated.View>
@@ -45,7 +47,7 @@ export function Loading({ ready, leaving, progress, onSkip }: { ready: boolean; 
 }
 const x = StyleSheet.create({
   page: { flex: 1, alignItems: 'center', paddingHorizontal: 24, paddingBottom: 56 },
-  name: { fontFamily: 'Fredoka', fontWeight: '700', fontSize: 48, lineHeight: 56, color: '#f6efdc' }, line: { fontFamily: 'Fredoka', fontWeight: '500', fontSize: 17, marginTop: 8, color: '#e9b949' },
-  track: { width: 220, height: 10, borderRadius: 5, backgroundColor: '#3a4b69', overflow: 'hidden' },
-  text: { fontFamily: 'Fredoka', fontWeight: '500', fontSize: 17, marginTop: 18, color: '#f6efdc' }, small: { fontFamily: 'Fredoka', fontWeight: '500', fontSize: 14, marginTop: 24, color: '#aab6cc' },
+  name: { fontFamily: 'Fredoka', fontWeight: '700', fontSize: 48, lineHeight: 56, color: C.text }, line: { fontFamily: 'Fredoka', fontWeight: '500', fontSize: 17, marginTop: 8, color: C.accent },
+  track: { width: 220, height: 10, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.16)', overflow: 'hidden' },
+  text: { fontFamily: 'Fredoka', fontWeight: '500', fontSize: 17, marginTop: 18, color: C.text }, small: { fontFamily: 'Fredoka', fontWeight: '500', fontSize: 14, marginTop: 24, color: C.dim },
 });

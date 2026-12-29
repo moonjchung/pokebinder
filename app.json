@@ -2,19 +2,19 @@
   "expo": {
     "name": "PokéBinder",
     "slug": "poke-binder",
-    "version": "1.9.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#1f2f4a",
+    "backgroundColor": "#0A0A10",
     "platforms": [
       "android"
     ],
     "android": {
       "package": "app.pokebinder.local",
-      "versionCode": 11,
+      "versionCode": 12,
       "adaptiveIcon": {
-        "backgroundColor": "#1f2f4a",
+        "backgroundColor": "#15112A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -62,7 +62,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1f2f4a",
+          "backgroundColor": "#0A0A10",
           "image": "./assets/splash-icon.png",
           "imageWidth": 160
         }

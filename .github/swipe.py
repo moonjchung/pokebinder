@@ -40,7 +40,7 @@ for n in range(1, 61): sql(f"INSERT INTO items (cardId,lang,setName,name,num,off
 sql("INSERT INTO items (cardId,lang,setName,name,num,official,setId,serieId,variantKey,variantLabel,condition,price,currency,priceBasis,createdAt) VALUES ('sm1-58','en','Sun and Moon','Card 58','58',149,'sm1','sm','normal','Normal','LP',0.5,'USD','manual','" + day(0) + "'); INSERT INTO lots (itemId,qty,acquiredAt) VALUES (last_insert_rowid(),1,'" + day(0) + "');")
 sql('INSERT INTO price_history VALUES ' + ','.join(f"('sm1-59','en','normal','tcgplayer','{day(n)}',{50 + n % 9},'USD')" for n in range(0, 60)))
 print('ITEMS', sql('SELECT count(*) FROM items')); own()
-start(); tap('^Binder$'); time.sleep(3); tap('^Value$'); time.sleep(3); tap('^Card 60, '); time.sleep(3); at(1, 'Card 60', 'opens with its place'); shot('first')
+start(); tap('^Binder$'); time.sleep(3); tap('^Sort$'); tap('^Value$'); time.sleep(3); tap('^Card 60, '); time.sleep(3); at(1, 'Card 60', 'opens with its place'); shot('first')
 prv(); at(1, 'Card 60', 'the first card holds'); nxt(); at(2, 'Card 59', 'swiping left goes to the next card'); shot('second'); prv(); at(1, 'Card 60', 'swiping right goes back')
 N, P = touch(850, 250, 1100), touch(250, 850, 1100)
 print('SWIPE TAKES', run(P)); time.sleep(1); at(1, 'Card 60', 'still on the first card')
@@ -69,7 +69,7 @@ e = count(50 - p, N, .5); check(e == 50, 'no swipe is lost going forward', e); f
 while f < 34: nxt(wait=.9); f += 1
 time.sleep(1); at(34, 'Card 27', 'far down the binder'); back(); time.sleep(2); see('^Card 27, ', 'the binder comes back to that card', 6); shot('returned'); tap('^Card 27, '); at(33, 'Card 27', 'the repriced card has moved in the new order'); back(); time.sleep(1); see('^Card 27, ', 'and stays put', 6)
 # Search decides what is swiped through
-sh('shell', 'input', 'swipe', '540', '700', '540', '2200', '80'); sh('shell', 'input', 'swipe', '540', '700', '540', '2200', '80'); sh('shell', 'input', 'swipe', '540', '700', '540', '2200', '80'); time.sleep(3); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None); check(b, 'search box is back in view')
+tap('^Search$'); time.sleep(1); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None); check(b, 'search opens from the header')
 if b:
     sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_('card 58'); time.sleep(2); sh('shell', 'input', 'keyevent', '111'); time.sleep(1); tap('^Card 58, .*Lightly Played'); time.sleep(2); see('^Card \\d of 2$', 'only the matching cards'); shot('search')
     # Changing the played copy to Near Mint combines the two
