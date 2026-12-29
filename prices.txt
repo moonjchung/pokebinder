@@ -1,0 +1,27 @@
+Performing Streamed Install
+Success
+
+OK  opens
+ITEMS 61
+OK  opens 
+ALIVE scroll
+ALIVE scroll back
+ALIVE getevent
+ALIVE small nudge left
+ALIVE input swipe left
+ALIVE input swipe right
+ALIVE bounce right
+ALIVE touch left 0
+ALIVE touch right 0
+ALIVE touch left 1
+ALIVE touch right 1
+ALIVE touch left 2
+ALIVE touch right 2
+ALIVE touch left 3
+ALIVE touch right 3
+ALIVE touch left 4
+ALIVE touch right 4
+ALIVE touch left 5
+ALIVE touch right 5
+ALIVE 30 fast
+PLACE 0
