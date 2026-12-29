@@ -1,0 +1,169 @@
+Performing Streamed Install
+Success
+
+OK  opens
+ITEMS 61
+OK  opens 
+PLACE 41
+09:40:46.760 Skipped 49 frames!  The application may be doing too much work on its main thread.
+09:41:21.562 Skipped 50 frames!  The application may be doing too much work on its main thread.
+09:41:53.388 SWIPE begin at=0 dx=0 v=0 cancel=false
+09:41:53.427 SWIPE active at=0 dx=0 v=0 cancel=false
+09:41:54.194 SWIPE end to 1 at=0 dx=-206 v=0 cancel=false
+09:41:54.195 SWIPE final at=1 dx=-206 v=0 cancel=false
+09:41:55.025 SWIPE begin at=1 dx=0 v=0 cancel=false
+09:41:55.200 SWIPE active at=1 dx=0 v=0 cancel=false
+09:41:56.098 SWIPE end to 2 at=1 dx=-183 v=0 cancel=false
+09:41:56.102 SWIPE final at=2 dx=-183 v=0 cancel=false
+09:41:57.186 SWIPE begin at=2 dx=0 v=0 cancel=false
+09:41:57.188 SWIPE active at=2 dx=0 v=0 cancel=false
+09:41:58.128 SWIPE end to 3 at=2 dx=-160 v=0 cancel=false
+09:41:58.128 SWIPE final at=3 dx=-160 v=0 cancel=false
+09:41:58.912 SWIPE begin at=3 dx=0 v=0 cancel=false
+09:41:59.136 SWIPE active at=3 dx=0 v=0 cancel=false
+09:41:59.784 SWIPE end to 4 at=3 dx=-160 v=0 cancel=false
+09:41:59.784 SWIPE final at=4 dx=-160 v=0 cancel=false
+09:42:00.609 SWIPE begin at=4 dx=0 v=0 cancel=false
+09:42:00.625 SWIPE active at=4 dx=0 v=0 cancel=false
+09:42:01.251 SWIPE end to 5 at=4 dx=-183 v=0 cancel=false
+09:42:01.251 SWIPE final at=5 dx=-183 v=0 cancel=false
+09:42:02.170 SWIPE begin at=5 dx=0 v=0 cancel=false
+09:42:02.433 SWIPE active at=5 dx=0 v=0 cancel=false
+09:42:03.089 SWIPE end to 6 at=5 dx=-160 v=0 cancel=false
+09:42:03.089 SWIPE final at=6 dx=-160 v=0 cancel=false
+09:42:03.818 SWIPE begin at=6 dx=0 v=0 cancel=false
+09:42:03.932 SWIPE active at=6 dx=0 v=0 cancel=false
+09:42:04.787 SWIPE end to 7 at=6 dx=-206 v=0 cancel=false
+09:42:04.788 SWIPE final at=7 dx=-206 v=0 cancel=false
+09:42:05.543 SWIPE begin at=7 dx=0 v=0 cancel=false
+09:42:05.547 SWIPE active at=7 dx=0 v=0 cancel=false
+09:42:06.449 SWIPE end to 8 at=7 dx=-206 v=0 cancel=false
+09:42:06.450 SWIPE final at=8 dx=-206 v=0 cancel=false
+09:42:07.227 SWIPE begin at=8 dx=0 v=0 cancel=false
+09:42:07.457 SWIPE active at=8 dx=0 v=0 cancel=false
+09:42:08.304 SWIPE end to 9 at=8 dx=-206 v=0 cancel=false
+09:42:08.304 SWIPE final at=9 dx=-206 v=0 cancel=false
+09:42:09.033 SWIPE begin at=9 dx=0 v=0 cancel=false
+09:42:09.180 SWIPE active at=9 dx=0 v=0 cancel=false
+09:42:09.966 SWIPE end to 10 at=9 dx=-206 v=0 cancel=false
+09:42:09.966 SWIPE final at=10 dx=-206 v=0 cancel=false
+09:42:10.756 SWIPE begin at=10 dx=0 v=0 cancel=false
+09:42:10.767 SWIPE active at=10 dx=0 v=0 cancel=false
+09:42:11.580 SWIPE end to 11 at=10 dx=-206 v=0 cancel=false
+09:42:11.580 SWIPE final at=11 dx=-206 v=0 cancel=false
+09:42:12.281 SWIPE begin at=11 dx=0 v=0 cancel=false
+09:42:12.429 SWIPE active at=11 dx=0 v=0 cancel=false
+09:42:13.409 SWIPE end to 12 at=11 dx=-206 v=0 cancel=false
+09:42:13.410 SWIPE final at=12 dx=-206 v=0 cancel=false
+09:42:14.105 SWIPE begin at=12 dx=0 v=0 cancel=false
+09:42:14.366 SWIPE active at=12 dx=0 v=0 cancel=false
+09:42:15.032 SWIPE end to 13 at=12 dx=-137 v=0 cancel=false
+09:42:15.032 SWIPE final at=13 dx=-137 v=0 cancel=false
+09:42:15.887 SWIPE begin at=13 dx=0 v=0 cancel=false
+09:42:15.894 SWIPE active at=13 dx=0 v=0 cancel=false
+09:42:16.919 SWIPE end to 14 at=13 dx=-183 v=0 cancel=false
+09:42:16.919 SWIPE final at=14 dx=-183 v=0 cancel=false
+09:42:17.930 SWIPE begin at=14 dx=0 v=0 cancel=false
+09:42:18.010 SWIPE active at=14 dx=0 v=0 cancel=false
+09:42:19.655 SWIPE end to 15 at=14 dx=-206 v=0 cancel=false
+09:42:19.655 SWIPE final at=15 dx=-206 v=0 cancel=false
+09:42:20.678 SWIPE begin at=15 dx=0 v=0 cancel=false
+09:42:20.778 SWIPE active at=15 dx=0 v=0 cancel=false
+09:42:22.354 SWIPE end to 16 at=15 dx=-206 v=0 cancel=false
+09:42:22.354 SWIPE final at=16 dx=-206 v=0 cancel=false
+09:42:23.534 SWIPE begin at=16 dx=0 v=0 cancel=false
+09:42:23.636 SWIPE active at=16 dx=0 v=0 cancel=false
+09:42:24.792 SWIPE end to 17 at=16 dx=-206 v=0 cancel=false
+09:42:24.792 SWIPE final at=17 dx=-206 v=0 cancel=false
+09:42:25.616 SWIPE begin at=17 dx=0 v=0 cancel=false
+09:42:25.848 SWIPE active at=17 dx=0 v=0 cancel=false
+09:42:26.469 SWIPE end to 18 at=17 dx=-137 v=0 cancel=false
+09:42:26.470 SWIPE final at=18 dx=-137 v=0 cancel=false
+09:42:27.406 SWIPE begin at=18 dx=0 v=0 cancel=false
+09:42:27.413 SWIPE active at=18 dx=0 v=0 cancel=false
+09:42:28.213 SWIPE end to 19 at=18 dx=-183 v=0 cancel=false
+09:42:28.213 SWIPE final at=19 dx=-183 v=0 cancel=false
+09:42:28.917 SWIPE begin at=19 dx=0 v=0 cancel=false
+09:42:29.171 SWIPE active at=19 dx=0 v=0 cancel=false
+09:42:29.921 SWIPE end to 20 at=19 dx=-183 v=0 cancel=false
+09:42:29.921 SWIPE final at=20 dx=-183 v=0 cancel=false
+09:42:30.795 SWIPE begin at=20 dx=0 v=0 cancel=false
+09:42:30.800 SWIPE active at=20 dx=0 v=0 cancel=false
+09:42:31.861 SWIPE end to 21 at=20 dx=-183 v=0 cancel=false
+09:42:31.895 SWIPE final at=21 dx=-183 v=0 cancel=false
+09:42:32.651 SWIPE begin at=21 dx=0 v=0 cancel=false
+09:42:32.774 SWIPE active at=21 dx=0 v=0 cancel=false
+09:42:33.774 SWIPE end to 22 at=21 dx=-206 v=0 cancel=false
+09:42:33.774 SWIPE final at=22 dx=-206 v=0 cancel=false
+09:42:34.542 SWIPE begin at=22 dx=0 v=0 cancel=false
+09:42:34.771 SWIPE active at=22 dx=0 v=0 cancel=false
+09:42:35.619 SWIPE end to 23 at=22 dx=-163 v=0 cancel=false
+09:42:35.619 SWIPE final at=23 dx=-163 v=0 cancel=false
+09:42:36.472 SWIPE begin at=23 dx=0 v=0 cancel=false
+09:42:36.530 SWIPE active at=23 dx=0 v=0 cancel=false
+09:42:37.424 SWIPE end to 24 at=23 dx=-206 v=0 cancel=false
+09:42:37.425 SWIPE final at=24 dx=-206 v=0 cancel=false
+09:42:38.231 SWIPE begin at=24 dx=0 v=0 cancel=false
+09:42:38.275 SWIPE active at=24 dx=0 v=0 cancel=false
+09:42:39.227 SWIPE end to 25 at=24 dx=-206 v=0 cancel=false
+09:42:39.229 SWIPE final at=25 dx=-206 v=0 cancel=false
+09:42:40.060 SWIPE begin at=25 dx=0 v=0 cancel=false
+09:42:40.066 SWIPE active at=25 dx=0 v=0 cancel=false
+09:42:40.896 SWIPE end to 26 at=25 dx=-206 v=0 cancel=false
+09:42:40.896 SWIPE final at=26 dx=-206 v=0 cancel=false
+09:42:41.708 SWIPE begin at=26 dx=0 v=0 cancel=false
+09:42:41.913 SWIPE active at=26 dx=0 v=0 cancel=false
+09:42:42.491 SWIPE end to 27 at=26 dx=-160 v=0 cancel=false
+09:42:42.492 SWIPE final at=27 dx=-160 v=0 cancel=false
+09:42:43.373 SWIPE begin at=27 dx=0 v=0 cancel=false
+09:42:43.380 SWIPE active at=27 dx=0 v=0 cancel=false
+09:42:44.556 SWIPE end to 28 at=27 dx=-206 v=0 cancel=false
+09:42:44.556 SWIPE final at=28 dx=-206 v=0 cancel=false
+09:42:45.309 SWIPE begin at=28 dx=0 v=0 cancel=false
+09:42:45.314 SWIPE active at=28 dx=0 v=0 cancel=false
+09:42:46.128 SWIPE end to 29 at=28 dx=-183 v=0 cancel=false
+09:42:46.129 SWIPE final at=29 dx=-183 v=0 cancel=false
+09:42:47.139 SWIPE begin at=29 dx=0 v=0 cancel=false
+09:42:47.142 SWIPE active at=29 dx=0 v=0 cancel=false
+09:42:47.949 SWIPE end to 30 at=29 dx=-183 v=0 cancel=false
+09:42:47.952 SWIPE final at=30 dx=-183 v=0 cancel=false
+09:42:48.719 SWIPE begin at=30 dx=0 v=0 cancel=false
+09:42:48.832 SWIPE active at=30 dx=0 v=0 cancel=false
+09:42:49.876 SWIPE end to 31 at=30 dx=-206 v=0 cancel=false
+09:42:49.877 SWIPE final at=31 dx=-206 v=0 cancel=false
+09:42:50.580 SWIPE begin at=31 dx=0 v=0 cancel=false
+09:42:50.711 SWIPE active at=31 dx=0 v=0 cancel=false
+09:42:51.511 SWIPE end to 32 at=31 dx=-183 v=0 cancel=false
+09:42:51.512 SWIPE final at=32 dx=-183 v=0 cancel=false
+09:42:52.286 SWIPE begin at=32 dx=0 v=0 cancel=false
+09:42:52.531 SWIPE active at=32 dx=0 v=0 cancel=false
+09:42:53.333 SWIPE end to 33 at=32 dx=-160 v=0 cancel=false
+09:42:53.333 SWIPE final at=33 dx=-160 v=0 cancel=false
+09:42:54.178 SWIPE begin at=33 dx=0 v=0 cancel=false
+09:42:54.309 SWIPE active at=33 dx=0 v=0 cancel=false
+09:42:55.432 SWIPE end to 34 at=33 dx=-206 v=0 cancel=false
+09:42:55.432 SWIPE final at=34 dx=-206 v=0 cancel=false
+09:42:56.466 SWIPE begin at=34 dx=0 v=0 cancel=false
+09:42:56.469 SWIPE active at=34 dx=0 v=0 cancel=false
+09:42:57.440 SWIPE end to 35 at=34 dx=-183 v=0 cancel=false
+09:42:57.441 SWIPE final at=35 dx=-183 v=0 cancel=false
+09:42:58.314 SWIPE begin at=35 dx=0 v=0 cancel=false
+09:42:58.478 SWIPE active at=35 dx=0 v=0 cancel=false
+09:42:59.182 SWIPE end to 36 at=35 dx=-183 v=0 cancel=false
+09:42:59.183 SWIPE final at=36 dx=-183 v=0 cancel=false
+09:42:59.968 SWIPE begin at=36 dx=0 v=0 cancel=false
+09:43:00.119 SWIPE active at=36 dx=0 v=0 cancel=false
+09:43:01.224 SWIPE end to 37 at=36 dx=-206 v=0 cancel=false
+09:43:01.225 SWIPE final at=37 dx=-206 v=0 cancel=false
+09:43:02.069 SWIPE begin at=37 dx=0 v=0 cancel=false
+09:43:02.309 SWIPE active at=37 dx=0 v=0 cancel=false
+09:43:03.235 SWIPE end to 38 at=37 dx=-163 v=0 cancel=false
+09:43:03.235 SWIPE final at=38 dx=-163 v=0 cancel=false
+09:43:03.945 SWIPE begin at=38 dx=0 v=0 cancel=false
+09:43:03.949 SWIPE active at=38 dx=0 v=0 cancel=false
+09:43:04.856 SWIPE end to 39 at=38 dx=-206 v=0 cancel=false
+09:43:04.857 SWIPE final at=39 dx=-206 v=0 cancel=false
+09:43:05.746 SWIPE begin at=39 dx=0 v=0 cancel=false
+09:43:05.749 SWIPE active at=39 dx=0 v=0 cancel=false
+09:43:06.540 SWIPE end to 40 at=39 dx=-160 v=0 cancel=false
+09:43:06.541 SWIPE final at=40 dx=-160 v=0 cancel=false
