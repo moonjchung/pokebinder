@@ -1,0 +1,39 @@
+Performing Streamed Install
+Success
+
+OK  opens
+    
+ITEMS 6
+406
+5
+OK  says how it moved
+OK  market key
+OK  dots key
+OK  cost key
+OK  1M changes the start Nov 29, 2026
+OK  6M changes the start Jun 30, 2026
+OK  1Y changes the start Dec 29, 2025
+OK  all prices changes the start Nov 24, 2025
+READ Price history | $4.47 | May 24, 2026 Price history | $5.23 | Oct 11, 2026
+OK  dragging reads different days
+OK  letting go returns to the change
+OK  a tap reads a day
+OK  a second tap clears it
+OK  the page still scrolls from the graph 450
+OK  first day
+OK  a fall is shown for a typed price
+OK  a far-off cost stays off the line
+OK  no ranges on a short history
+OK  graded card uses found prices
+OK  no market key on a graded card
+OK  no range that holds a single price
+OK  graded with nothing
+OK  raw with nothing
+OK  a typed card gets a market point on opening 2
+OK  and keeps its typed price
+OK  an update that was cut off is finished 0.46
+OK  without asking the price service again
+OK  a new day checks again
+CRASH LINES 0
+
+FAILS []
