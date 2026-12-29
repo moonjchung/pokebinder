@@ -9,6 +9,7 @@ import { landing } from '../core/pager';
 export const PagerPan = createContext<PanGesture | null>(null);
 const SETTLE = { damping: 30, stiffness: 260, mass: 0.9, overshootClamping: true };
 
+const say = (w: string, a: number, dx: number, v: number, c: boolean) => console.log(`SWIPE ${w} at=${a} dx=${Math.round(dx)} v=${Math.round(v)} cancel=${c}`);
 /** Full-width pages in a row. Only the one on screen and its neighbours exist. Change `jump` when `index` moves for any reason but a swipe. */
 export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; index: number; jump: number; onIndex: (n: number) => void; render: (id: number) => React.ReactNode }) {
   const { width: W } = useWindowDimensions(); const calm = useReducedMotion(); const count = ids.length;
@@ -20,7 +21,9 @@ export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; in
   // Built once, not on every render: replacing it while a finger is down can lose that swipe
   const config = useMemo<PanGestureConfig>(() => ({
     enabled: count > 1, maxPointers: 1, activeOffsetX: [-14, 14], failOffsetY: [-14, 14],
-    onActivate: () => { 'worklet'; from.value = x.value; moving.value = true; },
+    onBegin: () => { 'worklet'; scheduleOnRN(say, 'begin', at.value, 0, 0, false); },
+    onFinalize: (e) => { 'worklet'; scheduleOnRN(say, 'final', at.value, e.translationX ?? 0, e.velocityX ?? 0, e.canceled); },
+    onActivate: () => { 'worklet'; scheduleOnRN(say, 'active', at.value, 0, 0, false); from.value = x.value; moving.value = true; },
     onUpdate: (e) => {
       'worklet';
       const to = from.value + e.translationX, last = -(count - 1) * W;
@@ -30,6 +33,7 @@ export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; in
       'worklet';
       // Judged by how far the finger went, not by where the row is: it may still be sliding from the swipe before
       const next = e.canceled ? at.value : landing(at.value, count, e.translationX, e.velocityX, W);
+      scheduleOnRN(say, 'end to ' + next, at.value, e.translationX, e.velocityX, e.canceled);
       if (next !== at.value) { at.value = next; scheduleOnRN(onIndex, next); }
       // Keep the finger's speed only when it already heads for the resting place
       const way = -next * W - x.value, speed = way * e.velocityX > 0 ? e.velocityX : 0;
