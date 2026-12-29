@@ -1,0 +1,18 @@
+cc1plus: warning: ‘-mavx10.1’ is aliased to 512 bit since GCC14.3 and GCC15.1 while ‘-mavx10.1-256’ and ‘-mavx10.1-512’ will be deprecated in GCC 16 due to all machines 512 bit vector size supported
+cc1plus: warning: ‘-mavx10.1’ is aliased to 512 bit since GCC14.3 and GCC15.1 while ‘-mavx10.1-256’ and ‘-mavx10.1-512’ will be deprecated in GCC 16 due to all machines 512 bit vector size supported
+ok   one odd size is ignored
+ok   one look elsewhere is ignored
+ok   slides to the next card (sure 0): biggest step 33 dp, there after 0.37 s
+ok     never twists or shrinks on the way
+ok     never overshoots
+ok   slides to the next card (sure 1): biggest step 33 dp, there after 0.27 s
+ok     never twists or shrinks on the way
+ok     never overshoots
+ok   fades in and out without blinking
+ok   stays through a short loss
+ok   a slow phone, 0.9 s for each look: no blinking, and it still goes to the next card
+6621 cards known, real pictures
+still: rectangle off by 2.4% of the card (95th 4.9%), size wobble 1.12% | card edge off by 1.1% (95th 2.4%), size wobble 0.57% | 15 ms
+   drawn before: biggest step 15.5, usual 2.40, off the card by 7.6 | after: biggest step 2.5, usual 0.04, off the card by 5.9 (worst 273), completely still 93% of the time
+moving: rectangle off by 2.7% of the card (95th 5.7%), size wobble 2.59% | card edge off by 1.1% (95th 3.9%), size wobble 1.80% | 15 ms
+   drawn before: biggest step 423.1, usual 7.91, off the card by 12.3 | after: biggest step 47.5, usual 1.32, off the card by 10.7 (worst 318), completely still 2% of the time

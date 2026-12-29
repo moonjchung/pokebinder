@@ -1,0 +1,15 @@
+cc1plus: warning: ‘-mavx10.1’ is aliased to 512 bit since GCC14.3 and GCC15.1 while ‘-mavx10.1-256’ and ‘-mavx10.1-512’ will be deprecated in GCC 16 due to all machines 512 bit vector size supported
+cc1plus: warning: ‘-mavx10.1’ is aliased to 512 bit since GCC14.3 and GCC15.1 while ‘-mavx10.1-256’ and ‘-mavx10.1-512’ will be deprecated in GCC 16 due to all machines 512 bit vector size supported
+27790 pictures, 27790 fingerprints, 2047538 bytes
+easy      n 300 first 0.973 offered 0.990 ms 26 best 0.043
+normal    n 300 first 0.947 offered 0.980 ms 27 best 0.039
+far       n 300 first 0.720 offered 0.757 ms 28 best 0.076
+very_far  n 300 first 0.410 offered 0.433 ms 28 best 0.249
+tilt      n 300 first 0.953 offered 0.987 ms 26 best 0.042
+move      n 300 first 0.903 offered 0.923 ms 28 best 0.048
+glare     n 300 first 0.753 offered 0.850 ms 96 best 0.113
+dark      n 300 first 0.937 offered 0.960 ms 24 best 0.039
+sleeve    n 300 first 0.947 offered 0.993 ms 34 best 0.082
+white     n 300 first 0.977 offered 0.997 ms 22 best 0.044
+rough     n 300 first 0.833 offered 0.867 ms 39 best 0.089
+empty     n 400 first 0.000 offered 0.000 ms 0 best 1.000
