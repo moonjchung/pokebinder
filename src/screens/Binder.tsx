@@ -6,7 +6,8 @@ import { isGeneralPrice, money } from '../core/money';
 import { changeQty, removeItem } from '../db/binder';
 import { useStore, type BinderFilter } from '../store';
 import { Btn, C, CardImage, Chip, ChipRow, CondBadge, Confirm, Dim, Empty, Field, Icon, IconBtn, Row, T, Top } from '../ui/kit';
-import { cardNo } from '../ui/shared';
+import { buzz, cardNo } from '../ui/shared';
+import { useInspect } from '../ui/Inspect';
 
 type Sort = 'new' | 'value' | 'name' | 'set';
 const FILTERS: [BinderFilter, string][] = [['all', 'All'], ['review', 'To check'], ['unpriced', 'No price'], ['graded', 'Graded'], ['typed', 'My prices']];
@@ -16,8 +17,9 @@ const GAP = 10;
 /** One card in the grid. Nothing covers the art except a count when there is more than one, and a mark when it needs checking. */
 const Tile = React.memo(function Tile({ i, w, open }: { i: Item; w: number; open: (id: number) => void }) {
   const state = i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]; const general = isGeneralPrice(i);
-  return <Pressable accessibilityRole="button" accessibilityLabel={[i.name, cardNo(i), i.variantLabel, state, `${money(i.price, i.currency)}${general ? ' general market price' : ''}${i.priceMissing ? ', last known' : ''}`, `${i.qty} owned`, i.needsReview ? 'needs checking' : ''].filter(Boolean).join(', ')} onPress={() => open(i.id)} style={({ pressed }) => [{ width: w }, pressed && { opacity: 0.75 }]}>
-    <View><CardImage card={i} width={w} />
+  const { ref, inspect } = useInspect(i, i.variantKey, i.grader ? `${i.variantLabel}, ${i.grader} ${i.grade}` : i.variantLabel);
+  return <Pressable accessibilityRole="button" accessibilityHint="Hold to inspect" onLongPress={() => { buzz(); inspect(); }} delayLongPress={350} accessibilityLabel={[i.name, cardNo(i), i.variantLabel, state, `${money(i.price, i.currency)}${general ? ' general market price' : ''}${i.priceMissing ? ', last known' : ''}`, `${i.qty} owned`, i.needsReview ? 'needs checking' : ''].filter(Boolean).join(', ')} onPress={() => open(i.id)} style={({ pressed }) => [{ width: w }, pressed && { opacity: 0.75 }]}>
+    <View ref={ref} collapsable={false}><CardImage card={i} width={w} />
       {i.qty > 1 ? <View style={{ position: 'absolute', right: 5, bottom: 5, backgroundColor: C.accent, borderRadius: 11, paddingHorizontal: 8 }}><T style={{ color: C.onAccent, fontWeight: '800', fontSize: 14, lineHeight: 22 }}>×{i.qty}</T></View> : null}
       {i.needsReview ? <View style={{ position: 'absolute', left: 5, top: 5, backgroundColor: C.bg, borderRadius: 12 }}><Icon name="alert-circle" size={22} color={C.warn} /></View> : null}</View>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 6 }}><T lines={1} style={{ flexShrink: 1, fontWeight: '800', color: i.price === null ? C.dim : C.text, fontVariant: ['tabular-nums'] }}>{money(i.price, i.currency)}</T>{general ? <Dim style={{ fontSize: 12 }}>market</Dim> : i.priceMissing ? <Dim style={{ fontSize: 12 }}>old</Dim> : null}</View>

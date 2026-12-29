@@ -2,7 +2,8 @@
 import re, sys, time
 from phone import *
 APP = 'app.pokebinder.local'; DB = f'/data/data/{APP}/files/SQLite/pokebinder.db'
-def front(): return re.search(r'mCurrentFocus=.*', sh('shell', 'dumpsys', 'window') )[0]
+# The window manager's idea of focus can lag behind, so ask which app is actually running in front
+def front(): return (re.search(r'topResumedActivity=.*', sh('shell', 'dumpsys', 'activity', 'activities')) or ['unknown'])[0]
 def launch(): sh('shell', 'monkey', '-p', APP, '-c', 'android.intent.category.LAUNCHER', '1'); time.sleep(6)
 def gone(p, what):
     ok = find(p, 3) is None; print('OK ' if ok else 'FAIL', what, flush=True)

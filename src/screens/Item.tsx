@@ -9,8 +9,9 @@ import { returnToMarket } from '../services/pricing';
 import { findVariant } from '../core/variants';
 import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
+import { InspectPicture } from '../ui/Inspect';
 import { CheckHistory, fillFromMarket } from '../ui/checks';
-import { Btn, C, CardImage, Chip, Chips, Confirm, Dim, Field, Icon, IconBtn, Notice, Panel, Row, Sheet, T, Top } from '../ui/kit';
+import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, IconBtn, Notice, Panel, Row, Sheet, T, Top } from '../ui/kit';
 import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, PrintingChips, printingsOf, SOURCE, Stepper, useLive } from '../ui/shared';
 
 export function ItemScreen({ id }: { id: number }) {
@@ -27,7 +28,7 @@ export function ItemScreen({ id }: { id: number }) {
   const picture = Math.min(200, Math.round(width * 0.42)); const manual = i.priceBasis === 'manual';
   return <View style={{ flex: 1 }}><Top title={i.name} onBack={st.pop} right={<><IconBtn name="information-circle-outline" label="Card details" onPress={() => st.push({ name: 'card', lang: i.lang, id: i.cardId })} /><IconBtn name="trash-outline" color={C.down} label="Remove from binder" onPress={() => setOpen('delete')} /></>} />
     <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, gap: 14 }}>
-      <View style={{ flexDirection: 'row', gap: 16 }}><CardImage card={i} width={picture} high />
+      <View style={{ flexDirection: 'row', gap: 16 }}><InspectPicture card={i} variantKey={i.variantKey} label={i.grader ? `${i.variantLabel}, ${i.grader} ${i.grade}` : i.variantLabel} width={picture} />
         <View style={{ flex: 1, gap: 3 }}>{i.lang === 'ja' && i.nameEn ? <T>{i.nameEn}</T> : null}<T>{i.setName}</T><Dim>{cardNo(i)}</Dim><T style={{ marginTop: 8 }}>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]}</Dim>{i.qty > 1 ? <Dim>{i.qty} copies</Dim> : null}{i.location ? <Dim>Kept in {i.location}</Dim> : null}
           <Btn style={{ marginTop: 'auto' }} icon="create-outline" kind={i.needsReview ? 'main' : 'plain'} label="Edit card" onPress={() => setOpen('edit')} /></View></View>
       {i.needsReview ? <Notice>{i.reviewNote ?? 'Check which printing this is.'}</Notice> : null}
