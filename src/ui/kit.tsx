@@ -86,8 +86,8 @@ export function LineChart({ points, width, height = 120, color = C.accent }: { p
 export const Bar = ({ value }: { value: number }) => <View style={s.bar}><View style={{ width: `${Math.min(100, Math.max(0, value * 100))}%`, height: '100%', backgroundColor: value >= 1 ? C.up : C.accent, borderRadius: 3 }} /></View>;
 export const Empty = ({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) => <View style={s.empty}><H>{title}</H><Dim style={{ textAlign: 'center', marginBottom: 6 }}>{body}</Dim>{children}</View>;
 export const Notice = ({ children, tone = C.warn }: { children: React.ReactNode; tone?: string }) => <View style={[s.notice, { borderLeftColor: tone }]}><Text style={s.t}>{children}</Text></View>;
-export function Top({ title, onBack, right }: { title: string; onBack?: () => void; right?: React.ReactNode }) {
-  return <View style={s.top}>{onBack ? <IconBtn name="arrow-back" label="Back" onPress={onBack} /> : null}<Text accessibilityRole="header" numberOfLines={1} style={[s.topT, !onBack && { marginLeft: 8 }]}>{title}</Text>{right}</View>;
+export function Top({ title, sub, onBack, right }: { title: string; sub?: React.ReactNode; onBack?: () => void; right?: React.ReactNode }) {
+  return <View style={s.top}>{onBack ? <IconBtn name="arrow-back" label="Back" onPress={onBack} /> : null}<View style={{ flex: 1, marginLeft: onBack ? 0 : 8 }}><Text accessibilityRole="header" numberOfLines={1} style={s.topT}>{title}</Text>{sub}</View>{right}</View>;
 }
 export const Row = ({ children, onPress, label, style }: { children: React.ReactNode; onPress?: () => void; label?: string; style?: StyleProp<ViewStyle> }) =>
   <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.raised }, style]}>{children}</Pressable>;
@@ -105,6 +105,6 @@ export const s = StyleSheet.create({
   sheetWrap: { flex: 1, backgroundColor: '#050A14B3' }, sheet: { backgroundColor: C.panel, borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: '90%' }, sheetHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, paddingVertical: 8 },
   noPic: { alignItems: 'center', justifyContent: 'center', padding: 4, borderWidth: 1, borderColor: C.line }, bar: { height: 6, borderRadius: 3, backgroundColor: C.raised, overflow: 'hidden' },
   empty: { alignItems: 'center', padding: 28, gap: 10 }, notice: { backgroundColor: C.raised, borderLeftWidth: 4, borderRadius: 8, padding: 12 },
-  top: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 8 }, topT: { flex: 1, color: C.text, fontSize: 22, fontWeight: '700' },
+  top: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 8 }, topT: { color: C.text, fontSize: 22, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
 });

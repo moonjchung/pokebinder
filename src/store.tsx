@@ -13,7 +13,7 @@ export type BinderFilter = 'all' | 'review' | 'unpriced' | 'graded' | 'typed';
 export type Route =
   | { name: 'card'; lang: Lang; id: string }
   | { name: 'set'; lang: Lang; id: string }
-  | { name: 'item'; id: number }
+  | { name: 'item'; id: number; ids?: number[] }
   | { name: 'wishlist' }
   | { name: 'settings' } | { name: 'trade' };
 export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang; sound: boolean; grid: boolean };
@@ -29,6 +29,8 @@ type Store = {
   user: Db; catalog: Db; client: Client;
   items: Item[]; lots: Lot[]; portfolio: Portfolio; reload: () => Promise<void>;
   tab: Tab; setTab: (t: Tab) => void; stack: Route[]; push: (r: Route) => void; pop: () => void;
+  /** The last card looked at from the binder, so the binder can scroll to it on the way back. */
+  viewed: React.RefObject<number | null>;
   filter: BinderFilter; setFilter: (f: BinderFilter) => void;
   settings: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void;
   refreshing: { done: number; total: number } | null; refresh: (quiet?: boolean, all?: boolean, onLost?: () => void) => Promise<RefreshReport | null>; lastRefresh: string | null;
@@ -47,7 +49,7 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
   const [items, setItems] = useState<Item[]>([]);
   const [lots, setLots] = useState<Lot[]>([]);
   const [tab, setTabRaw] = useState<Tab>('home');
-  const [stack, setStack] = useState<Route[]>([]);
+  const [stack, setStack] = useState<Route[]>([]); const viewed = useRef<number | null>(null);
   const [filter, setFilter] = useState<BinderFilter>('all');
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
   const [refreshing, setRefreshing] = useState<Store['refreshing']>(null);
@@ -133,6 +135,6 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const portfolio = useMemo(() => summarize(items, lots), [items, lots]);
-  const page = dbs ? <Ctx.Provider value={{ ...dbs, client, items, lots, portfolio, reload, tab, setTab, stack, push, pop, filter, setFilter, settings, set, refreshing, refresh, lastRefresh, launching, toast, say, adding, setAdding, inspecting, setInspecting, checking, startCheck, endCheck }}>{children}</Ctx.Provider> : null;
+  const page = dbs ? <Ctx.Provider value={{ ...dbs, client, items, lots, portfolio, reload, tab, setTab, stack, push, pop, viewed, filter, setFilter, settings, set, refreshing, refresh, lastRefresh, launching, toast, say, adding, setAdding, inspecting, setInspecting, checking, startCheck, endCheck }}>{children}</Ctx.Provider> : null;
   return <>{page}{cover({ error, ready: !!dbs, leaving: !!dbs && !launching, progress: refreshing, skip: () => setLaunching(false) })}</>;
 }

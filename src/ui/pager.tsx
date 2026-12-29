@@ -1,0 +1,41 @@
+import React, { createContext, useEffect, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { GestureDetector, usePanGesture, type PanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { landing } from '../core/pager';
+
+/** The page swipe, so that something inside a page (the price graph) can take sideways drags for itself. */
+export const PagerPan = createContext<PanGesture | null>(null);
+const SETTLE = { damping: 30, stiffness: 260, mass: 0.9, overshootClamping: true };
+
+/** Full-width pages in a row. Only the one on screen and its neighbours exist. Change `jump` when `index` moves for any reason but a swipe. */
+export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; index: number; jump: number; onIndex: (n: number) => void; render: (id: number) => React.ReactNode }) {
+  const { width: W } = useWindowDimensions(); const calm = useReducedMotion(); const count = ids.length;
+  // The neighbours wait until the first page is up, so opening a card stays quick
+  const [near, setNear] = useState(false); useEffect(() => { const t = setTimeout(() => setNear(true), 120); return () => clearTimeout(t); }, []);
+  const x = useSharedValue(-index * W), at = useSharedValue(index), from = useSharedValue(0);
+  // Not on every new index: a quick second swipe can already be ahead of it, and would be pulled back
+  useEffect(() => { at.value = index; x.value = -index * W; }, [W, jump]);
+  const pan = usePanGesture({
+    enabled: count > 1, maxPointers: 1, activeOffsetX: [-14, 14], failOffsetY: [-14, 14],
+    onActivate: () => { 'worklet'; from.value = x.value; },
+    onUpdate: (e) => {
+      'worklet';
+      const to = from.value + e.translationX, last = -(count - 1) * W;
+      x.value = to > 0 ? to * 0.25 : to < last ? last + (to - last) * 0.25 : to;
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      const next = e.canceled ? at.value : landing(at.value, count, x.value + at.value * W, e.velocityX, W);
+      if (next !== at.value) { at.value = next; scheduleOnRN(onIndex, next); }
+      x.value = calm ? withTiming(-next * W, { duration: 0 }) : withSpring(-next * W, { ...SETTLE, velocity: e.velocityX });
+    },
+  });
+  const row = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  return <PagerPan.Provider value={pan}><GestureDetector gesture={pan}><View collapsable={false} style={{ flex: 1, overflow: 'hidden' }}>
+    <Animated.View style={[StyleSheet.absoluteFill, row]}>
+      {ids.slice(Math.max(0, index - 1), index + 2).map((id) => { const n = ids.indexOf(id); const on = n === index;
+        return on || near ? <View key={id} pointerEvents={on ? 'auto' : 'none'} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', top: 0, bottom: 0, left: n * W, width: W }}>{render(id)}</View> : null; })}
+    </Animated.View></View></GestureDetector></PagerPan.Provider>;
+}
