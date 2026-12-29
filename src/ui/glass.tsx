@@ -56,10 +56,11 @@ export function Stage({ top, keep, children }: { top: number; keep?: boolean; ch
 }
 function Glow({ uri }: { uri: string }) {
   const { width, height } = useWindowDimensions();
+  // Blurring mixes a card's colours towards grey, so they are strengthened again
   // Blurred once when it loads, so it costs nothing while scrolling
   return <View pointerEvents="none" renderToHardwareTextureAndroid style={[StyleSheet.absoluteFill, { overflow: 'hidden', backgroundColor: C.bg }]}>
-    <Image accessible={false} source={{ uri }} blurRadius={22} transition={320} cachePolicy="disk" contentFit="cover" style={{ position: 'absolute', left: -width * 0.3, top: -height * 0.12, width: width * 1.6, height: height * 0.95, opacity: 0.9 }} />
-    <View style={[StyleSheet.absoluteFill, { backgroundImage: 'linear-gradient(180deg, rgba(10,10,16,0.60) 0%, rgba(10,10,16,0.40) 26%, rgba(10,10,16,0.48) 50%, rgba(10,10,16,0.97) 82%, rgba(10,10,16,1) 100%)' }]} /></View>;
+    <Image accessible={false} source={{ uri }} blurRadius={22} transition={320} cachePolicy="disk" contentFit="cover" style={{ position: 'absolute', left: -width * 0.3, top: -height * 0.12, width: width * 1.6, height: height * 0.95, opacity: 0.9, filter: [{ saturate: 1.45 }] }} />
+    <View style={[StyleSheet.absoluteFill, { backgroundImage: 'linear-gradient(180deg, rgba(8,8,14,0.64) 0%, rgba(8,8,14,0.48) 26%, rgba(8,8,14,0.56) 50%, rgba(10,10,16,0.97) 82%, rgba(10,10,16,1) 100%)' }]} /></View>;
 }
 
 /** A thin line of foil along the top edge of a page's main panel. */
