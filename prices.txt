@@ -1,0 +1,34 @@
+Performing Streamed Install
+Success
+
+OK  opens
+OK  card page
+AWAY topResumedActivity=ActivityRecord{86d33dc u0 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity t10}
+OK  asks on return
+OK  empty price is refused
+OK  saved
+OK  card uses the price
+OK  source shown
+AWAY topResumedActivity=ActivityRecord{f11a361 u0 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity t12}
+PID after kill ''
+OK  asks again after Android closed the app
+OK  says HP does not match
+OK  record kept
+OK  card opens
+OK  LP card keeps its price
+OK  history lists it
+AWAY topResumedActivity=ActivityRecord{f11a361 u0 com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity t12}
+OK  skip closes it
+OK  does not ask twice
+DOWNGRADE 0|0|0
+1
+
+OK  collection survives the update
+OK  price survives the update
+VERSION 5
+1
+1
+
+CRASH LINES 0
+
+FAILS []
