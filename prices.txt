@@ -1,0 +1,11 @@
+Performing Streamed Install
+Success
+
+OK  opens
+ITEMS 61
+OK  opens 
+ALIVE scroll
+ALIVE scroll back
+ALIVE getevent
+ALIVE small nudge left
+DEAD  input swipe left
