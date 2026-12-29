@@ -1,5 +1,5 @@
 name: Binder grid test
-on: { push: { branches: [holo-glass, swipe-cards, price-graph, binder-grid, trade-home, trash-top, card-inspect] }, workflow_dispatch: }
+on: { push: { branches: [clearer-glass, holo-glass, swipe-cards, price-graph, binder-grid, trade-home, trash-top, card-inspect] }, workflow_dispatch: }
 permissions: { contents: write }
 jobs:
   grid:

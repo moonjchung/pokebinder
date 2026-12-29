@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 29, 2026, for version 1.0.0 (Android build 12), which follows 1.9.0. This replaces the earlier brief and its v4 fix list.
+Updated December 29, 2026, for version 1.0.1 (Android build 13). This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -71,6 +71,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Tested
 
+- Version 1.0.1 (build 13): clearer glass, with about half the white haze, and stronger colors in the card glow. Every screen looked at on Android 14 and 11, and the swipe, Binder and inspect tests run again.
 - Version 1.0.0 (build 12) on emulators with Android 14 and 11: every screen looked at, all earlier phone tests, and Android accepted it over the published 1.9.0. Drawing a card page while swiping is about a third slower than in 1.9.0 on software graphics. Scrolling with live blur is about four times slower there, which a real graphics chip should handle but hasn't been measured.
 - The emulator's usual software graphics (swiftshader_indirect) shuts down when a 1.0 card page is swiped, whatever the glass settings. ANGLE (swangle_indirect) doesn't, so the swipe test uses it. No crash was seen in the app itself.
 - Swiping, same slow phone: no swipe lost in about 125, slow and fast. A flick made while the last card was still sliding used to be ignored, in 1.9.0 too, and now counts. A slow drag changes the card after a fifth of the screen.
