@@ -5,7 +5,8 @@ import { getSetting, listItems, listWishes, recordQuotes, replaceManualWithQuote
 import type { Client } from './tcgdex';
 
 export type Prefer = 'tcgplayer' | 'cardmarket';
-const FRESH = 12 * 3_600_000;
+/** Saved prices are good for 12 hours, but never past midnight, so every day gets its own point in the price history. */
+export const freshSince = (now = new Date()) => Math.max(now.getTime() - 12 * 3_600_000, new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime());
 
 export type LiveResult = { live: LiveCard | null; fetchedAt: number | null; state: 'fresh' | 'saved' | 'missing' | 'offline' };
 
@@ -13,7 +14,7 @@ export type LiveResult = { live: LiveCard | null; fetchedAt: number | null; stat
 export async function getLive(user: Db, catalog: Db, client: Client, lang: Lang, cardId: string, force = false): Promise<LiveResult> {
   const known = (await getCard(catalog, lang, cardId))?.variants ?? [];
   const saved = await user.getFirstAsync<{ json: string; fetchedAt: number }>('SELECT json, fetchedAt FROM card_cache WHERE cardId=? AND lang=?', [cardId, lang]);
-  if (saved && !force && Date.now() - saved.fetchedAt < FRESH) return { live: parseLiveCard(JSON.parse(saved.json), known), fetchedAt: saved.fetchedAt, state: 'fresh' };
+  if (saved && !force && saved.fetchedAt >= freshSince()) return { live: parseLiveCard(JSON.parse(saved.json), known), fetchedAt: saved.fetchedAt, state: 'fresh' };
   let raw: any;
   try { raw = await client.card(lang, cardId); } catch {
     return saved ? { live: parseLiveCard(JSON.parse(saved.json), known), fetchedAt: saved.fetchedAt, state: 'saved' } : { live: null, fetchedAt: null, state: 'offline' };
@@ -32,7 +33,8 @@ export type RefreshReport = { updated: number; kept: number; missing: number; fa
 
 /**
  * Updates market prices. Typed prices are left alone, and a price is never erased because a source had none.
- * With `all` off, cards checked in the last 12 hours are skipped, which keeps opening the app quick.
+ * A raw card with a typed price is still looked up, so its market price history has no gaps, but its value doesn't change.
+ * With `all` off, cards already checked today (and within 12 hours) are skipped, which keeps opening the app quick.
  * Gives up after a run of failures, so being offline doesn't mean trying every card.
  */
 export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: Prefer, onProgress?: (done: number, total: number) => void, all = true, onLost?: () => void): Promise<RefreshReport> {
@@ -40,15 +42,18 @@ export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: 
   const wishes = await listWishes(user);
   const r: RefreshReport = { updated: 0, kept: 0, missing: 0, failed: 0, manual: 0, fetched: 0, hits: [] };
   const todo = new Map<string, { lang: Lang; cardId: string }>();
-  for (const i of items) { if (i.priceBasis === 'manual') r.manual++; else if (!i.grader) todo.set(`${i.lang}:${i.cardId}`, i); }
+  for (const i of items) { if (i.priceBasis === 'manual') r.manual++; if (!i.grader) todo.set(`${i.lang}:${i.cardId}`, i); }
   for (const w of wishes) todo.set(`${w.lang}:${w.cardId}`, w);
   const pricedWith = await getSetting(user, 'pricedWith');
-  if (!all && (pricedWith ?? prefer) === prefer) {
-    const recent = new Set((await user.getAllAsync<{ k: string }>("SELECT lang || ':' || cardId AS k FROM card_cache WHERE fetchedAt > ?", [Date.now() - FRESH])).map((c) => c.k));
-    // A card that was never priced still needs a look, even if its prices are already on the phone
-    const never = new Set(items.filter((i) => !i.priceCheckedAt && !i.grader && i.priceBasis !== 'manual').map((i) => `${i.lang}:${i.cardId}`));
-    for (const k of [...todo.keys()]) if (recent.has(k) && !never.has(k)) todo.delete(k);
+  // Still set if the last update was cut off, when prices may be on the phone without having reached the binder
+  const cutOff = (await getSetting(user, 'updating')) === '1';
+  if (!all && !cutOff && (pricedWith ?? prefer) === prefer) {
+    const recent = new Map((await user.getAllAsync<{ k: string; at: number }>("SELECT lang || ':' || cardId AS k, fetchedAt AS at FROM card_cache WHERE fetchedAt >= ?", [freshSince()])).map((c) => [c.k, c.at]));
+    // A card also needs a look if it was never priced, or if newer prices were saved while looking at its details
+    const behind = new Set(items.filter((i) => !i.grader && i.priceBasis !== 'manual' && (!i.priceCheckedAt || Date.parse(i.priceCheckedAt) < (recent.get(`${i.lang}:${i.cardId}`) ?? 0))).map((i) => `${i.lang}:${i.cardId}`));
+    for (const k of [...todo.keys()]) if (recent.has(k) && !behind.has(k)) todo.delete(k);
   }
+  if (todo.size) await setSetting(user, 'updating', '1');
   const keys = [...todo.keys()]; const giveUp = all ? 8 : 4; let lost = 0;
   const results = new Map<string, LiveResult>();
   let done = 0; const began = Date.now();
@@ -88,6 +93,7 @@ export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: 
       if (w.target !== null && w.currency === q.currency && q.amount <= w.target) r.hits.push({ name: w.name, price: q.amount, currency: q.currency });
     }
   });
+  await setSetting(user, 'updating', '');
   if (!r.failed) await setSetting(user, 'pricedWith', prefer);
   await snapshot(user);
   return r;
