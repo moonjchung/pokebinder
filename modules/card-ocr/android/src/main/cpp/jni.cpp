@@ -1,4 +1,5 @@
 #include <jni.h>
+#include "steady.h"
 #include "vision.h"
 using namespace pb;
 static Matcher matcher;
@@ -11,10 +12,11 @@ FN(jint, load)(JNIEnv *e, jobject, jbyteArray b) {
   jsize n = e->GetArrayLength(b); std::vector<uint8_t> d(n); e->GetByteArrayRegion(b, 0, n, (jbyte *)d.data());
   return matcher.load(d.data(), n) ? (jint)matcher.prints.size() : -1;
 }
-/** Returns the number of close matches, or -1 when no card shape is in view. Corners are in upright pixels. */
+/** Returns the number of close matches, or -1 when no card shape is in view. Corners are in upright pixels:
+ * eight numbers for the matched rectangle, then eight for the edge of the card. */
 FN(jint, scan)(JNIEnv *e, jobject, jobject y, jobject u, jobject v, jint ys, jint uvs, jint uvp, jint w, jint h, jint rot, jint lang, jfloatArray quad, jobjectArray ids, jfloatArray d) {
   Result r = matcher.scan(frame(e, y, u, v, ys, uvs, uvp, w, h, rot), lang); if (!r.card) return -1;
-  jfloat q[8]; for (int i = 0; i < 4; i++) { q[2 * i] = r.quad.p[i].x; q[2 * i + 1] = r.quad.p[i].y; } e->SetFloatArrayRegion(quad, 0, 8, q);
+  jfloat q[16]; for (int i = 0; i < 4; i++) { q[2 * i] = r.quad.p[i].x; q[2 * i + 1] = r.quad.p[i].y; q[8 + 2 * i] = r.edge.p[i].x; q[9 + 2 * i] = r.edge.p[i].y; } e->SetFloatArrayRegion(quad, 0, 16, q);
   int n = std::min<int>(r.hits.size(), e->GetArrayLength(ids));
   for (int i = 0; i < n; i++) { jfloat x = r.hits[i].d; e->SetFloatArrayRegion(d, i, 1, &x); jstring s = e->NewStringUTF(matcher.ids[r.hits[i].i].c_str()); e->SetObjectArrayElement(ids, i, s); e->DeleteLocalRef(s); }
   return n;
@@ -29,3 +31,11 @@ FN(void, crop)(JNIEnv *e, jobject, jobject y, jobject u, jobject v, jint ys, jin
   }
   e->SetIntArrayRegion(out, 0, W * H, o.data());
 }
+
+// The drawn outline. There is one camera view, and it calls these under its own lock.
+static Steady outline;
+FN(void, steadyReset)(JNIEnv *, jobject) { outline = Steady(); }
+FN(void, steadyFeed)(JNIEnv *e, jobject, jfloatArray q, jfloat t, jboolean sure) { jfloat c[8]; e->GetFloatArrayRegion(q, 0, 8, c); outline.feed(c, t, sure); }
+/** Moves the outline on to time t and returns how visible it is. */
+FN(jfloat, steadyFrame)(JNIEnv *e, jobject, jfloat t, jfloatArray q) { jfloat c[8] = {0}; float a = outline.frame(t, c); e->SetFloatArrayRegion(q, 0, 8, c); return a; }
+FN(jboolean, steadyBusy)(JNIEnv *, jobject) { return outline.busy(); }
