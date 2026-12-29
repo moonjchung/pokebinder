@@ -1,7 +1,7 @@
 import React, { createContext, useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture, type PanGesture, type PanGestureConfig } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { landing } from '../core/pager';
 
@@ -14,13 +14,13 @@ export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; in
   const { width: W } = useWindowDimensions(); const calm = useReducedMotion(); const count = ids.length;
   // The neighbours wait until the first page is up, so opening a card stays quick
   const [near, setNear] = useState(false); useEffect(() => { const t = setTimeout(() => setNear(true), 120); return () => clearTimeout(t); }, []);
-  const x = useSharedValue(-index * W), at = useSharedValue(index), from = useSharedValue(0);
+  const x = useSharedValue(-index * W), at = useSharedValue(index), from = useSharedValue(0), moving = useSharedValue(false);
   // Not on every new index: a quick second swipe can already be ahead of it, and would be pulled back
   useEffect(() => { at.value = index; x.value = -index * W; }, [W, jump]);
   // Built once, not on every render: replacing it while a finger is down can lose that swipe
   const config = useMemo<PanGestureConfig>(() => ({
     enabled: count > 1, maxPointers: 1, activeOffsetX: [-14, 14], failOffsetY: [-14, 14],
-    onActivate: () => { 'worklet'; from.value = x.value; },
+    onActivate: () => { 'worklet'; from.value = x.value; moving.value = true; },
     onUpdate: (e) => {
       'worklet';
       const to = from.value + e.translationX, last = -(count - 1) * W;
@@ -32,20 +32,23 @@ export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; in
       if (next !== at.value) { at.value = next; scheduleOnRN(onIndex, next); }
       // Keep the finger's speed only when it already heads for the resting place
       const way = -next * W - x.value, speed = way * e.velocityX > 0 ? e.velocityX : 0;
-      x.value = calm ? withTiming(-next * W, { duration: 0 }) : withSpring(-next * W, { ...SETTLE, velocity: speed });
+      const rest = (done?: boolean) => { 'worklet'; if (done) moving.value = false; };
+      x.value = calm ? withTiming(-next * W, { duration: 0 }, rest) : withSpring(-next * W, { ...SETTLE, velocity: speed }, rest);
     },
   }), [count, W, calm, onIndex]);
   const pan = usePanGesture(config);
   return <PagerPan.Provider value={pan}><GestureDetector gesture={pan}><View collapsable={false} style={{ flex: 1, overflow: 'hidden' }}>
     {ids.slice(Math.max(0, index - 1), index + 2).map((id) => { const n = ids.indexOf(id); const on = n === index;
-      return on || near ? <Slot key={id} n={n} x={x} width={W} on={on}>{render(id)}</Slot> : null; })}
+      return on || near ? <Slot key={id} n={n} x={x} moving={moving} width={W} on={on}>{render(id)}</Slot> : null; })}
   </View></GestureDetector></PagerPan.Provider>;
 }
 /**
  * One page, moved into place by itself. Each covers just the screen: a single row as wide as every page together would be
  * enormous for the blur to handle, and Android only passes touches to what lies inside its parent.
  */
-function Slot({ n, x, width, on, children }: { n: number; x: SharedValue<number>; width: number; on: boolean; children: React.ReactNode }) {
+function Slot({ n, x, moving, width, on, children }: { n: number; x: SharedValue<number>; moving: SharedValue<boolean>; width: number; on: boolean; children: React.ReactNode }) {
   const place = useAnimatedStyle(() => ({ transform: [{ translateX: n * width + x.value }] }), [n, width]);
-  return <Animated.View pointerEvents={on ? 'auto' : 'none'} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'} style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width }, place]}>{children}</Animated.View>;
+  // While it slides, a page is one ready-made picture instead of a dozen see-through panels drawn again each frame
+  const layer = useAnimatedProps(() => ({ renderToHardwareTextureAndroid: moving.value }));
+  return <Animated.View animatedProps={layer} pointerEvents={on ? 'auto' : 'none'} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'} style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width }, place]}>{children}</Animated.View>;
 }

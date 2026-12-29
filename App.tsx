@@ -56,7 +56,7 @@ function Shell() {
       </SafeAreaView></Stage>
       {st.toast ? <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 16, bottom: typing ? 16 : bar.room - 4, backgroundColor: C.text, borderRadius: 18, padding: 14 }}><Text style={{ color: C.bg, fontSize: 15, fontWeight: '600' }}>{st.toast}</Text></View> : null}
       {/* The tabs float over the page. They step aside for the keyboard. */}
-      {typing ? null : <View style={{ position: 'absolute', left: 16, right: 16, bottom: bar.gap, height: BAR, flexDirection: 'row', padding: 5 }}><Frost target={page} shape={{ borderRadius: BAR / 2 }} />
+      {typing ? null : <View style={{ position: 'absolute', left: 16, right: 16, bottom: bar.gap, height: BAR, flexDirection: 'row', padding: 5 }}><Frost key={String(covered)} still={covered} target={page} shape={{ borderRadius: BAR / 2 }} />
         {TABS.map(([k, label, off, on]) => { const sel = st.tab === k; return <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: sel }} accessibilityLabel={label} onPress={() => { if (k === 'binder' && !sel) st.setFilter('all'); st.setTab(k); }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: 26, backgroundColor: sel ? 'rgba(185,164,255,0.24)' : undefined }}><Icon name={sel ? on : off} size={21} color={sel ? C.text : '#DAD8E8'} /><Text maxFontSizeMultiplier={1.2} style={{ color: sel ? C.text : '#DAD8E8', fontSize: 12, fontWeight: '600' }}>{label}</Text></Pressable>; })}
       </View>}
       <AddSheet />

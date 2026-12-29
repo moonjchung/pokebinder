@@ -14,14 +14,15 @@ export const CAN_BLUR = Platform.OS === 'android' && Number(Platform.Version) >=
 export const page: Ref = createRef();
 
 /** Live blur of what is behind, with the glass over it. Fills its parent, which sets the shape. It must not sit inside its own target. */
-export function Frost({ target, shape, deep }: { target: Ref; shape: ViewStyle; deep?: boolean }) {
+export function Frost({ target, shape, deep, still }: { target: Ref; shape: ViewStyle; deep?: boolean; still?: boolean }) {
   // expo-blur 58 connects to its target just after it mounts, and that puts the strength back to a faint default.
   // Changing the strength once it is connected makes it stick.
   const [set, setSet] = useState(false);
   useEffect(() => { const t = setTimeout(() => setSet(true), 60); return () => clearTimeout(t); }, []);
+  const live = CAN_BLUR && !still;
   return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-    {CAN_BLUR ? <BlurView blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" intensity={set ? 60 : 59} blurReductionFactor={deep ? 1.1 : 1.6} tint="dark" style={[StyleSheet.absoluteFill, shape, { overflow: 'hidden' }]} /> : null}
-    <View style={[StyleSheet.absoluteFill, CAN_BLUR ? frost : frostSolid, deep && CAN_BLUR ? { backgroundColor: 'rgba(16,14,27,0.46)' } : null, shape]} /></View>;
+    {live ? <BlurView blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" intensity={set ? 60 : 59} blurReductionFactor={deep ? 1.1 : 1.6} tint="dark" style={[StyleSheet.absoluteFill, shape, { overflow: 'hidden' }]} /> : null}
+    <View style={[StyleSheet.absoluteFill, live ? frost : frostSolid, deep && live ? { backgroundColor: 'rgba(16,14,27,0.46)' } : null, shape]} /></View>;
 }
 
 export const BAR = 62;
@@ -32,7 +33,8 @@ const light = (x: number, y: number, size: number, rgb: string, a: number) => `r
 /** The soft violet, pink and blue light behind pages that have no card of their own. */
 export const Aura = React.memo(function Aura({ top = 0 }: { top?: number }) {
   const { width: w } = useWindowDimensions();
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: -top, backgroundColor: C.bg, backgroundImage: [light(8, 12, w * 0.95, '141,107,255', 0.42), light(96, 24, w * 0.8, '56,191,224', 0.27), light(28, 40, w * 0.8, '240,107,174', 0.22), light(92, 82, w * 0.85, '110,85,224', 0.26)].join(', ') }]} />;
+  // Four big gradients are drawn once into a picture, then reused every frame
+  return <View pointerEvents="none" renderToHardwareTextureAndroid style={[StyleSheet.absoluteFill, { top: -top, backgroundColor: C.bg, backgroundImage: [light(8, 12, w * 0.95, '141,107,255', 0.42), light(96, 24, w * 0.8, '56,191,224', 0.27), light(28, 40, w * 0.8, '240,107,174', 0.22), light(92, 82, w * 0.85, '110,85,224', 0.26)].join(', ') }]} />;
 });
 
 type Pic = { lang: Lang; serieId: string | null; setId: string; num: string };
@@ -48,12 +50,12 @@ export function useGlow(card: Pic | null | undefined) {
 export function Stage({ top, keep, children }: { top: number; keep?: boolean; children: React.ReactNode }) {
   const [glows, setGlows] = useState<Record<number, Pic | null>>({}); const [set] = useState(() => (d: number, card: Pic | null) => setGlows((g) => ({ ...g, [d]: card })));
   const card = top ? glows[top] ?? (keep ? glows[top - 1] : null) : null; const uri = card ? imageUrl(card, 'low') : null;
-  return <SetGlow.Provider value={set}><BlurTargetView ref={page} style={{ flex: 1, backgroundColor: C.bg }}><Aura />{uri ? <Glow uri={uri} /> : null}{children}</BlurTargetView></SetGlow.Provider>;
+  return <SetGlow.Provider value={set}><BlurTargetView ref={page} style={{ flex: 1, backgroundColor: C.bg }}>{uri ? <Glow uri={uri} /> : <Aura />}{children}</BlurTargetView></SetGlow.Provider>;
 }
 function Glow({ uri }: { uri: string }) {
   const { width, height } = useWindowDimensions();
   // Blurred once when it loads, so it costs nothing while scrolling
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden', backgroundColor: C.bg }]}>
+  return <View pointerEvents="none" renderToHardwareTextureAndroid style={[StyleSheet.absoluteFill, { overflow: 'hidden', backgroundColor: C.bg }]}>
     <Image accessible={false} source={{ uri }} blurRadius={22} transition={320} cachePolicy="disk" contentFit="cover" style={{ position: 'absolute', left: -width * 0.3, top: -height * 0.12, width: width * 1.6, height: height * 0.95, opacity: 0.9 }} />
     <View style={[StyleSheet.absoluteFill, { backgroundImage: 'linear-gradient(180deg, rgba(10,10,16,0.60) 0%, rgba(10,10,16,0.40) 26%, rgba(10,10,16,0.48) 50%, rgba(10,10,16,0.97) 82%, rgba(10,10,16,1) 100%)' }]} /></View>;
 }
