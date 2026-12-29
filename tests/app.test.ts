@@ -388,7 +388,8 @@ test('graph: only prices for the same condition or grade become dots', () => {
   assert.deepEqual([ids({}), ids({ condition: 'LP' }), ids({ grader: 'PSA', grade: '10' }), ids({ condition: 'HP' })], [[2, 1], [3], [5], []]);
 });
 test('graph: ranges appear as the history grows', () => {
-  assert.deepEqual(G.rangesFor('2026-12-01', '2026-12-28'), []); assert.deepEqual(G.rangesFor('2026-10-01', '2026-12-28'), ['1M', 'All']); assert.deepEqual(G.rangesFor('2025-01-01', '2026-12-28'), ['1M', '3M', '6M', '1Y', 'All']);
+  const r = (first: string) => G.rangesFor([first, '2026-12-27', '2026-12-28']); assert.deepEqual(r('2026-12-01'), []); assert.deepEqual(r('2026-10-01'), ['1M', 'All']); assert.deepEqual(r('2025-01-01'), ['1M', '3M', '6M', '1Y', 'All']);
+  assert.deepEqual(G.rangesFor(['2026-11-19', '2026-12-24']), [], 'one price is nothing to compare'); assert.deepEqual(G.rangesFor(['2026-01-01', '2026-11-01', '2026-12-24']), ['3M', '6M', 'All']);
   assert.equal(G.startOf('1M', '2026-01-01', '2026-12-28'), '2026-11-28'); assert.equal(G.startOf('All', '2026-01-01', '2026-12-28'), '2026-01-01'); assert.equal(G.startOf('1Y', '2026-11-01', '2026-12-28'), '2026-11-01');
 });
 test('graph: what was paid is averaged in one currency, and a far-off cost does not flatten the line', () => {

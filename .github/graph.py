@@ -48,9 +48,9 @@ sh('shell', 'input', 'tap', '400', str(y)); time.sleep(1.5); check(d(words()), '
 sh('shell', 'input', 'swipe', '540', str(y), '540', str(y + 500), '500'); time.sleep(2); n = find('^Price graph'); check(n and n[1] - g[1] > 150, 'the page still scrolls from the graph', n and n[1] - g[1])
 page('Torracat'); see('^Tracking since', 'first day'); shot('first-day')
 page('Poliwag'); see(r'^Down \$0.40 \(16%\)', 'a fall is shown for a typed price'); see('^You paid \\$90.00, above this graph$', 'a far-off cost stays off the line'); check(not find('^Show 1M$', 2), 'no ranges on a short history'); shot('short')
-page('Psyduck'); see(r'^Up \$6.00 \(25%\)', 'graded card uses found prices'); check(not find('market$', 2), 'no market key on a graded card'); shot('graded')
+page('Psyduck'); see(r'^Up \$6.00 \(25%\)', 'graded card uses found prices'); check(not find('market$', 2), 'no market key on a graded card'); check(not find('^Show 1M$', 2), 'no range that holds a single price'); shot('graded')
 page('Growlithe'); see('^No prices saved yet$', 'graded with nothing'); shot('graded-empty')
-page('Unpriced'); see('^There is no market price for this printing', 'raw with nothing'); shot('raw-empty')
+page('Unpriced'); see('^No market price has been saved', 'raw with nothing'); shot('raw-empty')
 # What opening the app records, with real prices
 stop(); sql("DELETE FROM price_history; UPDATE items SET price=1.23, priceBasis='manual', priceSource='manual' WHERE name='Bounsweet'; UPDATE settings SET value='{\"auto\":true}' WHERE key='settings'"); own(); start(); time.sleep(12)
 H = "SELECT count(*) FROM price_history WHERE cardId='sm1-18' AND variantKey='normal' AND day='" + day(0) + "'"

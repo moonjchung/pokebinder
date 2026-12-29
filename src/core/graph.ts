@@ -13,9 +13,10 @@ export const localDay = (iso: string) => { const d = new Date(iso); return `${d.
 export const matching = (checks: Check[], i: { condition: Condition; grader: string; grade: string }) =>
   checks.filter((c) => (i.grader ? c.grader === i.grader && c.grade === i.grade : !c.grader && c.condition === i.condition)).slice().sort((a, b) => a.checkedAt.localeCompare(b.checkedAt));
 
-/** Ranges that would leave something out, plus everything. A new graph has none to choose from. */
-export function rangesFor(first: string, last: string): RangeKey[] {
-  const fit = RANGES.filter(([, n]) => n < daysBetween(first, last)).map(([k]) => k);
+/** Ranges that leave something out but still hold two prices to compare, plus everything. A new graph has none to choose from. */
+export function rangesFor(days: string[]): RangeKey[] {
+  const first = days[0], last = days[days.length - 1];
+  const fit = RANGES.filter(([k, n]) => n < daysBetween(first, last) && days[days.length - 2] >= startOf(k, first, last)).map(([k]) => k);
   return fit.length ? [...fit, 'All'] : [];
 }
 /** The first day to show. Counted back from the last saved day. */

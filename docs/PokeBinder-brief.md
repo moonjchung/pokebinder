@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 28, 2026, for version 1.7.0. This replaces the earlier brief and its v4 fix list.
+Updated December 28, 2026, for version 1.8.0. This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -12,6 +12,7 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 - **Browse:** 35,160 English and Japanese cards offline. Japanese cards can be found by English Pokémon name. Set pages show what is owned and missing.
 - **Prices:** TCGplayer (USD) and Cardmarket (EUR) through TCGdex, for the exact printing. Price history builds up on the phone from the first day of use.
 - **Card page:** a large picture with the card's details, a price panel with eBay and TCGplayer blocks, then purchases and prices found. Card details and the trash can are at the top, and removing always asks first.
+- **Price graph:** under the price panel on each card's page. The green line is the market price for the exact printing, gold dots are prices the user found for the same condition or grade, and a dotted line is the average paid. Drag or tap to read a day. 1M, 3M, 6M, 1Y and All appear once the history is long enough to fill them. Graded cards show only the prices found for that grade. One currency per graph. The code is in `src/core/graph.ts` and `src/ui/graph.tsx`.
 - **Card inspect:** tapping the picture on a card's page, or holding a card in the Binder grid, opens it on a dark stage. Drag to tilt in 3D, pinch or double-tap to zoom up to 3x, drag to move around when zoomed. Holo and reverse holo printings get a drawn foil effect, not the card's real pattern. Built with react-native-gesture-handler and react-native-reanimated in `src/ui/Inspect.tsx`.
 - **Prices by condition:** no free source gives these without a key, so the user looks them up. "See prices on TCGplayer" opens the card's own page set to its printing and condition, and "See sold prices on eBay" opens a sold search. On return the app asks what was found. Saving or skipping are both fine. Each answer is kept with its condition or grade, source and date.
 - **Binder:** grid or list, conditions, graded cards, storage location, notes, and a separate record for every purchase. It opens as a grid (three across on a phone) and remembers a switch to the list. Under each picture: price, a colored condition or grade badge, and the printing. The art is never covered except by a count for duplicates and a mark on cards to check. "market" next to a price means a played card only has the general market price.
@@ -32,7 +33,10 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 - The loading page uses the "Original" art from the user's "Card binder splash screen" design: a teal binder on navy, in the Fredoka font. Android's own launch picture is the same binder in the same place.
 - Prices update on every start, with real progress on the page. The app opens after 5 seconds at most and the rest carries on behind it. A tap skips the wait, and a failed connection ends it.
-- Cards checked in the last 12 hours are skipped on start. "Update prices" on Home always checks every card. Requests go out about 9 a second, to stay polite to TCGdex.
+- Every raw card is checked on the first start of each day, so the price graph has no gaps on days the app is opened. After that, cards checked in the last 12 hours are skipped.
+- A card with a typed price is looked up too, for its graph. Its value never changes from that.
+- An update that was cut off is finished on the next start.
+- "Update prices" on Home always checks every card. Requests go out about 9 a second, to stay polite to TCGdex.
 - Settings can turn the update on start off.
 - Colors: dark navy backgrounds, gold for buttons and selections, teal for the value panel, cream text, mint for gains and coral for losses. They are all set in `src/ui/kit.tsx`.
 - The app icon is the same binder. `scripts/build-art.py` makes the icons and launch picture from `src/ui/art.ts`.
@@ -66,11 +70,12 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Tested
 
-- 43 automated tests pass on a real SQLite engine with the real card list.
+- 49 automated tests pass on a real SQLite engine with the real card list.
 - The release APK builds on GitHub.
 - On an Android 14 emulator, a build of the same code opened in about a second, searched offline, loaded a live TCGplayer price, a live Cardmarket price and the card picture, saved a card, kept it after a restart, ran the camera screen and exported a CSV. No crashes.
 - Version 1.1.0, same emulator: Bounsweet 18/149 and Torracat 25/149 offer Normal and Reverse Holo with separate live prices, and the scan banner and sound play.
 - Picture matching, on simulated photos of real card pictures, one frame each: the right card was offered in 98% at normal distance, 92% with strong motion blur, 85% with heavy glare, 76% when the card fills 30% of the frame's width, and 43% at 22%. Of 2,416 clear matches 2 were wrong, before the check that several frames agree. 400 empty tables gave no matches.
+- Version 1.8.0 on the emulator: the graph with 400 days of made-up prices, every range, dragging, tapping, and scrolling the page from it. Also a first day, a typed price, a graded card and cards with no prices. Real look-ups on start recorded a typed card's market price without changing its value, and a cut-off update was finished.
 - Version 1.7.0 on the emulator: card inspect with holo, reverse holo and normal cards. Tilt, springing back, double-tap, two-finger pinch, moving around, and every way of closing it. How smooth it feels still needs a real phone.
 - Version 1.6.0 on the emulator: the new card page with raw, graded, unpriced and unchecked cards, and a price look-up from its blocks. The trash can at the top of a card's page asked first, Cancel kept the card, and Remove took it out.
 - Version 1.5.1 on the emulator: the trade calculator opened from Home, kept its trade after closing, and Back returned to Home.
@@ -86,6 +91,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Known limits
 
+- The price graph starts when a card is added. TCGdex offers no older prices, and days when the app isn't opened have no point.
 - Prices by condition or grade have to be looked up and typed in.
 - In Android's split screen the app may not notice the return from a price site. "Enter your own price" still works.
 - Scanning is weaker with strong glare, very small or distant cards, and backgrounds close to the card's color.

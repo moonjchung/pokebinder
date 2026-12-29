@@ -39,13 +39,13 @@ export function PriceGraph({ item: i, lots, width }: { item: Item; lots: Lot[]; 
         <T style={{ fontWeight: '600' }}>{!series ? 'No prices saved yet' : series.kind === 'market' ? `Tracking since ${niceDate(series.points[0].day)}` : `One price found, ${niceDate(series.points[0].day)}`}</T>
         <Dim>{series?.kind === 'market' ? `${money(series.points[0].v, series.currency)} is the first price saved. The line starts with the next day's price.`
           : series ? 'The graph starts when you save a price on another day.'
-          : i.grader ? `Market prices are for raw cards. Prices you look up for ${i.grader} ${i.grade} will show here.` : `There is no market price for this printing. ${CONDITION_NAMES[i.condition]} prices you look up will show here.`}</Dim></>}
+          : i.grader ? `Market prices are for raw cards. Prices you look up for ${i.grader} ${i.grade} will show here.` : `No market price has been saved for this printing. ${CONDITION_NAMES[i.condition]} prices you look up will show here.`}</Dim></>}
   </View>;
 }
 
 function Lines({ data, series, lots, width, pick, setPick }: { data: Data; series: Series; lots: Lot[]; width: number; pick: RangeKey; setPick: (r: RangeKey) => void }) {
   const { points, currency, kind } = series; const market = kind === 'market'; const color = market ? C.up : C.accent;
-  const first = points[0].day, last = points[points.length - 1].day; const ranges = rangesFor(first, last);
+  const first = points[0].day, last = points[points.length - 1].day; const ranges = rangesFor(points.map((p) => p.day));
   // Until the history is long enough for the chosen range, everything there is gets shown
   const range = ranges.includes(pick) ? pick : 'All'; const from = startOf(range, first, last); const paid = useMemo(() => averagePaid(lots, currency), [lots, currency]);
   const [held, setHeld] = useState<number | null>(null);
