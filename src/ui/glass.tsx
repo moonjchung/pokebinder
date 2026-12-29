@@ -14,10 +14,15 @@ export const CAN_BLUR = Platform.OS === 'android' && Number(Platform.Version) >=
 export const page: Ref = createRef();
 
 /** Live blur of what is behind, with the glass over it. Fills its parent, which sets the shape. It must not sit inside its own target. */
-export const Frost = ({ target, shape, deep }: { target: Ref; shape: ViewStyle; deep?: boolean }) => (
-  <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-    {CAN_BLUR ? <BlurView blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" intensity={deep ? 100 : 80} blurReductionFactor={1.4} tint="dark" style={[StyleSheet.absoluteFill, shape, { overflow: 'hidden' }]} /> : null}
-    <View style={[StyleSheet.absoluteFill, CAN_BLUR ? frost : frostSolid, deep && CAN_BLUR ? { backgroundColor: 'rgba(16,14,27,0.7)' } : null, shape]} /></View>);
+export function Frost({ target, shape, deep }: { target: Ref; shape: ViewStyle; deep?: boolean }) {
+  // expo-blur 58 connects to its target just after it mounts, and that puts the strength back to a faint default.
+  // Changing the strength once it is connected makes it stick.
+  const [set, setSet] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSet(true), 60); return () => clearTimeout(t); }, []);
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    {CAN_BLUR ? <BlurView blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" intensity={set ? 60 : 59} blurReductionFactor={deep ? 1.1 : 1.6} tint="dark" style={[StyleSheet.absoluteFill, shape, { overflow: 'hidden' }]} /> : null}
+    <View style={[StyleSheet.absoluteFill, CAN_BLUR ? frost : frostSolid, deep && CAN_BLUR ? { backgroundColor: 'rgba(16,14,27,0.46)' } : null, shape]} /></View>;
+}
 
 export const BAR = 62;
 /** Room to leave at the bottom of a page so that its last line can scroll clear of the floating tab bar. */

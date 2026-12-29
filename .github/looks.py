@@ -40,6 +40,7 @@ stop(); sh('shell', 'screenrecord --time-limit 7 /sdcard/l.mp4 & sleep 1; am sta
 check(sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items') == before, 'every card, purchase and price is still there', before); own()
 start(); see('^Update prices$', 'Home'); time.sleep(3); shot('home'); up(); shot('home-down')
 tap('^Binder$'); time.sleep(6); shot('binder'); sh('shell', 'input', 'swipe', '540', '1500', '540', '1240', '600'); time.sleep(3); shot('binder-under-glass'); tap('^Sort$'); time.sleep(2); shot('binder-sort'); tap('^Search$'); time.sleep(2); shot('binder-search'); check(not find('^Browse$', 2), 'the tabs step aside for the keyboard'); back(); see('^Browse$', 'and come back'); tap('^Close search$'); tap('^Sort$'); tap('^Show as list$'); time.sleep(3); shot('binder-list'); tap('^Show as grid$')
+time.sleep(3)
 for name in ['Charizard ex', 'Bounsweet', 'Torracat', 'Psyduck', 'Charizard, 4']:
     tap(f'^{name}'); time.sleep(5); s = name.split(',')[0].replace(' ', '-').lower() + ('-graded' if '4' in name else ''); shot('card-' + s)
     if name == 'Bounsweet': up(); shot('card-down'); tap('^Edit card$|^Add a purchase$'); time.sleep(3); shot('sheet'); back(); time.sleep(1)

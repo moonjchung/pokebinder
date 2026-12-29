@@ -11,7 +11,7 @@ const SHEEN = 'linear-gradient(160deg, rgba(255,255,255,0.13) 0%, rgba(255,255,2
 /** A see-through panel. What shows through is already soft (the page's light), so it needs no live blur. */
 export const glass: ViewStyle = { backgroundColor: 'rgba(18,16,30,0.46)', backgroundImage: SHEEN, borderWidth: 1, borderColor: 'rgba(255,255,255,0.16)', boxShadow: 'inset 0px 1px 0px rgba(255,255,255,0.22)' };
 /** For things that float over cards. Laid over a live blur, and dark enough for its words to be read over a bright card. */
-export const frost: ViewStyle = { ...glass, backgroundColor: 'rgba(16,14,27,0.62)' };
+export const frost: ViewStyle = { ...glass, backgroundColor: 'rgba(16,14,27,0.36)' };
 /** The same, for phones without live blur. */
 export const frostSolid: ViewStyle = { ...glass, backgroundColor: 'rgba(23,21,35,0.96)' };
 /** A small button or chip on glass. */
