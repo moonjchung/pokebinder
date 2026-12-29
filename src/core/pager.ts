@@ -3,7 +3,7 @@ export function landing(index: number, count: number, dx: number, vx: number, wi
   'worklet';
   const flick = Math.abs(vx) > 450 && Math.abs(dx) > 12;
   // A flick back the other way is a change of mind, so it stays
-  const step = flick ? (vx < 0 && dx < 0 ? 1 : vx > 0 && dx > 0 ? -1 : 0) : dx < -width * 0.3 ? 1 : dx > width * 0.3 ? -1 : 0;
+  const step = flick ? (vx < 0 && dx < 0 ? 1 : vx > 0 && dx > 0 ? -1 : 0) : dx < -width * 0.2 ? 1 : dx > width * 0.2 ? -1 : 0;
   return Math.min(count - 1, Math.max(0, index + step));
 }
 
