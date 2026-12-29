@@ -11,6 +11,7 @@ import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
 import { InspectPicture } from '../ui/Inspect';
 import { CheckHistory, fillFromMarket } from '../ui/checks';
+import { PriceGraph } from '../ui/graph';
 import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, IconBtn, Notice, Panel, Row, Sheet, T, Top } from '../ui/kit';
 import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, PrintingChips, printingsOf, SOURCE, Stepper, useLive } from '../ui/shared';
 
@@ -53,6 +54,7 @@ export function ItemScreen({ id }: { id: number }) {
         {i.manualUrl && /^https:\/\//.test(i.manualUrl) ? <Btn icon="link" style={{ backgroundColor: C.coverRaised }} label="Open your price source" onPress={() => openUrl(i.manualUrl!, st.say)} /> : null}
       </View>
 
+      {printed ? <PriceGraph item={i} lots={lots} width={width - 32} /> : null}
       <Panel title="Purchases" action="Add" actionLabel="Add a purchase" onAction={() => setLot('new')}>
         {profit !== null ? <T style={{ paddingHorizontal: 16, paddingBottom: 8, color: profit >= 0 ? C.up : C.down }}>{signed(profit, i.currency!)} on {money(cost, i.currency)} spent</T> : null}
         {lots.map((l) => <Row key={l.id} label="Edit purchase" onPress={() => setLot(l)}><View style={{ flex: 1 }}><T>{l.unitCost === null ? 'Cost not recorded' : `${money(l.unitCost, l.currency)} each`}</T><Dim>{l.acquiredAt ? niceDate(l.acquiredAt) : 'No date'}</Dim></View><T style={{ fontWeight: '700' }}>×{l.qty}</T><Icon name="chevron-forward" size={18} color={C.dim} /></Row>)}

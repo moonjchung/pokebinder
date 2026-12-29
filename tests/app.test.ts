@@ -4,13 +4,14 @@ import { open, temp, fresh, catalog, usd, eur, fakeFetch } from './helpers';
 import { migrate } from '../src/db/schema';
 import * as B from '../src/db/binder'; import * as C from '../src/db/catalog'; import { flagGuessedPrintings } from '../src/db/repair';
 import { bestQuote, parseLiveCard, quotesFor } from '../src/core/prices';
+import * as G from '../src/core/graph';
 import { Decider } from '../src/core/decide';
 import { readClues, type OcrLine } from '../src/core/match';
 import { parseQuery, numKey } from '../src/core/text';
 import { isGeneralPrice, summarize, money, parseAmount } from '../src/core/money';
 import { parseCsv, readImport, toCsv } from '../src/core/csv';
 import { Client, tcgplayerUrl } from '../src/services/tcgdex';
-import { getLive, refreshAll, returnToMarket, checkNewSets } from '../src/services/pricing';
+import { freshSince, getLive, refreshAll, returnToMarket, checkNewSets } from '../src/services/pricing';
 import { buildBackup, buildCsv, matchPrinting, planImport, readBackup, restoreBackup, runImport } from '../src/services/transfer';
 
 const client = (cards: any, log?: string[]) => new Client(fakeFetch(cards, log), 0, 4, 1000, 1);
@@ -181,7 +182,7 @@ test('binder: graded cards never take a raw market price', async () => {
   assert.equal((await B.getItem(db, id))!.price, null);
 });
 
-test('refresh: updates, keeps last price when none is offered, keeps on failure, skips typed prices', async () => {
+test('refresh: updates, keeps last price when none is offered, keeps on failure, never changes typed prices', async () => {
   const db = await fresh(); const q = { source: 'tcgplayer', amount: 7, currency: 'USD', low: null, updated: null };
   const [a, b, c, d] = await B.addCopies(db, [await copy('swsh3-136', 'reverse'), await copy('sv03-223', 'holo', { quote: q }), await copy('sv03-125', 'holo', { quote: q }), await copy('base1-4', 'holo|unlimited', { manual: { amount: 150, currency: 'USD', note: 'card show' } })]);
   const api = { 'swsh3-136': furret, 'sv03-223': { id: 'sv03-223', name: 'Charizard ex', variants_detailed: [{ type: 'holo', thirdParty: { tcgplayer: 1 }, pricing: { tcgplayer: null, cardmarket: null } }] }, 'sv03-125': 'down' };
@@ -191,7 +192,7 @@ test('refresh: updates, keeps last price when none is offered, keeps on failure,
   const kept = (await B.getItem(db, b))!; assert.equal(kept.price, 7); assert.equal(kept.priceMissing, true);
   assert.equal((await B.getItem(db, c))!.price, 7);
   assert.equal((await B.getItem(db, d))!.price, 150);
-  assert.equal(log.some((u) => u.includes('base1-4')), false);
+  assert.equal(log.some((u) => u.includes('base1-4')), true, 'a typed card is still looked up for its price history');
   assert.equal((await B.priceHistory(db, 'swsh3-136', 'en', 'reverse', 'tcgplayer')).length, 1);
   assert.equal((await B.valueHistory(db, 'USD')).length, 1);
 });
@@ -360,4 +361,43 @@ test('grid: only a played raw card at the general price is labelled as a market 
 
 test('inspect: only holo and reverse printings shine, and an unknown printing never does', () => {
   assert.deepEqual(['holo', 'holo|||1st-edition', 'reverse', 'reverse||||pokeball', 'normal', 'normal|||1st-edition', 'unknown', ''].map(foilOf), ['holo', 'holo', 'reverse', 'reverse', null, null, null, null]);
+});
+
+test('opening the app: a card with a typed price gets market history and keeps its price', async () => {
+  const db = await fresh(); const [a] = await B.addCopies(db, [await copy('swsh3-136', 'normal', { manual: { amount: 9, currency: 'USD' } }), await copy('sm1-18', 'normal', { grader: 'PSA', grade: '9' })]); const before = await B.getItem(db, a);
+  const log: string[] = []; const r = await refreshAll(db, cat, client({ 'swsh3-136': furret }, log), 'tcgplayer', undefined, false);
+  assert.deepEqual([r.manual, r.updated, r.failed, log.length], [1, 0, 0, 1], 'a graded card is not looked up'); assert.deepEqual(await B.getItem(db, a), before);
+  assert.deepEqual((await B.priceHistory(db, 'swsh3-136', 'en', 'normal', 'tcgplayer')).map((h) => [h.day, h.amount]), [[B.today(), 0.1]]);
+});
+test('opening the app: every day gets its own check, even within 12 hours', () => {
+  const h = (n: number) => freshSince(new Date(2026, 11, 28, n)); const at = (d: number, n: number) => new Date(2026, 11, d, n).getTime();
+  assert.equal(h(7), at(28, 0), 'last night is not today'); assert.equal(h(20), at(28, 8));
+});
+test('opening the app: an update that was cut off is finished from the prices already on the phone', async () => {
+  const db = await fresh(); const log: string[] = []; const c = client({ 'swsh3-136': furret }, log); const [a] = await B.addCopies(db, [await copy('swsh3-136', 'normal')]); const w = await copy('swsh3-136', 'reverse');
+  await B.addWish(db, { cardId: 'swsh3-136', lang: 'en', variantKey: 'reverse', variantLabel: 'Reverse', target: 0.5, currency: 'USD', name: 'Furret', setName: 'x', num: '136', official: 189, setId: 'swsh3', serieId: 'swsh', price: null, priceCurrency: null } as any); void w;
+  await refreshAll(db, cat, c, 'tcgplayer', undefined, false); assert.equal(await B.getSetting(db, 'updating'), '');
+  await db.runAsync("UPDATE items SET price=5, priceCheckedAt='2026-01-01T00:00:00.000Z'"); await db.runAsync('UPDATE wishlist SET price=5'); await B.setSetting(db, 'updating', '1'); log.length = 0;
+  const r = await refreshAll(db, cat, c, 'tcgplayer', undefined, false); assert.equal(log.length, 0); assert.equal((await B.getItem(db, a))!.price, 0.1); assert.equal((await B.listWishes(db))[0].price, 0.4); assert.equal(r.fetched, 0);
+  await db.runAsync("UPDATE items SET price=5, priceCheckedAt='2026-01-01T00:00:00.000Z'"); assert.equal((await refreshAll(db, cat, c, 'tcgplayer', undefined, false)).hits.length, 1, 'newer prices seen on the card page reach the binder too');
+  assert.equal((await B.getItem(db, a))!.price, 0.1); assert.equal((await refreshAll(db, cat, c, 'tcgplayer', undefined, false)).hits.length, 0, 'then there is nothing left to do');
+});
+test('graph: only prices for the same condition or grade become dots', () => {
+  const c = (o: object) => ({ id: 1, condition: 'NM', grader: '', grade: '', checkedAt: '2026-12-01T10:00:00Z', ...o }) as any; const list = [c({ id: 1, checkedAt: '2026-12-20T10:00:00Z' }), c({ id: 2 }), c({ id: 3, condition: 'LP' }), c({ id: 4, grader: 'PSA', grade: '9' }), c({ id: 5, grader: 'PSA', grade: '10' })];
+  const ids = (o: object) => G.matching(list, { condition: 'NM', grader: '', grade: '', ...o } as any).map((x) => x.id);
+  assert.deepEqual([ids({}), ids({ condition: 'LP' }), ids({ grader: 'PSA', grade: '10' }), ids({ condition: 'HP' })], [[2, 1], [3], [5], []]);
+});
+test('graph: ranges appear as the history grows', () => {
+  assert.deepEqual(G.rangesFor('2026-12-01', '2026-12-28'), []); assert.deepEqual(G.rangesFor('2026-10-01', '2026-12-28'), ['1M', 'All']); assert.deepEqual(G.rangesFor('2025-01-01', '2026-12-28'), ['1M', '3M', '6M', '1Y', 'All']);
+  assert.equal(G.startOf('1M', '2026-01-01', '2026-12-28'), '2026-11-28'); assert.equal(G.startOf('All', '2026-01-01', '2026-12-28'), '2026-01-01'); assert.equal(G.startOf('1Y', '2026-11-01', '2026-12-28'), '2026-11-01');
+});
+test('graph: what was paid is averaged in one currency, and a far-off cost does not flatten the line', () => {
+  const lot = (qty: number, unitCost: number | null, currency: string | null) => ({ qty, unitCost, currency });
+  assert.deepEqual(G.averagePaid([lot(1, 4, 'USD'), lot(3, 8, 'USD'), lot(1, 100, 'EUR'), lot(2, null, null)], 'USD'), { v: 7, same: false }); assert.equal(G.averagePaid([lot(1, 4, 'EUR')], 'USD'), null);
+  const p = [{ day: '2026-12-01', v: 5 }, { day: '2026-12-03', v: 5.2 }, { day: '2026-12-11', v: 5.6 }];
+  const near = G.draw(p, [{ day: '2026-12-05', v: 5.1 }], 4.5, 200, 100); assert.equal(near.paidOff, null); assert.ok(near.paidY! > near.line[0].y); assert.ok(Math.abs((near.line[1].x - 9) / 182 - 0.2) < 1e-9, 'days are spaced by date');
+  for (const v of [...near.line, ...near.dots]) assert.ok(v.x >= 9 && v.x <= 191 && v.y >= 9 && v.y <= 91);
+  assert.deepEqual([G.draw(p, [], 60, 200, 100).paidOff, G.draw(p, [], 0.5, 200, 100).paidOff], ['above', 'below']);
+  const flat = G.draw([{ day: '2026-12-01', v: 100 }, { day: '2026-12-02', v: 100.01 }], [], null, 200, 100); assert.ok(Math.abs(flat.line[0].y - flat.line[1].y) < 1, 'a cent on a $100 card is not a cliff');
+  assert.equal(G.nearest(near.line, 40), 1); assert.deepEqual([G.percent(5, 5.5), G.percent(100, 100.01)], ['10%', 'under 1%']);
 });
