@@ -73,6 +73,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 - Version 1.0.0 (build 12) on emulators with Android 14 and 11: every screen looked at, all earlier phone tests, and Android accepted it over the published 1.9.0. Drawing a card page while swiping is about a third slower than in 1.9.0 on software graphics. Scrolling with live blur is about four times slower there, which a real graphics chip should handle but hasn't been measured.
 - The emulator's usual software graphics (swiftshader_indirect) shuts down when a 1.0 card page is swiped, whatever the glass settings. ANGLE (swangle_indirect) doesn't, so the swipe test uses it. No crash was seen in the app itself.
+- Swiping, same slow phone: no swipe lost in about 125, slow and fast. A flick made while the last card was still sliding used to be ignored, in 1.9.0 too, and now counts. A slow drag changes the card after a fifth of the screen.
 - 52 automated tests pass on a real SQLite engine with the real card list.
 - The release APK builds on GitHub.
 - On an Android 14 emulator, a build of the same code opened in about a second, searched offline, loaded a live TCGplayer price, a live Cardmarket price and the card picture, saved a card, kept it after a restart, ran the camera screen and exported a CSV. No crashes.
