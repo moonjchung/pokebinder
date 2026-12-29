@@ -29,7 +29,7 @@ start(); tap('^Binder$'); time.sleep(3); tap('^Value$'); time.sleep(3); tap('^Ca
 prv(); at(1, 'Card 60', 'the first card holds'); nxt(); at(2, 'Card 59', 'swiping left goes to the next card'); shot('second'); prv(); at(1, 'Card 60', 'swiping right goes back')
 swipe(700, 560, ms=700); at(1, 'Card 60', 'a short drag springs back')
 sh('shell', 'input', 'motionevent', 'DOWN', '850', '1100'); [sh('shell', 'input', 'motionevent', 'MOVE', str(850 - 50 * k), '1100') for k in range(1, 10)]; shot('halfway'); sh('shell', 'input', 'motionevent', 'UP', '400', '1100'); time.sleep(2); at(2, 'Card 59', 'dragging part way moves on')
-sh('shell', 'input', 'swipe', '540', '1700', '540', '1000', '600'); time.sleep(2); g = find('^Price graph'); y = (g[1] + g[3]) // 2; swipe(800, 250, y, 400); swipe(800, 250, y, 90); at(2, 'Card 59', 'dragging the graph keeps the card'); shot('graph')
+sh('shell', 'input', 'swipe', '540', '1700', '540', '1000', '600'); time.sleep(2); g = find('^Price graph'); check(g, 'the page scrolls up and down after a swipe'); y = (g[1] + g[3]) // 2; swipe(800, 250, y, 400); swipe(800, 250, y, 90); at(2, 'Card 59', 'dragging the graph keeps the card'); shot('graph')
 b = find('^Purchases$'); nxt(y=(b[1] + b[3]) // 2); at(3, 'Card 58', 'swiping below the graph changes the card'); g = find('^Tracking since|^No prices saved', 5)
 if g: nxt(y=(g[1] + g[3]) // 2); at(4, 'Card 57', 'an empty graph can be swiped'); prv(); at(3, 'Card 58', 'and back')
 # Taps must still land after the row has moved, even with a shaky finger

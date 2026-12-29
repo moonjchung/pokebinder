@@ -1,5 +1,5 @@
 import React, { createContext, useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture, type PanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -34,7 +34,8 @@ export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; in
   });
   const row = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return <PagerPan.Provider value={pan}><GestureDetector gesture={pan}><View collapsable={false} style={{ flex: 1, overflow: 'hidden' }}>
-    <Animated.View style={[StyleSheet.absoluteFill, row]}>
+    {/* As wide as all the pages: Android only passes touches to what lies inside its parent, so a narrower row would stop pages from scrolling */}
+    <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: count * W }, row]}>
       {ids.slice(Math.max(0, index - 1), index + 2).map((id) => { const n = ids.indexOf(id); const on = n === index;
         return on || near ? <View key={id} pointerEvents={on ? 'auto' : 'none'} importantForAccessibility={on ? 'auto' : 'no-hide-descendants'} style={{ position: 'absolute', top: 0, bottom: 0, left: n * W, width: W }}>{render(id)}</View> : null; })}
     </Animated.View></View></GestureDetector></PagerPan.Provider>;
