@@ -18,6 +18,19 @@ def held(x1, y1, x2, y2, name):
     sh('shell', 'input', 'motionevent', 'DOWN', str(x1), str(y1))
     for i in range(1, 9): sh('shell', 'input', 'motionevent', 'MOVE', str(x1 + (x2 - x1) * i // 8), str(y1 + (y2 - y1) * i // 8))
     time.sleep(.6); shot(name); g = grab(); sh('shell', 'input', 'motionevent', 'UP', str(x2), str(y2)); time.sleep(2); return g
+def pinch(a0, b0, a1, b1, steps=24):
+    """Two real touches on the emulator's screen, moving at the speed of fingers."""
+    info = sh('shell', 'getevent', '-lp'); dev = re.search(r'(/dev/input/event\d+)\n\s+name:\s+"virtio_input_multi_touch_1"', info)[1]
+    part = info[info.index(dev):]; mx = int(re.search(r'ABS_MT_POSITION_X.*?max (\d+)', part)[1]); my = int(re.search(r'ABS_MT_POSITION_Y.*?max (\d+)', part)[1])
+    out = []; ev = lambda t, c, v: out.append(f'sendevent {dev} {t} {c} {v}')
+    def put(slot, p): ev(3, 47, slot); ev(3, 53, int(p[0] * mx / 1080)); ev(3, 54, int(p[1] * my / 2400))
+    for slot, p in ((0, a0), (1, b0)): ev(3, 47, slot); ev(3, 57, slot + 1); put(slot, p); ev(3, 58, 1024)
+    ev(0, 0, 0)
+    for i in range(1, steps + 1):
+        for slot, p, q in ((0, a0, a1), (1, b0, b1)): put(slot, (p[0] + (q[0] - p[0]) * i / steps, p[1] + (q[1] - p[1]) * i / steps))
+        ev(0, 0, 0)
+    for slot in (0, 1): ev(3, 47, slot); ev(3, 58, 0); ev(3, 57, -1)
+    ev(0, 0, 0); open('/tmp/p.sh', 'w').write('\n'.join(out) + '\n'); sh('push', '/tmp/p.sh', '/data/local/tmp/p.sh'); t = time.time(); r = sh('shell', 'sh /data/local/tmp/p.sh 2>&1'); print('PINCH', dev, mx, my, round(time.time() - t, 2), r[:200], flush=True); time.sleep(2)
 def twice(x, y): sh('shell', f'input tap {x} {y} & sleep 0.09; input tap {x} {y}; wait'); time.sleep(2)
 boot(); sh('logcat', '-c'); start(); see('Start your binder', 'opens', 90)
 sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip(); sh('shell', 'am', 'force-stop', APP)
@@ -34,8 +47,10 @@ for name in ['Charizard ex', 'Torracat', 'Bounsweet']:
         twice(540, 900); see('^Drag to move', 'double-tap zooms in'); z = grab(); shot('zoomed'); sh('shell', 'input', 'swipe', '700', '1500', '400', '1000', '400'); time.sleep(2); m = grab(); shot('moved'); check(diff(m, z) > 6, 'drag moves around when zoomed', round(diff(m, z), 1))
         twice(540, 1200); see('^Drag to tilt', 'double-tap goes back'); check(diff(grab(), flat) < 1.5, 'back to the whole card', round(diff(grab(), flat), 2))
         tap('^Zoom in$'); see('^Drag to move', 'zoom button works'); tap('^Show the whole card$'); see('^Drag to tilt', 'and back')
-        open('/tmp/pinch.txt', 'w').write('type= raw events\ncount= 1\nspeed= 1.0\nstart data >>\nPinchZoom(480,1200,150,700,600,1200,930,1700,20)\n'); sh('push', '/tmp/pinch.txt', '/data/local/tmp/pinch.txt'); print(sh('shell', 'monkey', '-f', '/data/local/tmp/pinch.txt', '1')[-200:]); time.sleep(2)
-        shot('pinched'); see('^Drag to move', 'pinch zooms in'); key('4'); time.sleep(1); see('^Edit card$', 'Back closes it from a zoom')
+        before = grab(); pinch((480, 1150), (600, 1250), (250, 800), (830, 1600)); shot('pinched'); see('^Drag to move', 'pinch zooms in'); check(diff(grab(), before) > 6, 'pinch makes the card bigger')
+        pinch((250, 800), (830, 1600), (500, 1150), (580, 1250)); see('^Drag to tilt', 'pinching in goes back to the whole card'); check(diff(grab(), before) < 1.5, 'and lands flat', round(diff(grab(), before), 2))
+        pinch((480, 1150), (600, 1250), (250, 800), (830, 1600))
+        key('4'); time.sleep(1); see('^Edit card$', 'Back closes it from a zoom')
     else: tap('^Close$'); see('^Edit card$', 'the X closes it')
     key('4')
 tap('^Binder$'); time.sleep(2); b = find('^Torracat, '); x, y = str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2); sh('shell', 'input', 'swipe', x, y, x, y, '900'); time.sleep(3); see('^Drag to tilt', 'holding a card in the grid opens it'); shot('held')

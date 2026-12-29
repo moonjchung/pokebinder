@@ -15,6 +15,7 @@ import { C, CardImage, Dim, IconBtn, T } from './kit';
 type Pic = { lang: Lang; serieId: string | null; setId: string; num: string; name: string };
 export type Inspected = { card: Pic; label: string; foil: Foil; from: { x: number; y: number; width: number } | null };
 
+const PILL = '#070C16D9';
 const RATIO = 1.395, MAX_TILT = 32, MAX_ZOOM = 3, STEP = 2.2;
 const SPRING = { damping: 14, stiffness: 130, mass: 0.9 };
 const SETTLE = { damping: 24, stiffness: 180 };
@@ -42,7 +43,7 @@ export function Inspect() {
 function Stage({ it, onClose }: { it: Inspected; onClose: () => void }) {
   const { width: W, height: H } = useWindowDimensions(); const inset = useSafeAreaInsets(); const calm = useReducedMotion();
   const w = Math.min(W - 48, (H - inset.top - inset.bottom - 200) / RATIO), h = w * RATIO;
-  const [bad, setBad] = useState(false); const [zoomed, setZoomed] = useState(false); const closing = useRef(false);
+  const [bad, setBad] = useState(false); const [loaded, setLoaded] = useState(false); const [zoomed, setZoomed] = useState(false); const closing = useRef(false);
   const high = imageUrl(it.card, 'high'), low = imageUrl(it.card, 'low');
 
   const open = useSharedValue(0); // 0 is where the picture was on the page, 1 is the middle of the screen
@@ -116,7 +117,7 @@ function Stage({ it, onClose }: { it: Inspected; onClose: () => void }) {
     return { transform: [{ perspective: 900 }, { translateX: tx.value + fromX * (1 - o) }, { translateY: ty.value + fromY * (1 - o) }, { scale: scale.value * (fromS + (1 - fromS) * o) }, { rotateX: `${rx.value}deg` }, { rotateY: `${ry.value}deg` }] };
   });
   const lean = () => { 'worklet'; return Math.min(1, Math.hypot(rx.value, ry.value) / 22); };
-  const foil = useAnimatedStyle(() => ({ opacity: 0.22 + 0.58 * lean(), transform: [{ translateX: ((ry.value - rx.value * 0.6) / MAX_TILT) * w * 0.75 }] }));
+  const foil = useAnimatedStyle(() => ({ opacity: 0.22 + 0.58 * lean(), transform: [{ translateX: ((ry.value - rx.value * 0.6) / MAX_TILT) * w * 0.6 }] }));
   const glare = useAnimatedStyle(() => ({ opacity: 0.5 * lean(), transform: [{ translateX: (ry.value / MAX_TILT) * w * 1.1 }, { translateY: (-rx.value / MAX_TILT) * h * 0.4 }] }));
 
   return <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
@@ -126,20 +127,20 @@ function Stage({ it, onClose }: { it: Inspected; onClose: () => void }) {
         <Animated.View accessible accessibilityLabel={`${it.card.name}, ${it.label}`} style={[{ width: w, height: h, borderRadius: w * 0.045, overflow: 'hidden', backgroundColor: C.raised }, body]}>
           {!high || bad ? <CardImage card={it.card} width={w} /> : <>
             {/* Full size, so zooming in shows every pixel there is */}
-            <Image source={{ uri: high }} placeholder={low ? { uri: low } : undefined} placeholderContentFit="cover" allowDownscaling={false} contentFit="cover" cachePolicy="disk" style={{ width: w, height: h }} onError={() => setBad(true)} />
-            {it.foil ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -w, top: 0, width: w * 3, height: h, mixBlendMode: 'overlay' }, foil]}><Rainbow w={w * 3} h={h} /></Animated.View> : null}
+            <Image source={{ uri: high }} placeholder={low ? { uri: low } : undefined} placeholderContentFit="cover" allowDownscaling={false} contentFit="cover" cachePolicy="disk" style={{ width: w, height: h }} onLoad={() => setLoaded(true)} onError={() => setBad(true)} />
+            {it.foil && loaded ? <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -w, top: 0, width: w * 3, height: h, mixBlendMode: 'overlay' }, foil]}><Rainbow w={w * 3} h={h} /></Animated.View> : null}
             {/* A reverse holo shines everywhere except its picture, so the picture is laid over the shine again */}
-            {it.foil === 'reverse' ? <View pointerEvents="none" style={{ position: 'absolute', left: w * 0.075, top: h * 0.115, width: w * 0.85, height: h * 0.385, overflow: 'hidden' }}><Image source={{ uri: high }} allowDownscaling={false} contentFit="cover" cachePolicy="disk" style={{ position: 'absolute', left: -w * 0.075, top: -h * 0.115, width: w, height: h }} /></View> : null}
+            {it.foil === 'reverse' && loaded ? <View pointerEvents="none" style={{ position: 'absolute', left: w * 0.075, top: h * 0.115, width: w * 0.85, height: h * 0.385, overflow: 'hidden' }}><Image source={{ uri: high }} allowDownscaling={false} contentFit="cover" cachePolicy="disk" style={{ position: 'absolute', left: -w * 0.075, top: -h * 0.115, width: w, height: h }} /></View> : null}
           </>}
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -w * 0.5, top: -h * 0.5, width: w * 2, height: h * 2 }, glare]}><Shine w={w * 2} h={h * 2} /></Animated.View>
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: -w * 1.5, top: -h * 0.5, width: w * 4, height: h * 2 }, glare]}><Shine w={w * 4} h={h * 2} /></Animated.View>
         </Animated.View>
       </View>
     </GestureDetector>
     <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: 0, right: 0, top: inset.top, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8 }, back]}>
-      <View pointerEvents="none" style={{ flex: 1 }}><T lines={1} style={{ fontWeight: '700' }}>{it.card.name}</T><Dim lines={1}>{it.label}</Dim></View>
-      <IconBtn name={zoomed ? 'contract' : 'expand'} label={zoomed ? 'Show the whole card' : 'Zoom in'} onPress={() => zoomTo(zoomed ? 1 : STEP, W / 2, H / 2)} /><IconBtn name="close" label="Close" onPress={close} />
+      <View pointerEvents="none" style={{ flex: 1, opacity: zoomed ? 0 : 1 }}><T lines={1} style={{ fontWeight: '700' }}>{it.card.name}</T><Dim lines={1}>{it.label}</Dim></View>
+      <View style={{ flexDirection: 'row', borderRadius: 24, backgroundColor: zoomed ? PILL : undefined }}><IconBtn name={zoomed ? 'contract' : 'expand'} label={zoomed ? 'Show the whole card' : 'Zoom in'} onPress={() => zoomTo(zoomed ? 1 : STEP, W / 2, H / 2)} /><IconBtn name="close" label="Close" onPress={close} /></View>
     </Animated.View>
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 24, right: 24, bottom: inset.bottom + 24 }, back]}><Dim style={{ textAlign: 'center' }}>{zoomed ? 'Drag to move around. Double-tap to go back.' : 'Drag to tilt. Pinch or double-tap to zoom.'}</Dim></Animated.View>
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 24, right: 24, bottom: inset.bottom + 24, alignItems: 'center' }, back]}><Dim style={{ textAlign: 'center', borderRadius: 18, overflow: 'hidden', paddingVertical: 7, paddingHorizontal: 16, backgroundColor: zoomed ? PILL : undefined, color: zoomed ? C.text : C.dim }}>{zoomed ? 'Drag to move around. Double-tap to go back.' : 'Drag to tilt. Pinch or double-tap to zoom.'}</Dim></Animated.View>
   </View>;
 }
 
@@ -151,5 +152,5 @@ const Rainbow = React.memo(function Rainbow({ w, h }: { w: number; h: number }) 
   return <Svg width={w} height={h}><Defs><LinearGradient id="foil" x1="0" y1="0" x2="1" y2="0.35">{stops.map(([o, c, a]) => <Stop key={o} offset={o} stopColor={c} stopOpacity={a} />)}</LinearGradient></Defs><Rect width={w} height={h} fill="url(#foil)" /></Svg>;
 });
 const Shine = React.memo(function Shine({ w, h }: { w: number; h: number }) {
-  return <Svg width={w} height={h}><Defs><LinearGradient id="shine" x1="0" y1="0" x2="1" y2="0.6">{([[0.32, 0], [0.47, 0.75], [0.53, 0.75], [0.68, 0]] as const).map(([o, a]) => <Stop key={o} offset={o} stopColor="#fff" stopOpacity={a} />)}</LinearGradient></Defs><Rect width={w} height={h} fill="url(#shine)" /></Svg>;
+  return <Svg width={w} height={h}><Defs><LinearGradient id="shine" x1="0" y1="0" x2="1" y2="0.25">{([[0.38, 0], [0.5, 0.75], [0.56, 0.75], [0.68, 0]] as const).map(([o, a]) => <Stop key={o} offset={o} stopColor="#fff" stopOpacity={a} />)}</LinearGradient></Defs><Rect width={w} height={h} fill="url(#shine)" /></Svg>;
 });
