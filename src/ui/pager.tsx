@@ -1,6 +1,6 @@
-import React, { createContext, useEffect, useState } from 'react';
+import React, { createContext, useEffect, useMemo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { GestureDetector, usePanGesture, type PanGesture } from 'react-native-gesture-handler';
+import { GestureDetector, usePanGesture, type PanGesture, type PanGestureConfig } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { landing } from '../core/pager';
@@ -17,7 +17,8 @@ export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; in
   const x = useSharedValue(-index * W), at = useSharedValue(index), from = useSharedValue(0);
   // Not on every new index: a quick second swipe can already be ahead of it, and would be pulled back
   useEffect(() => { at.value = index; x.value = -index * W; }, [W, jump]);
-  const pan = usePanGesture({
+  // Built once, not on every render: replacing it while a finger is down can lose that swipe
+  const config = useMemo<PanGestureConfig>(() => ({
     enabled: count > 1, maxPointers: 1, activeOffsetX: [-14, 14], failOffsetY: [-14, 14],
     onActivate: () => { 'worklet'; from.value = x.value; },
     onUpdate: (e) => {
@@ -31,7 +32,8 @@ export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; in
       if (next !== at.value) { at.value = next; scheduleOnRN(onIndex, next); }
       x.value = calm ? withTiming(-next * W, { duration: 0 }) : withSpring(-next * W, { ...SETTLE, velocity: e.velocityX });
     },
-  });
+  }), [count, W, calm, onIndex]);
+  const pan = usePanGesture(config);
   const row = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   return <PagerPan.Provider value={pan}><GestureDetector gesture={pan}><View collapsable={false} style={{ flex: 1, overflow: 'hidden' }}>
     {/* As wide as all the pages: Android only passes touches to what lies inside its parent, so a narrower row would stop pages from scrolling */}

@@ -42,8 +42,12 @@ tap('^Remove from binder$'); tap('^Cancel$'); at(4, 'Card 57', 'Cancel keeps the
 for _ in range(6): nxt(ms=110, wait=.15)
 time.sleep(3); w = ' | '.join(a or d for a, d, c, b in nodes()); m = re.search(r'Card (\d+) \| Card (\d+) of 61', w) or re.search(r'Card (\d+).*?Card (\d+) of 61', w); print('FAST', m and m.groups())
 check(m and int(m[2]) >= 6 and int(m[1]) == 61 - int(m[2]), 'fast swipes keep the title and place together', m and m.groups()); p = int(m[2]) if m else 10; see(f'^Inspect Card {61 - p}$', 'and show that card'); shot('fast')
-while p < 34: nxt(ms=150, wait=.9); p += 1
-time.sleep(1); at(34, 'Card 27', 'far down the binder'); back(); time.sleep(2); see('^Card 27, ', 'the binder comes back to that card', 6); shot('returned'); tap('^Card 27, '); at(34, 'Card 27', 'the same order again'); back(); time.sleep(1); see('^Card 27, ', 'and stays put', 6)
+def count(moves, move, wait):
+    for _ in range(moves): move(ms=150, wait=wait)
+    time.sleep(3); m = re.search(r'Card (\d+) of 61', ' | '.join(a or d for a, d, c, b in nodes())); return int(m[1]) if m else 0
+e = count(50 - p, nxt, .5); check(e == 50, 'no swipe is lost going forward', e); f = count(e - 20, prv, .2); check(f == 20, 'or going back quickly', f)
+while f < 34: nxt(ms=150, wait=.9); f += 1
+time.sleep(1); at(34, 'Card 27', 'far down the binder'); back(); time.sleep(2); see('^Card 27, ', 'the binder comes back to that card', 6); shot('returned'); tap('^Card 27, '); at(33, 'Card 27', 'the repriced card has moved in the new order'); back(); time.sleep(1); see('^Card 27, ', 'and stays put', 6)
 # Search decides what is swiped through
 sh('shell', 'input', 'swipe', '540', '700', '540', '2200', '80'); sh('shell', 'input', 'swipe', '540', '700', '540', '2200', '80'); sh('shell', 'input', 'swipe', '540', '700', '540', '2200', '80'); time.sleep(3); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None); check(b, 'search box is back in view')
 if b:
