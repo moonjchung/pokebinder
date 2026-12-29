@@ -30,7 +30,9 @@ export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; in
       'worklet';
       const next = e.canceled ? at.value : landing(at.value, count, x.value + at.value * W, e.velocityX, W);
       if (next !== at.value) { at.value = next; scheduleOnRN(onIndex, next); }
-      x.value = calm ? withTiming(-next * W, { duration: 0 }) : withSpring(-next * W, { ...SETTLE, velocity: e.velocityX });
+      // Keep the finger's speed only when it already heads for the resting place
+      const way = -next * W - x.value, speed = way * e.velocityX > 0 ? e.velocityX : 0;
+      x.value = calm ? withTiming(-next * W, { duration: 0 }) : withSpring(-next * W, { ...SETTLE, velocity: speed });
     },
   }), [count, W, calm, onIndex]);
   const pan = usePanGesture(config);
