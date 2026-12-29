@@ -1,5 +1,5 @@
 name: Look at every screen
-on: { push: { branches: [clearer-glass, holo-glass] }, workflow_dispatch: }
+on: { push: { branches: [steady-outline, clearer-glass, holo-glass] }, workflow_dispatch: }
 permissions: { contents: write }
 jobs:
   looks:
@@ -18,7 +18,7 @@ jobs:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - run: gh release download build-12 -p PokeBinder.apk -O old.apk
+      - run: gh release download build-13 -p PokeBinder.apk -O old.apk
         env: { GH_TOKEN: "${{ github.token }}" }
       - uses: reactivecircus/android-emulator-runner@v2
         with:

@@ -37,7 +37,7 @@ class CardOcrModule : Module() {
       Prop("running") { view: CardCameraView, on: Boolean -> view.running = on }
       Prop("japanese") { view: CardCameraView, on: Boolean -> view.japanese = on }
       Prop("torch") { view: CardCameraView, on: Boolean -> view.torch = on }
-      Prop("found") { view: CardCameraView, on: Boolean -> view.found = on }
+      Prop("found") { view: CardCameraView, id: String -> view.found = id }
       Prop("fingerprints") { view: CardCameraView, uri: String? -> view.fingerprints(uri) }
       OnViewDestroys { view: CardCameraView -> view.release() }
     }

@@ -1,11 +1,14 @@
-# camera feed test
+# camera feed test, run 2
 import os, re, sys, time
 from phone import *
 boot()
 sh('logcat', '-c'); sh('shell', 'monkey', '-p', 'app.pokebinder.local', '1'); see('Start your binder', 'opens', 90)
 tap('^Scan$'); time.sleep(6)
+import subprocess
+film = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '75', '--size', '720x1600', '/sdcard/outline.mp4'])
 end = time.time() + 90
 while time.time() < end: shot('live'); time.sleep(1.2)
+film.wait(60); sh('pull', '/sdcard/outline.mp4', 'smoke/outline.mp4')
 see('^Review', 'cards were scanned', 5); tap('^Review'); time.sleep(3); shot('review')
 names = []
 for _ in range(9):

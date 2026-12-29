@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 29, 2026, for version 1.0.1 (Android build 13). This replaces the earlier brief and its v4 fix list.
+Updated December 29, 2026, for version 1.0.2 (Android build 14). This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -9,7 +9,7 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 ## What it does
 
 - **Look, "Holo":** near-black with frosted glass. The pink, violet and blue foil is kept for main buttons, selections and a thin line on each page's main panel. A card's page is lit by its own blurred picture. The Binder and Browse headers, the floating tab bar and pop-ups blur what is behind them. Phones before Android 12 get nearly solid panels, and Settings can turn live blur off. Colors are in `src/ui/theme.ts`, glass in `src/ui/glass.tsx`.
-- **Scan:** watches live video, snaps an outline to the card at any angle, and matches its picture against 27,790 stored fingerprints. It needs no connection. Two or three frames must agree. When cards share the same art, the printed number decides, and if that can't be read the app asks. A white flash, a shutter sound and a green "Scanned" banner confirm each card. The sound can be turned off on the Scan screen and stays quiet when the phone is on silent or vibrate. The queue is reviewed before saving.
+- **Scan:** watches live video, draws a steady outline on the edge of the card at any angle (violet while looking, mint once scanned), and matches its picture against 27,790 stored fingerprints. It needs no connection. Two or three frames must agree. When cards share the same art, the printed number decides, and if that can't be read the app asks. A white flash, a shutter sound and a green "Scanned" banner confirm each card. The sound can be turned off on the Scan screen and stays quiet when the phone is on silent or vibrate. The queue is reviewed before saving.
 - **Browse:** 35,160 English and Japanese cards offline. Japanese cards can be found by English Pokémon name. Set pages show what is owned and missing.
 - **Prices:** TCGplayer (USD) and Cardmarket (EUR) through TCGdex, for the exact printing. Price history builds up on the phone from the first day of use.
 - **Card page:** a large picture with the card's details, a price panel with eBay and TCGplayer blocks, then purchases and prices found. Card details and the trash can are at the top, and removing always asks first.
@@ -54,7 +54,8 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## How scanning works
 
-- `modules/card-ocr/android/src/main/cpp/vision.h` finds the card's edges, straightens it and compares a 64-byte fingerprint of the picture. The same file is used by the tests in `vision/`.
+- `modules/card-ocr/android/src/main/cpp/vision.h` finds the card's edges, straightens it and compares a 64-byte fingerprint of the picture. The same file is used by the tests in `vision/`. It also works out where the card itself ends, for the outline only. Matching and reading don't use that.
+- `steady.h`, next to it, decides how the outline moves: it blends looks together, holds still while the card does, slides to the next card, and fades. `vision/steady.py` measures it.
 - `src/core/decide.ts` turns frames into one card, waits for the number on look-alikes, and never adds a card twice while it stays in view.
 - Cards with no stored picture (about 1,600 English and 5,800 Japanese) are still read by name and number.
 - `assets/fingerprints.bin` holds fingerprints only. To rebuild it after new sets: update the catalog, run the "Collect pictures" workflow, then "Test picture matching", and copy the file from the `picture-results` branch.
@@ -71,6 +72,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Tested
 
+- Version 1.0.2 (build 14): steadier scan outline. On simulated camera clips made from 40 real card pictures, with the phone held still, the drawn outline moves 0.04 dp per step instead of 2.4, and the edge it follows is about 1% of the card's width from the real one. Matching gave the same results as 1.0.1 on 160 simulated shots, for about 15% more work per look. A camera video on Android 14 scanned all four cards, and every screen was looked at on Android 14 and 11. How it feels on a physical phone hasn't been checked. If one look takes more than two seconds, the outline fades until the next one.
 - Version 1.0.1 (build 13): clearer glass, with about half the white haze, and stronger colors in the card glow. Every screen looked at on Android 14 and 11, and the swipe, Binder and inspect tests run again.
 - Version 1.0.0 (build 12) on emulators with Android 14 and 11: every screen looked at, all earlier phone tests, and Android accepted it over the published 1.9.0. Drawing a card page while swiping is about a third slower than in 1.9.0 on software graphics. Scrolling with live blur is about four times slower there, which a real graphics chip should handle but hasn't been measured.
 - The emulator's usual software graphics (swiftshader_indirect) shuts down when a 1.0 card page is swiped, whatever the glass settings. ANGLE (swangle_indirect) doesn't, so the swipe test uses it. No crash was seen in the app itself.

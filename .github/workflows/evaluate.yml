@@ -1,6 +1,6 @@
 name: Test picture matching
 on:
-  push: { branches: [picture-scan], paths: ['vision/evaluate.py', 'vision/pbv.py', '.github/workflows/evaluate.yml'] }
+  push: { branches: [picture-scan], paths: ['vision/evaluate.py', 'vision/pbv.py', 'vision/steady.py', '.github/workflows/evaluate.yml'] }
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
@@ -12,6 +12,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with: { path: pics, key: none, restore-keys: pics- }
       - run: pip install -q opencv-python-headless numpy
+      - run: mkdir -p results && N=40 python3 vision/steady.py 2>&1 | tee results/steady.txt
       - run: python3 vision/evaluate.py 2>&1 | tee /tmp/log.txt; mv /tmp/log.txt results/
       - run: |
           cd results && git init -q -b picture-results && git add -A

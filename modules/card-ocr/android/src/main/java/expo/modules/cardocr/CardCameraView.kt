@@ -26,6 +26,7 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.LifecycleOwner
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -67,8 +68,12 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     set(v) { if (field != v) { field = v; post { closeReader() } } }
   var torch = false
     set(v) { field = v; camera?.cameraControl?.enableTorch(v) }
-  var found = false
-    set(v) { field = v; outline.found = v; outline.postInvalidate() }
+  /** The card that was just scanned, as "count:id". The count makes a second copy of the same card count as new. */
+  var found = ""
+    set(v) { if (field != v) { field = v; if (v.isNotEmpty()) { scannedAt = SystemClock.elapsedRealtime(); missed = 0; scanned = v.substringAfter(':') } } }
+  @Volatile private var scanned: String? = null
+  @Volatile private var scannedAt = 0L
+  @Volatile private var missed = 0
 
   init {
     // The video surface is added late, and React Native would never lay it out (expo-camera does the same)
@@ -160,7 +165,7 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 
   private var frames = 0
-  private val quad = FloatArray(8)
+  private val quad = FloatArray(16) // the matched rectangle, then the edge of the card
   private val ids = arrayOfNulls<String>(12)
   private val far = FloatArray(12)
 
@@ -174,9 +179,12 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     val ms = SystemClock.elapsedRealtime() - t0
     val best = if (n > 0) far[0] else 1f
     if (frames++ % 20 == 0) Log.d(TAG, "frame ${w}x$h turned $rot: $n matches, best ${if (n > 0) far[0] else 1f} ${ids[0]}, $ms ms")
-    outline.show(if (n > 0 && best < SURE) quad else null, w, h)
-    val hits = (0 until max(n, 0)).map { mapOf("id" to ids[it], "d" to far[it]) }
     val rival = if (n > 1) far[1] else 1f
+    val card = n > 0 && best < SURE
+    val scannedNow = isScanned(n, best)
+    if (card) outline.scanned = scannedNow
+    outline.show(if (card) quad else null, w, h, rival - best >= CLOSE)
+    val hits = (0 until max(n, 0)).map { mapOf("id" to ids[it], "d" to far[it]) }
     post { if (!gone) onScan(mapOf("hits" to hits, "card" to (n >= 0), "ms" to ms.toInt())) }
 
     // Text settles look-alikes, and covers cards that have no stored picture
@@ -184,12 +192,23 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     if (unsure && t0 - readAt > (if (n >= 0) 300 else 700) && reading.compareAndSet(false, true)) {
       readAt = t0
       try {
-        read(image, y, u, v, rot, w, h, if (n > 0 && best < SURE) quad else null)
+        read(image, y, u, v, rot, w, h, if (card) quad else null)
       } catch (e: Throwable) {
         reading.set(false)
         throw e
       }
     }
+  }
+
+  /** Whether the card in view is the one that was just scanned. Once it has been away for a moment it counts as a new card. */
+  private fun isScanned(n: Int, best: Float): Boolean {
+    val id = scanned ?: return false
+    val t = SystemClock.elapsedRealtime()
+    val here = best < SURE && (0 until n).any { ids[it] == id && far[it] <= best + CLOSE }
+    if (!here) missed++
+    if (missed > 0 && t - scannedAt > 500) { scanned = null; return false }
+    if (here) { scannedAt = t; missed = 0 }
+    return here
   }
 
   private fun read(image: ImageProxy, y: ImageProxy.PlaneProxy, u: ImageProxy.PlaneProxy, v: ImageProxy.PlaneProxy, rot: Int, w: Int, h: Int, card: FloatArray?) {
@@ -243,46 +262,85 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
   }
 }
 
-/** Draws the outline that snaps to the card. */
+/** Draws the outline around the card. Where it goes is worked out in steady.h, for every frame the screen shows. */
 private class Outline(context: Context) : View(context) {
   private val density = resources.displayMetrics.density
   private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4 * density; strokeJoin = Paint.Join.ROUND }
+  private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 11 * density; strokeJoin = Paint.Join.ROUND }
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
   private val path = Path()
-  private var now: FloatArray? = null
-  private var seen = 0L
-  var found = false
+  private val from = SystemClock.elapsedRealtime()
+  private val edge = FloatArray(8)
+  private val q = FloatArray(8)
+  private var mint = 0f
+  private var drawn = 0L
+  @Volatile var scanned = false
 
-  /** Corners arrive in camera pixels. The preview fills the view, so it is scaled up and centred. */
-  fun show(q: FloatArray?, w: Int, h: Int) {
-    val t = SystemClock.elapsedRealtime()
-    synchronized(this) {
-      if (q == null) {
-        if (t - seen > 350) now = null
-      } else {
-        val s = max(width / w.toFloat(), height / h.toFloat())
-        val dx = (width - w * s) / 2
-        val dy = (height - h * s) / 2
-        val next = FloatArray(8) { q[it] * s + if (it % 2 == 0) dx else dy }
-        val old = now
-        // Glide while tracking, jump when it is a different place
-        now = if (old != null && t - seen < 400 && (0 until 8).all { kotlin.math.abs(old[it] - next[it]) < 70 * density }) FloatArray(8) { old[it] * .35f + next[it] * .65f } else next
-        seen = t
-      }
-    }
-    postInvalidate()
+  init {
+    synchronized(LOCK) { Vision.steadyReset() }
+  }
+
+  private fun now() = (SystemClock.elapsedRealtime() - from) / 1000f
+
+  /** Corners arrive in camera pixels, the card's edge in the second half. The preview fills the view, so it is scaled up and centred. */
+  fun show(corners: FloatArray?, w: Int, h: Int, sure: Boolean) {
+    if (corners != null && width > 0) {
+      val s = max(width / w.toFloat(), height / h.toFloat())
+      val dx = (width - w * s) / 2
+      val dy = (height - h * s) / 2
+      for (i in 0 until 8) edge[i] = (corners[8 + i] * s + if (i % 2 == 0) dx else dy) / density
+      synchronized(LOCK) { Vision.steadyFeed(edge, now(), sure) }
+    } else if (corners == null) synchronized(LOCK) { Vision.steadyMiss() }
+    postInvalidateOnAnimation()
   }
 
   override fun onDraw(canvas: Canvas) {
-    val q = synchronized(this) { now } ?: return
-    path.rewind()
-    path.moveTo(q[0], q[1])
-    for (i in 1..3) path.lineTo(q[2 * i], q[2 * i + 1])
-    path.close()
-    val c = if (found) Color.rgb(143, 208, 175) else Color.rgb(233, 185, 73)
-    fill.color = Color.argb(40, Color.red(c), Color.green(c), Color.blue(c))
-    line.color = c
+    val t = SystemClock.elapsedRealtime()
+    val visible: Float
+    val busy: Boolean
+    synchronized(LOCK) {
+      visible = Vision.steadyFrame(now(), q)
+      busy = Vision.steadyBusy()
+    }
+    val to = if (scanned) 1f else 0f
+    val step = (t - drawn).coerceIn(0, 50) / 180f
+    drawn = t
+    // A new outline starts in the right colour, one that is already there changes softly
+    mint = if (visible < 0.1f) to else if (mint < to) minOf(to, mint + step) else maxOf(to, mint - step)
+    if (busy || mint != to) postInvalidateOnAnimation() else if (visible > 0f) postInvalidateDelayed(100)
+    if (visible <= 0f) return
+    round()
+    val c = ColorUtils.blendARGB(VIOLET, MINT, mint)
+    fun shade(a: Float) = ColorUtils.setAlphaComponent(c, (255 * a * visible).toInt())
+    fill.color = shade(0.12f)
+    glow.color = shade(0.22f)
+    line.color = shade(1f)
     canvas.drawPath(path, fill)
+    canvas.drawPath(path, glow)
     canvas.drawPath(path, line)
+  }
+
+  /** Corners as round as a real card's. */
+  private fun round() {
+    path.rewind()
+    for (i in 0 until 4) {
+      val x = q[2 * i] * density
+      val y = q[2 * i + 1] * density
+      fun toward(j: Int, move: Boolean) {
+        val ex = q[2 * j] * density - x
+        val ey = q[2 * j + 1] * density - y
+        val f = 0.055f * if (i % 2 == (if (move) 1 else 0)) 1f else 63f / 88f
+        if (!move) path.quadTo(x, y, x + ex * f, y + ey * f) else if (i == 0) path.moveTo(x + ex * f, y + ey * f) else path.lineTo(x + ex * f, y + ey * f)
+      }
+      toward((i + 3) % 4, true)
+      toward((i + 1) % 4, false)
+    }
+    path.close()
+  }
+
+  companion object {
+    private val LOCK = Any()
+    private val VIOLET = Color.rgb(185, 164, 255)
+    private val MINT = Color.rgb(125, 230, 184)
   }
 }

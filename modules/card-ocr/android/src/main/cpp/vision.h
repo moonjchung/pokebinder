@@ -210,7 +210,8 @@ class Finder {
 
 // ---------- matching ----------
 struct Hit { int i; float d; };
-struct Result { bool card = false; Quad quad; std::vector<Hit> hits; };
+/** quad is the rectangle that was matched. edge is where the card itself ends, which can be a little further out or in. */
+struct Result { bool card = false; Quad quad, edge; std::vector<Hit> hits; };
 
 class Matcher {
  public:
@@ -225,12 +226,13 @@ class Matcher {
     Result r; float best = 1; look(f, finder.find(f), language, r, best);
     // Nothing convincing: look again in finer detail, which finds small and distant cards
     if (best > .2f) look(f, finder.find(f, 14, 800), language, r, best);
+    if (!r.hits.empty() && best < .25f) found(f, prints[r.hits[0].i], r.edge);
     return r;
   }
  private:
   Finder finder;
   void look(const Frame &f, const std::vector<Quad> &qs, int language, Result &r, float &best) {
-    if (qs.empty()) return; if (!r.card) { r.quad = qs[0]; r.card = true; }
+    if (qs.empty()) return; if (!r.card) { r.quad = r.edge = qs[0]; r.card = true; }
     struct C { float d; int i; };
     for (auto &q : qs) {
       if (best < .1f) break;  // already obvious
@@ -251,10 +253,30 @@ class Matcher {
           Query a = p.query(dx, dy, gx, gy, flip); for (auto &t : top) t.d = std::min(t.d, dist(a, prints[t.i]));
         }
         std::sort(top.begin(), top.end(), less);
-        if (top[0].d < best) { best = top[0].d; r.quad = q; if (flip) { std::swap(r.quad.p[0], r.quad.p[2]); std::swap(r.quad.p[1], r.quad.p[3]); } r.hits.clear(); for (size_t i = 0; i < top.size() && i < 12; i++) r.hits.push_back({top[i].i, top[i].d}); }
+        if (top[0].d < best) { best = top[0].d; r.quad = q; if (flip) { std::swap(r.quad.p[0], r.quad.p[2]); std::swap(r.quad.p[1], r.quad.p[3]); } r.edge = r.quad; r.hits.clear(); for (size_t i = 0; i < top.size() && i < 12; i++) r.hits.push_back({top[i].i, top[i].d}); }
       }
     }
   }
+  /**
+   * The match tolerates a rectangle that is a little too big, too small or off centre, such as a sleeve or the printed
+   * border. The alignments that fit best say by how much, so every one of those rectangles leads to the same card edge.
+   */
+  void found(const Frame &f, const Print &p, Quad &edge) const {
+    auto grow = [](const Quad &on, float dx, float dy, float gx, float gy) { Homography t(on); Quad o = on; float l = .5f - .5f * (1 + gx) + dx, r = .5f + .5f * (1 + gx) + dx, u = .5f - .5f * (1 + gy) + dy, d = .5f + .5f * (1 + gy) + dy; o.p[0] = t.map(l, u); o.p[1] = t.map(r, u); o.p[2] = t.map(r, d); o.p[3] = t.map(l, d); return o; };
+    // Width and sideways place first, then height and up-down place. Roughly, then finely from there.
+    struct Pass { float step, slide; int n, m; }; float g[2] = {0, 0}, o[2] = {0, 0};
+    for (Pass z : {Pass{.03f, .7f, 2, 1}, Pass{.016f, .7f, 2, 1}}) {
+      Patch b(f, edge); g[0] = g[1] = o[0] = o[1] = 0;
+      for (int k = 0; k < 2; k++) {
+        float e[81], lo = 1, sum = 0; int c = 0;
+        for (int i = -z.n; i <= z.n; i++) for (int j = -z.m; j <= z.m; j++) { float G = i * z.step, D = j * z.step * z.slide; e[c] = dist(k ? b.query(o[0], D, g[0], G, 0) : b.query(D, 0, G, 0, 0), p); lo = std::min(lo, e[c++]); }
+        c = 0; float G = 0, D = 0; for (int i = -z.n; i <= z.n; i++) for (int j = -z.m; j <= z.m; j++) { float w = std::max(0.f, lo + SPAN - e[c++]); w *= w; sum += w; G += w * i * z.step; D += w * j * z.step * z.slide; }
+        g[k] = G / sum; o[k] = D / sum;
+      }
+      edge = grow(edge, o[0], o[1], g[0], g[1]);
+    }
+  }
+  static constexpr float SPAN = .035f;
   template <class T> static bool lessT(const T &a, const T &b) { return a.d < b.d; }
   struct Less { template <class T> bool operator()(const T &a, const T &b) const { return a.d < b.d; } };
   static constexpr Less less{};
