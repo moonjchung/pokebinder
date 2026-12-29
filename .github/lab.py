@@ -49,6 +49,11 @@ print('ITEMS', sql('SELECT count(*) FROM items')); own()
 start(); tap('^Binder$'); time.sleep(4); tap('^Value$'); time.sleep(8); tap('^Card 60, '); time.sleep(4); at(1, 'Card 60', 'opens')
 
 N, P = touch(850, 250, 1100), touch(250, 850, 1100)
+def frames(what, f, times=1):
+    sh('shell', 'dumpsys', 'gfxinfo', APP, 'reset'); f(); time.sleep(3); o = sh('shell', 'dumpsys', 'gfxinfo', APP); print('FRAMES', what, re.findall(r'(Total frames rendered: \d+|(?:50|90)th percentile: \d+ms)', o)[:3], flush=True)
+frames('swipe', lambda: run([l for _ in range(6) for l in [*N, 'sleep 1.5', *P, 'sleep 1.5']]))
+updown = lambda: [sh('shell', 'input', 'swipe', '540', *y, '500') for y in (('1500', '900'), ('900', '1500')) * 5]
+frames('scroll card page', updown)
 sh('shell', 'dumpsys', 'gfxinfo', APP, 'reset')
 for gap in ('1', '0.4', '0.15'):
     lost = 0
@@ -56,4 +61,4 @@ for gap in ('1', '0.4', '0.15'):
     print('LOST bounce', gap, lost, 'of 16', flush=True)
 for gap in ('0.8', '0.4', '0.15'):
     a = place(); run([l for _ in range(20) for l in [*N, f'sleep {gap}']]); time.sleep(8); b = place(); run([l for _ in range(b + 1) for l in [*P, 'sleep 0.8']]); time.sleep(6); c = place(); print('LOST run', gap, 20 - (b - a), 'of 20', a, b, c, flush=True)
-print('\n'.join(l for l in sh('shell', 'dumpsys', 'gfxinfo', APP).splitlines() if 'frames' in l.lower() or 'percentile' in l.lower())[:900])
+back(); time.sleep(3); frames('scroll binder', updown); tap('^Home$'); time.sleep(3); frames('scroll home', updown)
