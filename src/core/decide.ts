@@ -7,7 +7,7 @@ import type { ScanClues } from './match';
 export const SURE = 0.25;  // further away than this, the picture says nothing
 export const CLOSE = 0.05; // cards this near the best one look alike
 const PATIENCE = 1400;     // how long to wait for text before asking, in ms
-const GONE = 500;          // a card has left when it has not been seen for this long,
+const GONE = 500;          // a card has left when it has not been seen for this long (see `gone`),
 const GONE_FRAMES = 4;     // and for this many frames, so a slow phone does not add it twice
 
 export type Decision = { do: 'wait'; id: string | null } | { do: 'add'; id: string } | { do: 'ask'; ids: string[] };
@@ -21,6 +21,9 @@ export class Decider {
   private held: { ids: Set<string>; seen: number; missed: number } | null = null; // the card already dealt with
   private tie: { ids: string[]; since: number } | null = null;
 
+  /** Bulk scanning waits longer, because there a card that comes back counts as another copy. A bit of glare must not look like that. */
+  gone = GONE;
+
   reset() { this.votes = []; this.held = null; this.tie = null; }
   /** Marks a card as dealt with, so it is not offered again while it stays in view. */
   hold(ids: string[], now: number) { this.held = { ids: new Set(ids), seen: now, missed: 0 }; this.votes = []; this.tie = null; }
@@ -28,7 +31,7 @@ export class Decider {
   picture(hits: PictureHit[], now: number): Decision {
     const top = hits[0];
     if (this.held && top && this.held.ids.has(top.id) && top.d <= SURE) { this.held.seen = now; this.held.missed = 0; return { do: 'wait', id: null }; }
-    if (this.held && ++this.held.missed >= GONE_FRAMES && now - this.held.seen > GONE) this.held = null;
+    if (this.held && ++this.held.missed >= GONE_FRAMES && now - this.held.seen > this.gone) this.held = null;
     if (!top || top.d > SURE) { if (this.tie && now - this.tie.since > PATIENCE * 2) this.tie = null; return { do: 'wait', id: null }; }
     const alike = hits.filter((h) => h.d <= top.d + CLOSE && h.d <= SURE + CLOSE).map((h) => h.id);
     if (alike.length === 1) { this.tie = null; return this.vote(top.id, top.d < 0.17 ? 2 : 3, now); }

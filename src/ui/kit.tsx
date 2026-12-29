@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Lang } from '../core/types';
 import { imageUrl } from '../services/tcgdex';
@@ -34,8 +34,16 @@ export function IconBtn({ name, label, onPress, color, disabled, tight, on }: { 
   const ring = useContext(Ring);
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={on === undefined ? undefined : { expanded: on }} disabled={disabled} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.iconBtn, tight && { height: 36 }, ring && s.ring, on && foil, (pressed || disabled) && { opacity: 0.5 }]}><Icon name={name} color={on ? C.onAccent : color} size={ring ? 21 : 22} /></Pressable>;
 }
-export function Chip({ label, on, onPress, tone }: { label: string; on?: boolean; onPress: () => void; tone?: string }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress} hitSlop={4} style={[s.chip, on && foil, tone && !on ? { borderColor: tone } : null]}><Text style={[s.chipT, on && { color: C.onAccent }, tone && !on ? { color: tone } : null]}>{label}</Text></Pressable>;
+/** Small flags for the card language. Drawn here, because emoji flags look different on every phone. */
+export const Flag = ({ lang }: { lang: Lang }) => <View style={{ borderRadius: 4, overflow: 'hidden' }}>{lang === 'ja'
+  ? <Svg width={30} height={20} viewBox="0 0 30 20"><Rect width={30} height={20} fill="#FFFFFF" /><Circle cx={15} cy={10} r={6} fill="#C8203C" /></Svg>
+  : <Svg width={30} height={20} viewBox="0 0 39 26"><Rect width={39} height={26} fill="#FFFFFF" /><Path d="M0 1H39M0 5H39M0 9H39M0 13H39M0 17H39M0 21H39M0 25H39" stroke="#C8203C" strokeWidth={2} /><Rect width={18} height={14} fill="#2B3F78" /><Path d="M3 3h.01M7 3h.01M11 3h.01M15 3h.01M5 7h.01M9 7h.01M13 7h.01M3 11h.01M7 11h.01M11 11h.01M15 11h.01" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" /></Svg>}</View>;
+/** A button that shows the current choice and changes to the other one when tapped. */
+export function SwapChip({ say, on, onPress, children }: { say: string; on?: boolean; onPress: () => void; children: React.ReactNode }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={say} onPress={onPress} hitSlop={4} style={[s.chip, s.tight, { flexDirection: 'row', alignItems: 'center', gap: 5 }, on && foil]}>{typeof children === 'string' ? <Text style={[s.chipT, on && { color: C.onAccent }]}>{children}</Text> : children}<Icon name="swap-horizontal" size={15} color={on ? C.onAccent : C.text} /></Pressable>;
+}
+export function Chip({ label, on, onPress, tone, tight }: { label: string; on?: boolean; onPress: () => void; tone?: string; tight?: boolean }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress} hitSlop={4} style={[s.chip, tight && s.tight, on && foil, tone && !on ? { borderColor: tone } : null]}><Text style={[s.chipT, on && { color: C.onAccent }, tone && !on ? { color: tone } : null]}>{label}</Text></Pressable>;
 }
 export const Chips = ({ children }: { children: React.ReactNode }) => <View style={s.chips}>{children}</View>;
 export const ChipRow = ({ children }: { children: React.ReactNode }) => <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>{children}</ScrollView>;
@@ -106,7 +114,7 @@ export const s = StyleSheet.create({
   t: { color: C.text, fontSize: 16, lineHeight: 22 }, dim: { color: C.dim, fontSize: 14, lineHeight: 19 }, h: { color: C.text, fontSize: 19, fontWeight: '700', lineHeight: 25 },
   btn: { ...pill, minHeight: 50, borderRadius: 25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 }, btnT: { fontSize: 16, fontWeight: '600' },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 }, ring: { ...pill, backgroundColor: 'rgba(20,18,32,0.44)' },
-  chip: { ...pill, minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 20 }, chipT: { color: C.text, fontSize: 14, fontWeight: '600' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tight: { paddingHorizontal: 9 }, chip: { ...pill, minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 20 }, chipT: { color: C.text, fontSize: 14, fontWeight: '600' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { minHeight: 50, borderRadius: 18, backgroundColor: 'rgba(6,5,12,0.42)', color: C.text, fontSize: 16, paddingHorizontal: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   sheetWrap: { flex: 1, backgroundColor: 'rgba(6,5,12,0.42)' }, sheet: { marginHorizontal: 8, borderRadius: 30, paddingBottom: 14, maxHeight: '88%' }, grip: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.38)', marginTop: 10 }, sheetHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, paddingVertical: 4 },
   noPic: { alignItems: 'center', justifyContent: 'center', padding: 4, borderWidth: 1, borderColor: C.line }, bar: { height: 6, borderRadius: 3, backgroundColor: C.raised, overflow: 'hidden' },

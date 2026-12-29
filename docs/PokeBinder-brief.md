@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 29, 2026, for version 1.0.2 (Android build 14). This replaces the earlier brief and its v4 fix list.
+Updated December 29, 2026, for version 1.0.3 (Android build 15). This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -9,7 +9,7 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 ## What it does
 
 - **Look, "Holo":** near-black with frosted glass. The pink, violet and blue foil is kept for main buttons, selections and a thin line on each page's main panel. A card's page is lit by its own blurred picture. The Binder and Browse headers, the floating tab bar and pop-ups blur what is behind them. Phones before Android 12 get nearly solid panels, and Settings can turn live blur off. Colors are in `src/ui/theme.ts`, glass in `src/ui/glass.tsx`.
-- **Scan:** watches live video, draws a steady outline on the edge of the card at any angle (violet while looking, mint once scanned), and matches its picture against 27,790 stored fingerprints. It needs no connection. Two or three frames must agree. When cards share the same art, the printed number decides, and if that can't be read the app asks. A white flash, a shutter sound and a green "Scanned" banner confirm each card. The sound can be turned off on the Scan screen and stays quiet when the phone is on silent or vibrate. The queue is reviewed before saving.
+- **Scan:** watches live video, draws a steady outline on the edge of the card at any angle (violet while looking, mint once scanned), and matches its picture against 27,790 stored fingerprints. It needs no connection. Two or three frames must agree. When cards share the same art, the printed number decides, and if that can't be read the app asks. A white flash, a shutter sound and a green "Scanned" banner confirm each card. The sound can be turned off on the Scan screen and stays quiet when the phone is on silent or vibrate. In Singles, the default at every start, a card already on the scan list is not added again and a quiet message says so. In Bulk each copy adds to the card's count, with Undo on the banner. Two copies in a row need about a second out of view between them. The queue is reviewed before saving, and "Add another version" there makes a second row for another printing or condition. Cards already in the Binder don't affect any of this.
 - **Browse:** 35,160 English and Japanese cards offline. Japanese cards can be found by English Pokémon name. Set pages show what is owned and missing.
 - **Prices:** TCGplayer (USD) and Cardmarket (EUR) through TCGdex, for the exact printing. Price history builds up on the phone from the first day of use.
 - **Card page:** a large picture with the card's details, a price panel with eBay and TCGplayer blocks, then purchases and prices found. Card details and the trash can are at the top, and removing always asks first.
