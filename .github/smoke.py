@@ -1,4 +1,4 @@
-# camera feed test
+# camera feed test, run 2
 import os, re, sys, time
 from phone import *
 boot()

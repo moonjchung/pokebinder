@@ -15,6 +15,7 @@ object Vision {
   // The drawn outline, in dp and seconds. Not safe to call from two threads at once.
   external fun steadyReset()
   external fun steadyFeed(quad: FloatArray, t: Float, sure: Boolean)
+  external fun steadyMiss()
   external fun steadyFrame(t: Float, quad: FloatArray): Float
   external fun steadyBusy(): Boolean
 }

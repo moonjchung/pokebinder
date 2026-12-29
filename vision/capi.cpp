@@ -9,6 +9,7 @@ int pb_scan(const uint8_t *y, const uint8_t *u, const uint8_t *v, int w, int h, 
 int pb_edge(const uint8_t *y, const uint8_t *u, const uint8_t *v, int w, int h, int lang, float *quad, float *edge, float *d) { Result r = M.scan(fr(y, u, v, w, h), lang); for (int i = 0; i < 4; i++) { quad[2 * i] = r.quad.p[i].x; quad[2 * i + 1] = r.quad.p[i].y; edge[2 * i] = r.edge.p[i].x; edge[2 * i + 1] = r.edge.p[i].y; } *d = r.hits.empty() ? 1 : r.hits[0].d; return r.card ? (int)r.hits.size() : -1; }
 void pb_steady_reset() { S = Steady(); }
 void pb_steady_feed(const float *q, float t, int sure) { S.feed(q, t, sure); }
+void pb_steady_miss() { S.miss(); }
 float pb_steady_frame(float t, float *o) { return S.frame(t, o); }
 int pb_find(const uint8_t *y, const uint8_t *u, const uint8_t *v, int w, int h, float *o) { auto q = F.find(fr(y, u, v, w, h)); for (size_t k = 0; k < q.size(); k++) for (int i = 0; i < 4; i++) { o[8 * k + 2 * i] = q[k].p[i].x; o[8 * k + 2 * i + 1] = q[k].p[i].y; } return q.size(); }
 }

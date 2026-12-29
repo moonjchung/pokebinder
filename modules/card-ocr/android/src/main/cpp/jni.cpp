@@ -36,6 +36,7 @@ FN(void, crop)(JNIEnv *e, jobject, jobject y, jobject u, jobject v, jint ys, jin
 static Steady outline;
 FN(void, steadyReset)(JNIEnv *, jobject) { outline = Steady(); }
 FN(void, steadyFeed)(JNIEnv *e, jobject, jfloatArray q, jfloat t, jboolean sure) { jfloat c[8]; e->GetFloatArrayRegion(q, 0, 8, c); outline.feed(c, t, sure); }
+FN(void, steadyMiss)(JNIEnv *, jobject) { outline.miss(); }
 /** Moves the outline on to time t and returns how visible it is. */
 FN(jfloat, steadyFrame)(JNIEnv *e, jobject, jfloat t, jfloatArray q) { jfloat c[8] = {0}; float a = outline.frame(t, c); e->SetFloatArrayRegion(q, 0, 8, c); return a; }
 FN(jboolean, steadyBusy)(JNIEnv *, jobject) { return outline.busy(); }

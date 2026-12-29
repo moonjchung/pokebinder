@@ -24,12 +24,13 @@ def clip(card, k, kind, n=60, W=1080, H=1920):
 def rules():
     """What the outline has to do, with made-up looks: ignore one odd look, slide to the next card without twisting, fade."""
     box = lambda x, y, w, k=0: np.roll(np.array([[x, y], [x + w, y], [x + w, y + w * 88 / 63], [x, y + w * 88 / 63]], np.float32), k, 0).ravel()
-    def run(looks, secs):
+    def run(looks, secs, every=6):
         L.pb_steady_reset(); out = []; looks = dict(looks); i = 0
         for n in range(int(secs * 60)):
-            if n % 6 == 0:
+            if n % every == 0:
                 q = looks.get(max((k for k in looks if k <= i), default=0)) if i not in looks else looks[i]
                 if q is not None: L.pb_steady_feed(P(np.ascontiguousarray(q[0], np.float32)), ct.c_float(n / 60), q[1])
+                else: L.pb_steady_miss()
                 i += 1
             o = np.zeros(8, np.float32); out.append((L.pb_steady_frame(ct.c_float(n / 60), P(o)), o))
         return out
@@ -43,6 +44,7 @@ def rules():
         r.append(ok('  never overshoots', max(x[:, 0].max() for x in q) < 351))
     o = run({0: (a, 0), 10: None}, 3); v = [x[0] for x in o]; r.append(ok('fades in and out without blinking', v[0] < .3 and max(np.abs(np.diff(v))) < .2 and v[70] == 1 and v[-1] == 0))
     o = run({0: (a, 0), 10: None, 13: (a, 0)}, 3); r.append(ok('stays through a short loss', min(x[0] for x in o[30:]) == 1))
+    o = run({0: (a, 0), 3: (b, 0)}, 7, 54); r.append(ok('a slow phone, 0.9 s for each look: no blinking, and it still goes to the next card', min(x[0] for x in o[30:]) == 1 and np.abs(o[-1][1].reshape(4, 2) - box(230, 300, 120).reshape(4, 2)).max() < 1))
     return all(r)
 DP = 411 / 1080  # camera pixels to screen units on a common phone
 if __name__ == '__main__':
@@ -61,17 +63,18 @@ if __name__ == '__main__':
                 if n > 0 and d < .25:
                     A['rect off'].append(np.abs(order(q, c) - c).max() / cw * 100); A['edge off'].append(np.abs(order(e, c) - c).max() / cw * 100); q, e = order(q, c).ravel(), order(e, c).ravel(); R.append(size(q)); E.append(size(e))
                     x = q * DP; old = x if old is None or np.abs(old - x).max() >= 70 else old * .35 + x * .65; L.pb_steady_feed(P((e * DP).astype(np.float32)), ct.c_float(t), 0)
+                else: L.pb_steady_miss()
                 o = np.zeros(8, np.float32)
                 for j in range(5):
                     v = L.pb_steady_frame(ct.c_float(t + (j + 1) / 60), P(o))
                     if pn is not None and v > .9 and t > .8: A['new jump'].append(np.abs(o - pn).max()); A['new still'].append(np.abs(o - pn).max() < .05)
                     pn = o.copy()
-                if old is not None and t > .8:
+                if old is not None and t > .8 and v > .5:
                     if po is not None: A['old jump'].append(np.abs(old - po).max())
                     A['old off'].append(np.abs(old.reshape(4, 2) - c * DP).max()); A['new off'].append(np.abs(o.reshape(4, 2) - c * DP).max())
                 po = None if old is None else old.copy()
-            A['rect size'].append(np.std(R)); A['edge size'].append(np.std(E))
+            A['rect size'].append(np.std(R) if len(R) > 5 else np.nan); A['edge size'].append(np.std(E) if len(E) > 5 else np.nan)
         p = lambda k, f: f(A[k]) if A[k] else float('nan')
-        print(f"{kind}: rectangle off by {p('rect off', np.median):.1f}% of the card (95th {np.percentile(A['rect off'], 95):.1f}%), size wobble {p('rect size', np.mean):.2f}% | card edge off by {p('edge off', np.median):.1f}% (95th {np.percentile(A['edge off'], 95):.1f}%), size wobble {p('edge size', np.mean):.2f}% | {np.median(A['ms']):.0f} ms")
+        print(f"{kind}: rectangle off by {p('rect off', np.median):.1f}% of the card (95th {np.percentile(A['rect off'], 95):.1f}%), size wobble {p('rect size', np.nanmean):.2f}% | card edge off by {p('edge off', np.median):.1f}% (95th {np.percentile(A['edge off'], 95):.1f}%), size wobble {p('edge size', np.nanmean):.2f}% | {np.median(A['ms']):.0f} ms")
         print(f"   drawn before: biggest step {p('old jump', np.max):.1f}, usual {p('old jump', np.mean):.2f}, off the card by {p('old off', np.mean):.1f} | after: biggest step {p('new jump', np.max):.1f}, usual {p('new jump', np.mean):.2f}, off the card by {p('new off', np.mean):.1f} (worst {p('new off', np.max):.0f}), completely still {p('new still', np.mean) * 100:.0f}% of the time", flush=True)
     sys.exit(0 if good else 1)

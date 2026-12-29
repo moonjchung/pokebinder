@@ -290,7 +290,7 @@ private class Outline(context: Context) : View(context) {
       val dy = (height - h * s) / 2
       for (i in 0 until 8) edge[i] = (corners[8 + i] * s + if (i % 2 == 0) dx else dy) / density
       synchronized(LOCK) { Vision.steadyFeed(edge, now(), sure) }
-    }
+    } else if (corners == null) synchronized(LOCK) { Vision.steadyMiss() }
     postInvalidateOnAnimation()
   }
 
