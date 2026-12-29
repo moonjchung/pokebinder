@@ -22,7 +22,7 @@ export function Pager({ ids, index, jump, onIndex, render }: { ids: number[]; in
   const config = useMemo<PanGestureConfig>(() => ({
     enabled: count > 1, maxPointers: 1, activeOffsetX: [-14, 14], failOffsetY: [-14, 14],
     onBegin: () => { 'worklet'; scheduleOnRN(say, 'begin', at.value, 0, 0, false); },
-    onFinalize: (e) => { 'worklet'; scheduleOnRN(say, 'final', at.value, e.translationX ?? 0, e.velocityX ?? 0, e.canceled); },
+    onFinalize: (e: any) => { 'worklet'; scheduleOnRN(say, 'final', at.value, e.translationX ?? 0, e.velocityX ?? 0, e.canceled); },
     onActivate: () => { 'worklet'; scheduleOnRN(say, 'active', at.value, 0, 0, false); from.value = x.value; moving.value = true; },
     onUpdate: (e) => {
       'worklet';
