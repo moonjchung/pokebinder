@@ -1,0 +1,36 @@
+Performing Streamed Install
+Success
+
+OK  opens
+ITEMS 3
+OK  Charizard ex opens from its page
+OK  tilts both ways 46.2 56.7
+OK  springs back flat 0.0
+OK  the X closes it
+OK  Torracat opens from its page
+OK  tilts both ways 32.5 46.1
+OK  springs back flat 0.0
+OK  double-tap zooms in
+OK  drag moves around when zoomed 55.8
+OK  double-tap goes back
+OK  back to the whole card 0.0
+OK  zoom button works
+OK  and back
+PINCH /dev/input/event2 32767 32767 4.76 
+OK  pinch zooms in
+OK  pinch makes the card bigger
+PINCH /dev/input/event2 32767 32767 4.74 
+OK  pinching in goes back to the whole card
+OK  and lands flat 0.0
+PINCH /dev/input/event2 32767 32767 4.95 
+OK  Back closes it from a zoom
+OK  Bounsweet opens from its page
+OK  tilts both ways 28.8 41.0
+OK  springs back flat 0.0
+OK  the X closes it
+OK  holding a card in the grid opens it
+OK  tapping beside the card closes it
+OK  a normal tap still opens the page
+CRASH LINES 0
+
+FAILS []
