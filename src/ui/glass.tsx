@@ -14,10 +14,10 @@ export const CAN_BLUR = Platform.OS === 'android' && Number(Platform.Version) >=
 export const page: Ref = createRef();
 
 /** Live blur of what is behind, with the glass over it. Fills its parent, which sets the shape. It must not sit inside its own target. */
-export const Frost = ({ target, shape }: { target: Ref; shape: ViewStyle }) => (
+export const Frost = ({ target, shape, deep }: { target: Ref; shape: ViewStyle; deep?: boolean }) => (
   <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-    {CAN_BLUR ? <BlurView blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" intensity={64} blurReductionFactor={3} tint="dark" style={[StyleSheet.absoluteFill, shape, { overflow: 'hidden' }]} /> : null}
-    <View style={[StyleSheet.absoluteFill, CAN_BLUR ? frost : frostSolid, shape]} /></View>);
+    {CAN_BLUR ? <BlurView blurTarget={target} blurMethod="dimezisBlurViewSdk31Plus" intensity={deep ? 100 : 80} blurReductionFactor={1.4} tint="dark" style={[StyleSheet.absoluteFill, shape, { overflow: 'hidden' }]} /> : null}
+    <View style={[StyleSheet.absoluteFill, CAN_BLUR ? frost : frostSolid, deep && CAN_BLUR ? { backgroundColor: 'rgba(16,14,27,0.7)' } : null, shape]} /></View>);
 
 export const BAR = 62;
 /** Room to leave at the bottom of a page so that its last line can scroll clear of the floating tab bar. */
@@ -49,8 +49,8 @@ function Glow({ uri }: { uri: string }) {
   const { width, height } = useWindowDimensions();
   // Blurred once when it loads, so it costs nothing while scrolling
   return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden', backgroundColor: C.bg }]}>
-    <Image accessible={false} source={{ uri }} blurRadius={22} transition={320} cachePolicy="disk" contentFit="cover" style={{ position: 'absolute', left: -width * 0.3, top: -height * 0.12, width: width * 1.6, height: height * 0.95, opacity: 0.74 }} />
-    <View style={[StyleSheet.absoluteFill, { backgroundImage: 'linear-gradient(180deg, rgba(10,10,16,0.62) 0%, rgba(10,10,16,0.50) 28%, rgba(10,10,16,0.56) 50%, rgba(10,10,16,0.97) 82%, rgba(10,10,16,1) 100%)' }]} /></View>;
+    <Image accessible={false} source={{ uri }} blurRadius={22} transition={320} cachePolicy="disk" contentFit="cover" style={{ position: 'absolute', left: -width * 0.3, top: -height * 0.12, width: width * 1.6, height: height * 0.95, opacity: 0.9 }} />
+    <View style={[StyleSheet.absoluteFill, { backgroundImage: 'linear-gradient(180deg, rgba(10,10,16,0.60) 0%, rgba(10,10,16,0.40) 26%, rgba(10,10,16,0.48) 50%, rgba(10,10,16,0.97) 82%, rgba(10,10,16,1) 100%)' }]} /></View>;
 }
 
 /** A thin line of foil along the top edge of a page's main panel. */

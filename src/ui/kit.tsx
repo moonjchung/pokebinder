@@ -50,7 +50,7 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
     <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={s.sheetWrap}>
         <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
-        <View style={[s.sheet, { marginBottom: Math.max(ins.bottom, 10) + 4 }]}><Frost target={page} shape={{ borderRadius: 30 }} />
+        <View style={[s.sheet, { marginBottom: Math.max(ins.bottom, 10) + 4 }]}><Frost deep target={page} shape={{ borderRadius: 30 }} />
           <View style={s.grip} />
           <View style={s.sheetHead}><H style={{ flex: 1 }}>{title}</H><IconBtn name="close" label="Close" onPress={onClose} /></View>
           <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingBottom: 12 }}>{children}</ScrollView>
