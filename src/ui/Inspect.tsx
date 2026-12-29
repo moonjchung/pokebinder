@@ -138,7 +138,7 @@ function Stage({ it, onClose }: { it: Inspected; onClose: () => void }) {
     </GestureDetector>
     <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', left: 0, right: 0, top: inset.top, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8 }, back]}>
       <View pointerEvents="none" style={{ flex: 1, opacity: zoomed ? 0 : 1 }}><T lines={1} style={{ fontWeight: '700' }}>{it.card.name}</T><Dim lines={1}>{it.label}</Dim></View>
-      <View style={{ flexDirection: 'row', borderRadius: 24, backgroundColor: zoomed ? PILL : undefined }}><IconBtn name={zoomed ? 'contract' : 'expand'} label={zoomed ? 'Show the whole card' : 'Zoom in'} onPress={() => zoomTo(zoomed ? 1 : STEP, W / 2, H / 2)} /><IconBtn name="close" label="Close" onPress={close} /></View>
+      <View style={{ flexDirection: 'row', borderRadius: 24, overflow: 'hidden', backgroundColor: zoomed ? PILL : undefined }}><IconBtn name={zoomed ? 'contract' : 'expand'} label={zoomed ? 'Show the whole card' : 'Zoom in'} onPress={() => zoomTo(zoomed ? 1 : STEP, W / 2, H / 2)} /><IconBtn name="close" label="Close" onPress={close} /></View>
     </Animated.View>
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 24, right: 24, bottom: inset.bottom + 24, alignItems: 'center' }, back]}><Dim style={{ textAlign: 'center', borderRadius: 18, overflow: 'hidden', paddingVertical: 7, paddingHorizontal: 16, backgroundColor: zoomed ? PILL : undefined, color: zoomed ? C.text : C.dim }}>{zoomed ? 'Drag to move around. Double-tap to go back.' : 'Drag to tilt. Pinch or double-tap to zoom.'}</Dim></Animated.View>
   </View>;

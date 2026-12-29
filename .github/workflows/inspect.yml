@@ -29,6 +29,6 @@ jobs:
       - if: always()
         run: |
           mkdir -p smoke && cp prices.txt smoke/ || true
-          cd smoke && git init -q -b smoke-results && git add -A
+          cd smoke && git init -q -b inspect-results && git add -A
           git -c user.name=smoke -c user.email=noreply@github.com commit -qm "Card inspect test results"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" smoke-results
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" inspect-results
