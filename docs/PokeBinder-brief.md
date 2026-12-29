@@ -72,6 +72,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Tested
 
+- Version 1.0.2 (build 14): steadier scan outline. On simulated camera clips made from 40 real card pictures, with the phone held still, the drawn outline moves 0.04 dp per step instead of 2.4, and the edge it follows is about 1% of the card's width from the real one. Matching gave the same results as 1.0.1 on 160 simulated shots, for about 15% more work per look. A camera video on Android 14 scanned all four cards, and every screen was looked at on Android 14 and 11. How it feels on a physical phone hasn't been checked. If one look takes more than two seconds, the outline fades until the next one.
 - Version 1.0.1 (build 13): clearer glass, with about half the white haze, and stronger colors in the card glow. Every screen looked at on Android 14 and 11, and the swipe, Binder and inspect tests run again.
 - Version 1.0.0 (build 12) on emulators with Android 14 and 11: every screen looked at, all earlier phone tests, and Android accepted it over the published 1.9.0. Drawing a card page while swiping is about a third slower than in 1.9.0 on software graphics. Scrolling with live blur is about four times slower there, which a real graphics chip should handle but hasn't been measured.
 - The emulator's usual software graphics (swiftshader_indirect) shuts down when a 1.0 card page is swiped, whatever the glass settings. ANGLE (swangle_indirect) doesn't, so the swipe test uses it. No crash was seen in the app itself.
