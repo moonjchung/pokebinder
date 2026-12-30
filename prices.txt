@@ -1,0 +1,49 @@
+Performing Streamed Install
+Success
+
+OK  opens
+ITEMS 61
+OK  opens with its place 
+OK  the first card holds 
+OK  swiping left goes to the next card 
+OK  swiping right goes back 
+SWIPE TAKES (1.0251333713531494, '')
+OK  still on the first card 
+OK  bouncing off the first card, then on, 1s apart 0
+OK  bouncing off the first card, then on, 0.4s apart 0
+OK  bouncing off the first card, then on, 0.15s apart 0
+OK  a short drag springs back 
+OK  dragging part way moves on 
+OK  the page scrolls up and down after a swipe
+OK  dragging the graph keeps the card 
+OK  swiping below the graph changes the card 
+OK  an empty graph can be swiped 
+OK  and back 
+OK  buttons work after swiping
+OK  a shaky tap opens inspect
+OK  swiping in inspect only tilts
+OK  and the card is the same after 
+OK  a new price keeps its place 
+OK  and the order holds 
+OK  details and back keeps the place 
+OK  Cancel keeps the card 
+FAST ('51', '10')
+OK  fast swipes keep the title and place together ('51', '10')
+OK  and show that card
+FAIL no swipe is lost going forward 49
+FAIL or going back quickly 21
+FAIL far down the binder  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | Card 28 | Card 33 of 61 | 33 of 61 |  |  |  |  |  | Inspect Card 28 |  |  | Card 28 | Sun and Moon | 28/149 | Sun and Moon set symbol |  |  |  |  | Normal | Near Mint | Artist | Shibuzoh. | Edit card |  | Edit card |  |  | $28.00 | TCGplayer | Enter y
+OK  the binder comes back to that card
+OK  the repriced card has moved in the new order 
+OK  and stays put
+OK  search opens from the header
+OK  only the matching cards
+OK  combining opens the joined card
+OK  with one card left there is nothing to count
+OK  removing goes back to the binder
+OK  only that card was removed
+OK  works from the list
+OK  the list comes back to the card too
+CRASH LINES 0
+
+FAILS ['no swipe is lost going forward', 'or going back quickly', 'far down the binder']
