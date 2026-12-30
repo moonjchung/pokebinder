@@ -140,6 +140,13 @@ tap('^Add [0-9]+ to binder'); time.sleep(5); check(cards() == 0, 'the list is em
 rows = sql("SELECT i.variantKey, SUM(l.qty) FROM items i JOIN lots l ON l.itemId = i.id WHERE i.cardId = 'sm1-18' GROUP BY i.variantKey ORDER BY 1"); print('SAVED', rows.split(), flush=True)
 pick('Bounsweet 18/149', '18/149'); time.sleep(4); check(cards() == 1, 'a card in the Binder can be scanned again in Singles', cards())
 # Lookup: prices without adding anything, one request a card, and a list that outlives the app
+def auto_off():
+    global AUTO
+    for _ in range(20):
+        ns = nodes(); words = [a or d for a, d, c, b in ns]
+        if 'Auto off' in words and 'By name' in words: break
+        b = next((b for a, d, c, b in ns if a == 'Auto on'), None); AUTO = b or AUTO; ask = any(w.startswith('Which one') or w.startswith('I bought it') for w in words)
+        sh('shell', ('input keyevent 4; sleep 0.6; ' if ask else '') + f'input tap {(AUTO[0] + AUTO[2]) // 2} {(AUTO[1] + AUTO[3]) // 2}'); time.sleep(1)
 def lookups(): return [x for x in fake_just.seen if x[0] == 'fake' and x[1] == '/v1/cards']
 def mode_to(name):
     m = find('^Scan mode: '); y = (m[1] + m[3]) // 2; order = {'Singles': 0, 'Bulk': 1, 'Lookup': 2}; cur = next((d or a).split(': ')[1] for a, d, c, b in nodes() if (d or a).startswith('Scan mode: ')); row = [cur] + [k for k in order if k != cur]
@@ -148,20 +155,12 @@ def rows_now(): r = sql('SELECT count(*), (SELECT count(*) FROM lots) FROM items
 def give(p):
     b = edit(); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1.5); type_(p); shot('lookup-typing'); back()
 stop(); start(); tap('^Scan$'); time.sleep(6)
-for _ in range(20):
-    ns = nodes(); words = [a or d for a, d, c, b in ns]
-    if 'Auto off' in words and 'By name' in words: break
-    b = next((b for a, d, c, b in ns if a == 'Auto on'), None); AUTO = b or AUTO; ask = any(w.startswith('Which one') for w in words)
-    sh('shell', ('input keyevent 4; sleep 0.6; ' if ask else '') + f'input tap {(AUTO[0] + AUTO[2]) // 2} {(AUTO[1] + AUTO[3]) // 2}'); time.sleep(1)
+auto_off()
 mode_to('Lookup'); check(bool(said('^Scan mode: Lookup')), 'switches to Lookup'); shot('lookup-mode'); had = rows_now(); tray0 = cards()
 pick('Bounsweet 18/149', '18/149'); time.sleep(5); shot('lookup-no-key'); see('need a JustTCG key', 'works without a key'); tap('^Normal$'); see('^Market, any condition$', 'with the market price'); back(); time.sleep(1)
 settings_key(); paste(fake_just.KEY); see('^Key saved', 'key saved again')
 start(); tap('^Scan$'); time.sleep(5); check(bool(said('^Scan mode: Lookup')), 'the app opens in Lookup again'); n0 = len(lookups())
-for _ in range(20):
-    ns = nodes(); words = [a or d for a, d, c, b in ns]
-    if 'Auto off' in words and 'By name' in words: break
-    b = next((b for a, d, c, b in ns if a == 'Auto on'), None); AUTO = b or AUTO; ask = any(w.startswith('Which one') or w.startswith('I bought it') for w in words)
-    sh('shell', ('input keyevent 4; sleep 0.6; ' if ask else '') + f'input tap {(AUTO[0] + AUTO[2]) // 2} {(AUTO[1] + AUTO[3]) // 2}'); time.sleep(1)
+auto_off()
 n0 = len(lookups()); pick('Bounsweet 18/149', '18/149'); time.sleep(6); see('^Pick the printing first', 'asks for the printing'); shot('lookup-open'); tap('^Normal$'); time.sleep(2)
 w = [d or a for a, d, c, b in nodes()]; check(all(x in w for x in ('Near Mint, $4.31', 'Lightly Played, $3.45', 'Moderately Played, $2.59', 'Heavily Played, $1.72', 'Damaged, $0.86')), 'all five prices at once', [x for x in w if '$' in x]); check(len(lookups()) == n0 + 1, 'for one lookup', lookups()[n0:])
 tap('^Lightly Played, '); time.sleep(1); give('3.00'); see('^87% of the LP price, [$]0[.]45 under$', 'compares the asking price'); shot('lookup-price'); tap('^Reverse Holo$'); see('no current LP price', 'says when a price ran out'); shot('lookup-old'); tap('^Normal$'); time.sleep(1); check(rows_now() == had, 'looking adds nothing', had)
@@ -169,10 +168,7 @@ tap('^eBay sold$'); time.sleep(8); sh('shell', 'am', 'start', '-n', f'{APP}/.Mai
 tap('^Wishlist$'); see('^On wishlist$', 'saved to the wishlist'); back(); time.sleep(1)
 pick('Torracat 25/149', '25/149'); time.sleep(5); tap('^Reverse Holo$'); tap('^Near Mint, '); time.sleep(2); back(); time.sleep(1); see('^Looked at: [0-9]+ cards$', 'the list counts them')
 pick('Bounsweet 18/149', '18/149'); time.sleep(4); check(len([x for x in lookups()[n0:]]) == 2, 'seeing a card again uses no lookup', len(lookups()) - n0); back(); time.sleep(1)
-stop(); had2 = sql("SELECT length(value) FROM settings WHERE key='looked'"); own(); print('LIST SIZE', had2); start(); tap('^Scan$'); time.sleep(4); 
-for _ in range(6):
-    if find('^Looked at: ', 2): break
-    back(); tap('^Scan$', 5)
+stop(); had2 = sql("SELECT length(value) FROM settings WHERE key='looked'"); own(); print('LIST SIZE', had2); start(); tap('^Scan$'); time.sleep(4); auto_off()
 tap('^Looked at: '); time.sleep(2); shot('looked-at'); w = [a or d for a, d, c, b in nodes()]; check('Asking $3.00' in w and '87%' in w and any(x.startswith('Clears in 24') for x in w), 'the list outlives the app', w[-30:])
 tap('^Bounsweet, '); time.sleep(3); see('^87% of the LP price', 'and opens with what was picked'); tap('^I bought it for'); time.sleep(4); r = sql("SELECT i.variantKey, i.condition, l.unitCost, l.currency, i.priceSource FROM items i JOIN lots l ON l.itemId=i.id WHERE i.cardId='sm1-18' AND i.condition='LP'"); own(); check(r.startswith('normal|LP|3.0|USD|'), 'I bought it adds the card with what was paid', r)
 stop(); sql("UPDATE settings SET value=replace(value, '\"at\":17', '\"at\":16') WHERE key='looked'"); print(sql("SELECT substr(value,1,300) FROM settings WHERE key='looked'")); own(); start(); time.sleep(3); g = sql("SELECT value FROM settings WHERE key='looked'"); own(); check(g == '[]', 'cards older than a day are deleted when the app opens', g[:80])
