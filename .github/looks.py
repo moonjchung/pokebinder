@@ -62,6 +62,8 @@ def pick(q, num):
     sh('shell', 'input', 'tap', str((hit[0][0] + hit[0][2]) // 2), str((hit[0][1] + hit[0][3]) // 2)); time.sleep(.8)
 def undo(name):
     shot(name); sh('shell', 'input', 'tap', '923', str(ROW - 194)); time.sleep(.3); shot(name + '-undone')
+tap('^Auto on$', 6)  # the fake camera scene looks like a card
+if said('^Which one is it'): back(); tap('^Auto on$', 6)
 tap('^Card language: English'); check(bool(said('^Card language: Japanese')), 'the flag switches to Japanese'); shot('scan-japanese'); tap('^Card language: Japanese')
 tap('^Scan mode: Singles'); check(bool(said('^Scan mode: Bulk')), 'switches to Bulk')
 pick('Bounsweet 18/149', '18/149'); time.sleep(8); ROW = next(b[1] for a, d, c, b in nodes() if d.startswith('Scan mode')); check(cards() == 1, 'first copy', cards())
