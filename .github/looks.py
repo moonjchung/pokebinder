@@ -104,7 +104,9 @@ def cards(): return next((int(m[1]) for a, d, c, b in nodes() for m in [re.match
 def said(p): return next((a or d for a, d, c, b in nodes() if re.search(p, a) or re.search(p, d)), None)
 def pick(q, num):
     tap('^By name$'); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
-    sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_(q); time.sleep(4); hit = [b for a, d, c, b in nodes() if num in a + d and not c.endswith('EditText')]
+    sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_(q); time.sleep(4)
+    if not any(c.endswith('EditText') and a == q for a, d, c, b in nodes()): sh('shell', 'input keyevent 123; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18; do input keyevent 67; done'); type_(q); time.sleep(6)  # a slow test phone can drop letters
+    hit = [b for a, d, c, b in nodes() if num in a + d and not c.endswith('EditText')]
     if not hit: check(False, 'found by name: ' + q); shot('not-found'); back(); return
     sh('shell', 'input', 'tap', str((hit[0][0] + hit[0][2]) // 2), str((hit[0][1] + hit[0][3]) // 2)); time.sleep(.8)
 def undo(name):  # taps first: on a slow test phone a picture takes longer than the banner stays. Extra taps land on plain text.
