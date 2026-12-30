@@ -123,7 +123,9 @@ for _ in range(20):  # the fake camera scene can look like a card, and its quest
 base = cards(); print('ALREADY ON THE LIST', base, flush=True)
 tap('^Card language: English'); check(bool(said('^Card language: Japanese')), 'the flag switches to Japanese'); shot('scan-japanese'); tap('^Card language: Japanese')
 M = find('^Scan mode: Singles'); tap('^Scan mode: Singles'); ns = nodes(); w = [d or a for a, d, c, b in ns]; check('Bulk' in w and 'Singles' in w and not any(x.startswith('Auto o') for x in w), 'the modes slide out over the other buttons'); O = next((b for a, d, c, b in ns if d == 'Bulk'), M); time.sleep(10)
-def other_mode(): sh('shell', f'input tap {(M[0] + M[2]) // 2} {(M[1] + M[3]) // 2}; sleep 1; input tap {(O[0] + O[2]) // 2} {(O[1] + O[3]) // 2}'); time.sleep(2)  # in one go: a slow test phone takes longer to look than the choices stay open
+def other_mode():
+    global M, O; n = find('^Scan mode: '); O = (O[0], n[1], O[2], n[3]); M = n  # the row moves up when the Review button appears
+    sh('shell', f'input tap {(M[0] + M[2]) // 2} {(M[1] + M[3]) // 2}; sleep 1; input tap {(O[0] + O[2]) // 2} {(O[1] + O[3]) // 2}'); time.sleep(2)  # in one go: a slow test phone takes longer to look than the choices stay open
 other_mode(); check(bool(said('^Scan mode: Bulk')), 'switches to Bulk')
 pick('Bounsweet 18/149', '18/149'); time.sleep(8); ROW = next(b[1] for a, d, c, b in nodes() if d.startswith('Scan mode')); check(cards() == base + 1, 'first copy', cards())
 pick('Bounsweet 18/149', '18/149'); undo('bulk-two'); check(cards() == base + 1, 'Undo takes back the second copy', cards())
