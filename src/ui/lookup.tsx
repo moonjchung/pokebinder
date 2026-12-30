@@ -11,12 +11,12 @@ import { useStore } from '../store';
 import { foil } from './glass';
 import { Btn, C, CardImage, Chip, Chips, Confirm, Dim, Icon, Notice, Row, Sheet, T } from './kit';
 import { clearLooked, known, note, useLooked } from './looked';
-import { cardNo, niceDate, printingsOf, useLive } from './shared';
+import { cardNo, niceDate, printingsOf, SOURCE, useLive } from './shared';
 import { pill } from './theme';
 
 const CONDS = Object.keys(CONDITION_NAMES) as Condition[];
 /** The price panel of one card. Nothing is added to the binder unless "I bought it" is tapped. `from` is the saved look it was opened from. */
-export function LookupSheet({ card, from, onClose }: { card: CatalogCard; from: Looked | null; onClose: () => void }) {
+export function LookupSheet({ card, from = null, browse, onClose }: { card: CatalogCard; from?: Looked | null; /** Opened from Browse: there is no seller to compare with. */ browse?: boolean; onClose: () => void }) {
   const st = useStore(); const { res } = useLive(card.lang, card.id); const live = res?.live ?? null;
   const options = printingsOf(card, live); const full = useMemo(() => ({ ...card, variants: options, tp: card.tp ?? live?.tp ?? null }), [card, live]);
   const [key, setKey] = useState<string | null>(from?.variantKey ?? null); const [cond, setCond] = useState<Condition | null>(from?.condition ?? null); const [ask, setAsk] = useState(from?.ask ?? '');
@@ -38,7 +38,7 @@ export function LookupSheet({ card, from, onClose }: { card: CatalogCard; from: 
   const exact = now?.ok ? { amount: now.amount, currency: 'USD' } : null; const price = exact ?? (market ? { amount: market.amount, currency: market.currency } : null);
   const want = parseAmount(ask); const vs = compare(want, price); const name = exact ? cond : 'market';
   // Seeing a card again changes nothing on the list until something is picked, so the last seller's price isn't lost
-  useEffect(() => { const k = known(card); if (key || cond || ask || (k && !k.condition && !k.ask)) note(card, { variantKey: vk, variantLabel: v?.label ?? null, condition: cond, ask, price, general: !exact }); }, [vk, v?.label, cond, ask, price?.amount, price?.currency, !!exact]);
+  useEffect(() => { if (browse) return; const k = known(card); if (key || cond || ask || (k && !k.condition && !k.ask)) note(card, { variantKey: vk, variantLabel: v?.label ?? null, condition: cond, ask, price, general: !exact }); }, [vk, v?.label, cond, ask, price?.amount, price?.currency, !!exact]);
   useEffect(() => { void listWishes(st.user).then((l) => setWished(l.some((w) => w.cardId === card.id && w.lang === card.lang && w.variantKey === vk))).catch(() => {}); }, [vk]);
 
   const buy = async () => {
@@ -51,18 +51,18 @@ export function LookupSheet({ card, from, onClose }: { card: CatalogCard; from: 
   const visit = (source: CheckSource, url: string) => st.startCheck({ source, cardId: card.id, lang: card.lang, name: card.name, printings: options.map((o) => ({ key: o.key, label: o.label })), variantKey: vk, condition: cond, grader: '', grade: '' }, url);
 
   const waiting = !!st.justKey && !body && !err && !none;
-  const hint = !vk ? 'Pick the printing first.' : !cond ? 'Tap the condition the seller says it is.' : waiting ? 'Asking JustTCG…'
+  const hint = !vk ? 'Pick the printing first.' : !cond ? (browse ? (waiting ? 'Asking JustTCG…' : null) : 'Tap the condition the seller says it is.') : waiting ? 'Asking JustTCG…'
     : now && !now.ok ? (now.why === 'unclear' ? `JustTCG has more than one ${cond} price that could fit, so none is shown.` : now.why === 'old' ? `JustTCG has no current ${cond} price.${now.last ? ` The last one was ${money(now.last, 'USD')}.` : ''}` : `JustTCG has no ${cond} price for this printing.`) : null;
   const verdict = !vs ? null : vs.gap === 0 ? `Same as the ${name} price` : `${vs.pct}% of the ${name} price, ${money(Math.abs(vs.gap), 'USD')} ${vs.gap < 0 ? 'under' : 'over'}`;
-  return <Sheet title={card.name} onClose={onClose} footer={<Btn kind="main" label={want ? `I bought it for ${money(want, 'USD')}` : 'I bought it'} disabled={!v || !cond} busy={busy} onPress={buy} />}>
+  return <Sheet title={card.name} onClose={onClose} footer={browse ? <Btn kind="main" icon="add" label="Add to binder" onPress={() => { onClose(); st.setAdding({ ...card, picked: { key: vk, condition: cond } }); }} /> : <Btn kind="main" label={want ? `I bought it for ${money(want, 'USD')}` : 'I bought it'} disabled={!v || !cond} busy={busy} onPress={buy} />}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><CardImage card={card} width={50} /><View style={{ flex: 1 }}><T lines={1}>{card.setName}, {cardNo(card)}</T><Dim>{mine(st.items.filter((i) => i.cardId === card.id && i.lang === card.lang).reduce((n, i) => n + i.qty, 0))}</Dim></View></View>
     <Chips>{options.map((o) => <Chip key={o.key} label={o.label} on={o.key === vk} tone={vk ? undefined : C.warn} onPress={() => setKey(o.key)} />)}</Chips>
     <View style={{ flexDirection: 'row', gap: 6 }}>{CONDS.map((c) => { const f = found(c), on = c === cond; const text = !st.justKey || none ? null : f?.ok ? money(f.amount, 'USD') : waiting && vk ? '…' : '–';
       return <Pressable key={c} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${CONDITION_NAMES[c]}${f?.ok ? `, ${money(f.amount, 'USD')}` : ''}`} onPress={() => setCond(c)} style={({ pressed }) => [x.cond, on && foil, pressed && { opacity: 0.75 }]}>
         <Text maxFontSizeMultiplier={1.2} style={[x.code, on && { color: C.onAccent }]}>{c}</Text>{text ? <Text maxFontSizeMultiplier={1.15} numberOfLines={1} adjustsFontSizeToFit style={[x.price, on && { color: C.onAccent }]}>{text}</Text> : null}</Pressable>; })}</View>
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-      <View style={{ flex: 1 }}><Dim>{exact ? CONDITION_NAMES[cond!] : vk ? 'Market, any condition' : 'Price'}</Dim><T style={{ fontSize: 34, lineHeight: 42, fontWeight: '800', color: price ? C.text : C.dim }}>{price ? money(price.amount, price.currency) : !vk ? '–' : !res ? '…' : 'No price'}</T>{exact && market ? <Dim>Market {money(market.amount, market.currency)}</Dim> : null}</View>
-      <View style={{ width: 142 }}><Dim style={{ marginBottom: 6 }}>They're asking</Dim><View style={x.ask}><T style={{ color: C.dim, fontWeight: '700' }}>$</T><TextInput accessibilityLabel="They're asking" keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#A9A7BC" value={ask} onChangeText={(t) => { setAsk(t); setErr(null); }} style={x.input} /></View></View>
+      <View style={{ flex: 1 }}><Dim>{exact ? CONDITION_NAMES[cond!] : vk ? 'Market, any condition' : 'Price'}</Dim><T style={{ fontSize: 34, lineHeight: 42, fontWeight: '800', color: price ? C.text : C.dim }}>{price ? money(price.amount, price.currency) : !vk ? '–' : !res ? '…' : 'No price'}</T>{exact && market && !browse ? <Dim>Market {money(market.amount, market.currency)}</Dim> : null}</View>
+      {browse ? (exact && market ? <View style={{ alignItems: 'flex-end' }}><Dim>Market, any condition</Dim><T style={{ fontSize: 20, lineHeight: 27, fontWeight: '700' }}>{money(market.amount, market.currency)}</T><Dim>{SOURCE[market.source]}</Dim></View> : null) : <View style={{ width: 142 }}><Dim style={{ marginBottom: 6 }}>They're asking</Dim><View style={x.ask}><T style={{ color: C.dim, fontWeight: '700' }}>$</T><TextInput accessibilityLabel="They're asking" keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor="#A9A7BC" value={ask} onChangeText={(t) => { setAsk(t); setErr(null); }} style={x.input} /></View></View>}
     </View>
     {verdict ? <View accessibilityLiveRegion="polite" style={x.verdict}><T style={{ fontWeight: '700', color: vs!.gap <= 0 ? C.up : C.warn }}>{verdict}</T></View> : null}
     {hint ? <Dim>{hint}</Dim> : null}

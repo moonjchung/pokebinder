@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { open, temp, fresh, catalog, usd, eur, fakeFetch } from './helpers';
 import { migrate } from '../src/db/schema';
 import * as B from '../src/db/binder'; import * as C from '../src/db/catalog'; import { flagGuessedPrintings } from '../src/db/repair';
-import { bestQuote, parseLiveCard, quotesFor } from '../src/core/prices';
+import { bestQuote, parseLiveCard, quotesFor , cheapest } from '../src/core/prices';
 import * as G from '../src/core/graph';
 import { landing, reorder, scrollFor } from '../src/core/pager';
 import { Decider } from '../src/core/decide';
@@ -17,6 +17,7 @@ import { parseCsv, readImport, toCsv } from '../src/core/csv';
 import { Client, tcgplayerUrl } from '../src/services/tcgdex';
 import { freshSince, getLive, refreshAll, returnToMarket, checkNewSets } from '../src/services/pricing';
 import { spread, tuck } from '../src/core/dock';
+import { Market } from '../src/services/market';
 import * as K from '../src/core/looked';
 import * as J from '../src/services/justtcg';
 import { buildBackup, buildCsv, matchPrinting, planImport, readBackup, restoreBackup, runImport } from '../src/services/transfer';
@@ -538,4 +539,27 @@ test('justtcg: one request brings every condition and printing', async () => {
 });
 test('looked at: stays out of backups', async () => {
   const db = await fresh(); await B.setSetting(db, 'looked', JSON.stringify([seenCard('a', 1)])); await B.setSetting(db, 'offer', '80'); const t = await buildBackup(db); assert.ok(!t.includes('looked')); assert.ok(t.includes('offer'));
+});
+
+test('cheapest: lowest printing, in one currency, and says when others can cost more', () => {
+  const live = parseLiveCard({ id: 'sm1-18', name: 'Bounsweet', pricing: { tcgplayer: { unit: 'USD', normal: { marketPrice: 0.13 }, reverse: { marketPrice: 0.29 } }, cardmarket: { unit: 'EUR', avg: 0.07, trend: 0.07, 'avg-holo': 0.24, 'trend-holo': 0.24 } }, variants: { normal: true, reverse: true } } as any, [{ key: 'normal', label: 'Normal', t: 'normal' }, { key: 'reverse', label: 'Reverse Holo', t: 'reverse' }] as any);
+  assert.deepEqual(cheapest(live, 'tcgplayer'), { amount: 0.13, currency: 'USD', from: true }); assert.equal(cheapest(live, 'cardmarket')!.currency, 'EUR');
+  assert.equal(cheapest({ ...live, rootTcg: null, tcg: {} }, 'tcgplayer')!.currency, 'EUR'); assert.equal(cheapest({ ...live, rootTcg: null, tcg: {}, rootMkt: null, mkt: {} }, 'tcgplayer'), null);
+});
+test('market: loads what is on screen, four at a time, and stops when offline', async () => {
+  const asked: string[] = []; let now = 0, most = 0; const gates: (() => void)[] = []; const tick = () => new Promise((r) => setTimeout(r, 5));
+  const m = new Market('en', async (_l, id) => { asked.push(id); most = Math.max(most, ++now); await new Promise<void>((r) => gates.push(r)); now--; return { live: null, fetchedAt: 1, state: 'fresh' }; }, 'tcgplayer');
+  const ids = (a: number, n: number) => Array.from({ length: n }, (_, i) => `c${a + i}`); m.want(ids(0, 9)); assert.equal(asked.length, 0); // off until asked for
+  m.turn(true); m.want(ids(0, 9)); await tick(); assert.deepEqual(asked, ids(0, 4)); m.want(ids(50, 3)); while (gates.length) { gates.shift()!(); await tick(); }
+  assert.deepEqual(asked, [...ids(0, 4), ...ids(50, 3)]); assert.equal(most, 4); assert.equal(m.price('c0'), null); assert.equal(m.price('c4'), undefined); m.want(ids(50, 3)); await tick(); assert.equal(asked.length, 7);
+  let tries = 0; const off = new Market('en', async () => { tries++; return { live: null, fetchedAt: null, state: 'offline' }; }, 'tcgplayer'); off.turn(true); off.want(ids(0, 30)); await tick(); assert.ok(tries >= 4 && tries <= 8, `${tries}`); assert.equal(off.lost, true); assert.equal(off.price('c0'), undefined);
+});
+test('looked at: browsing keeps prices without putting the card on the list', () => {
+  const T = 1_800_000_000_000; let l = K.lookAt([], seenCard('a', T, { quiet: true }), T); assert.equal(l[0].quiet, true); l = K.change(l, { id: 'a', lang: 'en' }, { body: { data: [] } });
+  l = K.lookAt(l, seenCard('a', T + 1000), T + 1000); assert.deepEqual([l.length, l[0].quiet, l[0].at, !!l[0].body], [1, false, T, true]); // a scan puts it on the list, with its prices
+  l = K.lookAt(K.lookAt(l, seenCard('b', T + 2000), T + 2000), seenCard('a', T + 3000, { quiet: true }), T + 3000); assert.deepEqual(l.map((x) => [x.id, !!x.quiet]), [['b', false], ['a', false]]);
+});
+test('bottom row: a set\'s five buttons fit a narrow phone', () => {
+  const s = [{ id: 'back', w: 48, icon: true }, { id: 'all', w: 48, grow: true, soft: true }, { id: 'missing', w: 85, grow: true, soft: true }, { id: 'owned', w: 78, grow: true, soft: true }, { id: 'prices', w: 48, icon: true }];
+  for (const room of [312, 328, 379]) { const r = spread(s, room, null); assert.ok(r.width <= room + 0.01, `${room} ${r.width}`); }
 });

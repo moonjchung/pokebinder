@@ -19,6 +19,8 @@ export type Route =
   | { name: 'item'; id: number; ids?: number[] }
   | { name: 'wishlist' }
   | { name: 'settings' } | { name: 'trade' };
+/** The card being added, and what was already picked for it on the price panel. */
+export type Adding = CatalogCard & { picked?: { key: string | null; condition: Condition | null } };
 export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang; sound: boolean; grid: boolean; blur: boolean; /** The scanner was last left in Lookup. */ lookup: boolean };
 const DEFAULTS: Settings = { lookup: false, sound: true, grid: true, blur: true, prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
 
@@ -39,7 +41,7 @@ type Store = {
   refreshing: { done: number; total: number } | null; refresh: (quiet?: boolean, all?: boolean, onLost?: () => void) => Promise<RefreshReport | null>; lastRefresh: string | null;
   launching: boolean;
   toast: string | null; say: (m: string) => void;
-  adding: CatalogCard | null; setAdding: (c: CatalogCard | null) => void;
+  adding: Adding | null; setAdding: (c: Adding | null) => void;
   inspecting: Inspected | null; setInspecting: (c: Inspected | null) => void;
   /** The user's own JustTCG key, if they added one, and how many lookups it had left when last used. */
   justKey: string | null; setJustKey: (k: string | null) => Promise<void>; justLeft: Left | null; setJustLeft: (l: Left | null) => void;
@@ -60,7 +62,7 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
   const [refreshing, setRefreshing] = useState<Store['refreshing']>(null);
   const [lastRefresh, setLastRefresh] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [adding, setAdding] = useState<CatalogCard | null>(null);
+  const [adding, setAdding] = useState<Adding | null>(null);
   const [inspecting, setInspecting] = useState<Inspected | null>(null);
   const [checking, setChecking] = useState<PendingCheck | null>(null);
   const [justKey, putKey] = useState<string | null>(null); const [justLeft, setJustLeft] = useState<Left | null>(null);

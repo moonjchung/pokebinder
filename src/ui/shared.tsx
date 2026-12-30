@@ -8,7 +8,7 @@ import { money, parseAmount } from '../core/money';
 import { addCopies, latestCheck } from '../db/binder';
 import { search, type SearchResult } from '../db/catalog';
 import { getLive, type LiveResult } from '../services/pricing';
-import { useStore } from '../store';
+import { useStore, type Adding } from '../store';
 import { Btn, C, CardImage, Chip, Chips, Dim, Field, H, Icon, IconBtn, Notice, Row, Sheet, T } from './kit';
 
 export const buzz = () => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
@@ -56,12 +56,12 @@ export function AddSheet() {
   const { adding, setAdding } = useStore();
   return adding ? <AddForm key={adding.lang + adding.id} card={adding} onClose={() => setAdding(null)} /> : null;
 }
-function AddForm({ card, onClose }: { card: CatalogCard; onClose: () => void }) {
+function AddForm({ card, onClose }: { card: Adding; onClose: () => void }) {
   const { user, settings, reload, say } = useStore();
   const { res } = useLive(card.lang, card.id);
   const options = printingsOf(card, res?.live);
-  const [key, setKey] = useState<string | null>(card.variants.length === 1 ? card.variants[0].key : null);
-  const [cond, setCond] = useState<Condition>(settings.condition);
+  const [key, setKey] = useState<string | null>(card.picked?.key ?? (card.variants.length === 1 ? card.variants[0].key : null));
+  const [cond, setCond] = useState<Condition>(card.picked?.condition ?? settings.condition);
   const [graded, setGraded] = useState(false);
   const [g, setG] = useState({ grader: 'PSA', grade: '10' });
   const [qty, setQty] = useState(1);
@@ -70,7 +70,7 @@ function AddForm({ card, onClose }: { card: CatalogCard; onClose: () => void }) 
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const chosen = findVariant(options, key);
   // If prices reveal more printings than the catalog had, a choice made for the user is taken back
-  const touched = useRef(false);
+  const touched = useRef(!!card.picked?.key);
   useEffect(() => { if (!touched.current && res) setKey(options.length === 1 ? options[0].key : null); }, [res]);
   const quotes = chosen && res?.live ? quotesFor(chosen.key, res.live) : [];
   const quote = bestQuote(quotes, settings.prefer);
