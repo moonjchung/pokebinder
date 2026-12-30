@@ -18,7 +18,7 @@ API = int(sh('shell', 'getprop', 'ro.build.version.sdk') or 0); T = date.today()
 boot(); sh('logcat', '-c')
 sh('uninstall', APP); old = sh('install', 'old.apk'); print('OLD', old.strip()[-200:], version(), flush=True); upgraded = 'Success' in old
 # The published version is built for real phones and can't run here, so this only proves Android accepts the update over it
-r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.0.2', version(), r.strip()[-120:])
+r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.0.3', version(), r.strip()[-120:])
 sh('shell', 'pm', 'grant', APP, 'android.permission.CAMERA'); start(); see('Start your binder', 'opens', 90); shot('empty')
 sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip(); stop()
 S = [('sv03-223', 'Obsidian Flames', 'Charizard ex', '223', 197, 'sv03', 'sv', 'holo', 'Holo', 'NM', '', '', 118.4, 'market', 96), ('sm1-25', 'Sun and Moon', 'Torracat', '25', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'LP', '', '', 1.1, 'manual', None), ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 5.64, 'market', 4.5),
@@ -35,7 +35,7 @@ sql("INSERT INTO checks (cardId,lang,variantKey,condition,grader,grade,source,am
 sql("""INSERT OR REPLACE INTO settings VALUES ('settings','{"auto":false}')"""); own()
 before = sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items'); own()
 r = sh('install', '-r', NEW)
-check(any(v == '1.0.3' for v, _ in version()) and any(c == '15' for _, c in version()), 'shows as 1.0.3', version())
+check(any(v == '1.0.4' for v, _ in version()) and any(c == '16' for _, c in version()), 'shows as 1.0.4', version())
 stop(); sh('shell', 'screenrecord --time-limit 7 /sdcard/l.mp4 & sleep 1; am start -n ' + APP + '/.MainActivity; wait'); sh('pull', '/sdcard/l.mp4', 'smoke/launch.mp4'); time.sleep(4)
 check(sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items') == before, 'every card, purchase and price is still there', before); own()
 start(); see('^Update prices$', 'Home'); time.sleep(3); shot('home'); up(); shot('home-down')
@@ -43,6 +43,7 @@ tap('^Binder$'); time.sleep(6); shot('binder'); sh('shell', 'input', 'swipe', '5
 time.sleep(3)
 for name in ['Charizard ex', 'Bounsweet', 'Torracat', 'Psyduck', 'Charizard, 4']:
     tap(f'^{name}'); time.sleep(5); s = name.split(',')[0].replace(' ', '-').lower() + ('-graded' if '4' in name else ''); shot('card-' + s)
+    if name in ('Charizard ex', 'Bounsweet'): w = [a or d for a, d, c, b in nodes()]; check(any(x.endswith('set symbol') for x in w), 'set symbol: ' + name); check(('AKIRA EGAWA' if name != 'Bounsweet' else 'Akira Komayama') in w, 'artist: ' + name)
     if name == 'Bounsweet': up(); shot('card-down'); tap('^Edit card$|^Add a purchase$'); time.sleep(3); shot('sheet'); back(); time.sleep(1)
     back(); time.sleep(1)
 tap('^Bounsweet'); time.sleep(3); tap('^Remove from binder$'); time.sleep(2); shot('confirm'); tap('^Cancel$'); tap('^See prices on TCGplayer$'); time.sleep(8); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(4); see('^Did you find a price', 'price question'); shot('price-question'); tap('^Skip$')
@@ -50,6 +51,10 @@ tap('^Card details$'); time.sleep(6); shot('details'); up(); shot('details-down'
 tap('^Home$'); time.sleep(2); tap('^Wishlist$'); time.sleep(3); shot('wishlist'); back(); tap('^Settings$'); time.sleep(2); shot('settings'); tap('^Live blur: on$', 8) if API >= 31 else None; back(); tap('^Binder$'); time.sleep(4); shot('no-blur'); tap('^Home$'); time.sleep(1); tap('^Settings$'); time.sleep(2); tap('^Live blur: off$', 8) if API >= 31 else check(not find('^Live blur', 2), 'older phones have no blur switch'); up(); up(); shot('settings-down'); back(); tap('^Trade calculator$'); time.sleep(2); tap('^My binder$'); time.sleep(2); shot('trade-pick'); tap('^Charizard ex$'); time.sleep(2); shot('trade'); back()
 tap('^Browse$'); time.sleep(4); shot('browse'); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
 if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_('charizard'); time.sleep(5); back(); time.sleep(2); shot('browse-search'); up(); shot('browse-under-glass')
+# The most text a card page can hold, at the normal size and with large text turned on in Android
+stop(); sql("UPDATE items SET setName='Unseen Forces Unown Collection', location='the blue binder', condition='LP' WHERE cardId='sm1-25'; UPDATE lots SET qty=2 WHERE itemId IN (SELECT id FROM items WHERE cardId='sm1-25')"); own()
+start(); tap('^Binder$'); time.sleep(4); tap('^Torracat'); time.sleep(5); shot('card-long'); see('^Edit card$', 'Edit card is still there')
+sh('shell', 'settings', 'put', 'system', 'font_scale', '1.3'); start(); tap('^Binder$'); time.sleep(4); tap('^Torracat'); time.sleep(5); shot('card-large-text'); sh('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
 start(); tap('^Browse$'); time.sleep(3); tap('^Sun .*Moon, '); time.sleep(6); shot('set')
 tap('^Scan$'); time.sleep(6); shot('scan')
 # Singles and Bulk without the camera: cards are picked by name, so the counts are exact

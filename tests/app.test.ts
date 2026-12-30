@@ -7,6 +7,8 @@ import { bestQuote, parseLiveCard, quotesFor } from '../src/core/prices';
 import * as G from '../src/core/graph';
 import { landing, reorder, scrollFor } from '../src/core/pager';
 import { Decider } from '../src/core/decide';
+import { artist, setSymbol } from '../src/core/symbols';
+import symbols from '../src/core/symbols.json';
 import { addScan, addVersion, takeBack } from '../src/core/tray';
 import { readClues, type OcrLine } from '../src/core/match';
 import { parseQuery, numKey } from '../src/core/text';
@@ -435,4 +437,11 @@ test('scan list: singles count a card once, bulk counts every copy', () => {
 test('scanning: bulk needs a longer gap before the same card counts again', () => {
   const run = (gone: number, gap: number) => { const d = new Decider(); d.gone = gone; let t = 0, adds = 0; const see = (h: any[], ms: number) => { for (const end = t + ms; t < end;) if (d.picture(h, (t += 100)).do === 'add') adds++; }; const card = [{ id: 'a', d: 0.05 }, { id: 'z', d: 0.4 }]; see(card, 1000); see([], gap); see(card, 1000); return adds; };
   assert.equal(run(500, 800), 2); assert.equal(run(1000, 800), 1); assert.equal(run(1000, 1300), 2); assert.equal(run(1000, 0), 1);
+});
+
+test('set symbols: every one is cut to its own shape, and unknown sets get none', async () => {
+  for (const k of Object.keys(symbols)) { const [serie, id] = k.split('/'); const m = setSymbol(serie, id)!; assert.ok(m.view.width <= m.box.width - 6 && m.view.height <= 17.01 && m.view.width > 5 && m.view.height > 5, k); assert.ok(m.pic.left <= 0 && m.pic.top <= 0 && m.pic.width + m.pic.left >= m.view.width - 0.01 && m.pic.height + m.pic.top >= m.view.height - 0.01, k); }
+  assert.match(setSymbol('sm', 'sm1')!.uri, /univ\/sm\/sm1\/symbol\.webp$/); assert.equal(setSymbol('sv', 'sv08'), null); assert.equal(setSymbol(null, 'x'), null);
+  const db = await catalog(); for (const k of Object.keys(symbols)) { const [serie, id] = k.split('/'); assert.ok(await db.getFirstAsync('SELECT 1 x FROM sets WHERE id=? AND serieId=?', [id, serie]), k); }
+  assert.equal(artist('"Big Mama" Tagawa"Big Mama" Tagawa'), '"Big Mama" Tagawa'); assert.equal(artist('Akira Komayama'), 'Akira Komayama'); assert.equal(artist(null), null); assert.equal(artist(' '), null);
 });
