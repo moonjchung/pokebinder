@@ -4,8 +4,12 @@ import { fold, numKey, similarity } from '../core/text';
 import { addCopies, addWish, listItems, listLots, listWishes, type NewCopy } from '../db/binder';
 import { getCard, search } from '../db/catalog';
 
+/** JustTCG prices stay on the phone. A card valued by one leaves without a price and gets the market price again after a restore. */
+const fromJust = (i: { priceSource: string | null }) => i.priceSource === 'checked-justtcg';
+const without = (i: Item): Item => (fromJust(i) ? { ...i, price: null, currency: null, priceBasis: null, priceSource: null, priceUpdatedAt: null, priceCheckedAt: null, priceMissing: false } : i);
+
 export async function buildCsv(db: Db): Promise<string> {
-  const items = new Map((await listItems(db)).map((i) => [i.id, i]));
+  const items = new Map((await listItems(db)).map((i) => [i.id, without(i)]));
   const rows: unknown[][] = [['Name', 'Set', 'Card Number', 'Language', 'Printing', 'Condition', 'Grader', 'Grade', 'Quantity', 'Purchase Price', 'Purchase Currency', 'Acquired', 'Current Price', 'Price Currency', 'Price Source', 'Price Date', 'Location', 'Notes', 'Card ID', 'Printing ID']];
   for (const l of await listLots(db)) {
     const i = items.get(l.itemId);
@@ -16,8 +20,8 @@ export async function buildCsv(db: Db): Promise<string> {
 }
 
 export async function buildBackup(db: Db): Promise<string> {
-  return JSON.stringify({ app: 'pokebinder', version: 5, savedAt: new Date().toISOString(), items: await listItems(db), lots: await listLots(db), wishlist: await listWishes(db),
-    prices: await db.getAllAsync('SELECT * FROM price_history'), values: await db.getAllAsync('SELECT * FROM value_history'), checks: await db.getAllAsync('SELECT cardId, lang, variantKey, condition, grader, grade, source, amount, currency, checkedAt, used FROM checks ORDER BY id'),
+  return JSON.stringify({ app: 'pokebinder', version: 5, savedAt: new Date().toISOString(), items: (await listItems(db)).map(without), lots: await listLots(db), wishlist: await listWishes(db),
+    prices: await db.getAllAsync('SELECT * FROM price_history'), values: await db.getAllAsync('SELECT * FROM value_history'), checks: await db.getAllAsync('SELECT cardId, lang, variantKey, condition, grader, grade, source, amount, currency, checkedAt, used FROM checks WHERE source != \'justtcg\' ORDER BY id'),
     settings: await db.getAllAsync("SELECT * FROM settings WHERE key NOT IN ('pendingCheck', 'pricedWith')") });
 }
 

@@ -16,6 +16,7 @@ import { isGeneralPrice, summarize, money, parseAmount } from '../src/core/money
 import { parseCsv, readImport, toCsv } from '../src/core/csv';
 import { Client, tcgplayerUrl } from '../src/services/tcgdex';
 import { freshSince, getLive, refreshAll, returnToMarket, checkNewSets } from '../src/services/pricing';
+import * as J from '../src/services/justtcg';
 import { buildBackup, buildCsv, matchPrinting, planImport, readBackup, restoreBackup, runImport } from '../src/services/transfer';
 
 const client = (cards: any, log?: string[]) => new Client(fakeFetch(cards, log), 0, 4, 1000, 1);
@@ -444,4 +445,48 @@ test('set symbols: every one is cut to its own shape, and unknown sets get none'
   assert.match(setSymbol('sm', 'sm1')!.uri, /univ\/sm\/sm1\/symbol\.webp$/); assert.equal(setSymbol('sv', 'sv08'), null); assert.equal(setSymbol(null, 'x'), null);
   const db = await catalog(); for (const k of Object.keys(symbols)) { const [serie, id] = k.split('/'); assert.ok(await db.getFirstAsync('SELECT 1 x FROM sets WHERE id=? AND serieId=?', [id, serie]), k); }
   assert.equal(artist('"Big Mama" Tagawa"Big Mama" Tagawa'), '"Big Mama" Tagawa'); assert.equal(artist('Akira Komayama'), 'Akira Komayama'); assert.equal(artist(null), null); assert.equal(artist(' '), null);
+});
+
+const jv = (condition: string, printing: string, price: number | null, more: any = {}) => ({ condition, printing, price, language: 'English', lastUpdated: 1798500000, priceStatus: price === null ? 'unpriced' : 'current', lastKnownPrice: null, ...more });
+const jb = (tcgplayerId: string, variants: any[]) => ({ data: [{ tcgplayerId, variants }], _metadata: { apiDailyRequestsRemaining: 94, apiRequestsRemaining: 880 } });
+test('justtcg: gives the price of one exact printing and condition, or none', () => {
+  const card: any = { lang: 'en', tp: 10, variants: [{ key: 'normal', label: 'Normal', t: 'normal', tp: 10 }, { key: 'reverse', label: 'Reverse Holo', t: 'reverse', tp: 10 }] };
+  const body = jb('10', [jv('Near Mint', 'Normal', 5), jv('Lightly Played', 'Normal', 4), jv('Near Mint', 'Reverse Holofoil', 9), jv('Damaged', 'Normal', null, { priceStatus: 'expired', lastKnownPrice: 1.5 }), jv('Near Mint', 'Normal', 99, { language: 'French' })]);
+  assert.deepEqual(J.pick(body, card, 'normal', 'NM'), { ok: true, amount: 5, updated: new Date(1798500000000).toISOString(), left: { day: 94, month: 880 } });
+  assert.equal((J.pick(body, card, 'normal', 'LP') as any).amount, 4); assert.equal((J.pick(body, card, 'reverse', 'NM') as any).amount, 9);
+  assert.deepEqual([J.pick(body, card, 'reverse', 'LP')].map((x: any) => [x.ok, x.why]), [[false, 'none']]);
+  assert.deepEqual([J.pick(body, card, 'normal', 'DMG')].map((x: any) => [x.ok, x.why, x.last]), [[false, 'old', 1.5]]);
+  assert.equal((J.pick(body, card, 'holo', 'NM') as any).why, 'none'); assert.equal((J.pick({ data: [] }, card, 'normal', 'NM') as any).why, 'none'); assert.equal((J.pick(jb('11', body.data[0].variants), card, 'normal', 'NM') as any).why, 'none');
+});
+test('justtcg: never guesses between printings that share a name', () => {
+  const old: any = { lang: 'en', tp: 20, variants: [{ key: 'holo', label: 'Holo', t: 'holo', tp: 20 }, { key: 'holo|||1st-edition', label: '1st Edition Holo', t: 'holo', st: ['1st-edition'], tp: 20 }] };
+  const b = jb('20', [jv('Near Mint', 'Unlimited Holofoil', 300), jv('Near Mint', '1st Edition Holofoil', 9000)]);
+  assert.equal((J.pick(b, old, 'holo', 'NM') as any).amount, 300); assert.equal((J.pick(b, old, 'holo|||1st-edition', 'NM') as any).amount, 9000);
+  assert.equal((J.pick(jb('20', [jv('Near Mint', 'Holofoil', 1), jv('Near Mint', 'Unlimited Holofoil', 2)]), old, 'holo', 'NM') as any).why, 'unclear');
+  const shared: any = { lang: 'en', tp: 30, variants: [{ key: 'reverse', label: 'Reverse', t: 'reverse', tp: 30 }, { key: 'reverse||||pokeball', label: 'Poké Ball', t: 'reverse', f: 'pokeball', tp: 30 }] };
+  assert.equal((J.pick(jb('30', [jv('Near Mint', 'Reverse Holofoil', 3)]), shared, 'reverse||||pokeball', 'NM') as any).why, 'unclear');
+  assert.equal((J.pick(jb('30', [jv('Near Mint', 'Reverse Holofoil', 3)]), { ...shared, variants: [shared.variants[0], { ...shared.variants[1], tp: 31 }] }, 'reverse||||pokeball', 'NM') as any).ok, false);
+  assert.equal((J.pick(jb('31', [jv('Near Mint', 'Holofoil', 7)]), { ...shared, variants: [shared.variants[0], { ...shared.variants[1], tp: 31 }] }, 'reverse||||pokeball', 'NM') as any).amount, 7);
+  assert.equal((J.pick(jb('40', [jv('Near Mint', 'Holofoil', 8, { language: 'Japanese' })]), { lang: 'ja', tp: 40, variants: [{ key: 'holo', label: 'Holo', t: 'holo', tp: 40 }] } as any, 'holo', 'NM') as any).amount, 8);
+});
+test('justtcg: sends the key only to JustTCG, and explains what went wrong', async () => {
+  let seen: any; const answer = (status: number, body: any) => (async (u: any, o: any) => { seen = [String(u), o.headers['x-api-key']]; return { ok: status < 400, status, json: async () => body }; }) as any;
+  const card: any = { lang: 'en', tp: 10, variants: [{ key: 'normal', label: 'Normal', t: 'normal', tp: 10 }] };
+  assert.equal((await J.conditionPrice('tcg_abcdefghij', card, 'normal', 'LP', answer(200, jb('10', [jv('Lightly Played', 'Normal', 4)])))).ok, true);
+  assert.match(seen[0], /^https:\/\/api\.justtcg\.com\/v1\/cards\?tcgplayerId=10&condition=Lightly%20Played/); assert.equal(seen[1], 'tcg_abcdefghij');
+  assert.equal((await J.conditionPrice('k', { ...card, tp: null, variants: [] }, 'normal', 'NM', (async () => { throw new Error('should not be asked'); }) as any)).ok, false);
+  for (const [status, kind] of [[401, 'key'], [403, 'key'], [429, 'limit'], [500, 'other']] as const) await assert.rejects(J.testKey('tcg_abcdefghij', answer(status, { error: 'x' })), (e: any) => e.kind === kind && !e.message.includes('tcg_'));
+  await assert.rejects(J.testKey('tcg_abcdefghij', (async () => { throw new TypeError('offline'); }) as any), (e: any) => e.kind === 'offline');
+  assert.equal(J.cleanKey(' tcg_abc\n defghij '), 'tcg_abcdefghij'); assert.equal(J.cleanKey('short'), null); assert.equal(J.cleanKey('tcg_ключключключ'), null);
+});
+test('justtcg: only the latest price is kept, and it stays out of backups and exports', async () => {
+  const db = await fresh(); const cat = await catalog(); const card = (await C.getCard(cat, 'en', 'sm1-18'))!;
+  const [id] = await B.addCopies(db, [{ card, variantKey: 'normal', variantLabel: 'Normal', condition: 'LP', qty: 1, unitCost: 2, costCurrency: 'USD' }]);
+  const k = { cardId: 'sm1-18', lang: 'en' as const, variantKey: 'normal', condition: 'LP' as const, grader: '', grade: '' };
+  await B.saveCheck(db, k, { source: 'ebay', amount: 3, currency: 'USD', use: true }, '2026-12-01T00:00:00Z');
+  for (const [n, day] of [[4, '02'], [5, '03']] as const) await B.saveCheck(db, k, { source: 'justtcg', amount: n, currency: 'USD', use: true }, `2026-12-${day}T00:00:00Z`);
+  assert.deepEqual((await B.listChecks(db, 'sm1-18', 'en', 'normal')).map((c) => [c.source, c.amount]), [['justtcg', 5], ['ebay', 3]]);
+  assert.deepEqual([(await B.getItem(db, id))!].map((i) => [i.price, i.priceSource]), [[5, 'checked-justtcg']]);
+  const text = await buildBackup(db); assert.ok(!text.includes('justtcg')); const b = readBackup(text); assert.equal(b.items[0].price, null); assert.equal(b.items.length, 1); assert.equal(b.checks.length, 1);
+  assert.ok(!(await buildCsv(db)).includes('justtcg')); const other = await fresh(); await restoreBackup(other, b); assert.equal((await B.listLots(other))[0].unitCost, 2);
 });

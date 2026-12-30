@@ -2,6 +2,7 @@
 import re, sys, time
 from datetime import date, timedelta
 from phone import *
+import fake_just
 APP = 'app.pokebinder.local'; DB = f'/data/data/{APP}/files/SQLite/pokebinder.db'; NEW = 'android/app/build/outputs/apk/release/app-release.apk'
 def sql(q):
     open('/tmp/q.sql', 'w').write(q + '\n'); sh('push', '/tmp/q.sql', '/data/local/tmp/q.sql'); return sh('shell', f'sqlite3 {DB} < /data/local/tmp/q.sql 2>&1').strip()
@@ -18,7 +19,7 @@ API = int(sh('shell', 'getprop', 'ro.build.version.sdk') or 0); T = date.today()
 boot(); sh('logcat', '-c')
 sh('uninstall', APP); old = sh('install', 'old.apk'); print('OLD', old.strip()[-200:], version(), flush=True); upgraded = 'Success' in old
 # The published version is built for real phones and can't run here, so this only proves Android accepts the update over it
-r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.0.3', version(), r.strip()[-120:])
+r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.0.4', version(), r.strip()[-120:])
 sh('shell', 'pm', 'grant', APP, 'android.permission.CAMERA'); start(); see('Start your binder', 'opens', 90); shot('empty')
 sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip(); stop()
 S = [('sv03-223', 'Obsidian Flames', 'Charizard ex', '223', 197, 'sv03', 'sv', 'holo', 'Holo', 'NM', '', '', 118.4, 'market', 96), ('sm1-25', 'Sun and Moon', 'Torracat', '25', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'LP', '', '', 1.1, 'manual', None), ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 5.64, 'market', 4.5),
@@ -35,7 +36,7 @@ sql("INSERT INTO checks (cardId,lang,variantKey,condition,grader,grade,source,am
 sql("""INSERT OR REPLACE INTO settings VALUES ('settings','{"auto":false}')"""); own()
 before = sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items'); own()
 r = sh('install', '-r', NEW)
-check(any(v == '1.0.4' for v, _ in version()) and any(c == '16' for _, c in version()), 'shows as 1.0.4', version())
+check(any(v == '1.0.5' for v, _ in version()) and any(c == '17' for _, c in version()), 'shows as 1.0.5', version())
 stop(); sh('shell', 'screenrecord --time-limit 7 /sdcard/l.mp4 & sleep 1; am start -n ' + APP + '/.MainActivity; wait'); sh('pull', '/sdcard/l.mp4', 'smoke/launch.mp4'); time.sleep(4)
 check(sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items') == before, 'every card, purchase and price is still there', before); own()
 start(); see('^Update prices$', 'Home'); time.sleep(3); shot('home'); up(); shot('home-down')
@@ -51,6 +52,29 @@ tap('^Card details$'); time.sleep(6); shot('details'); up(); shot('details-down'
 tap('^Home$'); time.sleep(2); tap('^Wishlist$'); time.sleep(3); shot('wishlist'); back(); tap('^Settings$'); time.sleep(2); shot('settings'); tap('^Live blur: on$', 8) if API >= 31 else None; back(); tap('^Binder$'); time.sleep(4); shot('no-blur'); tap('^Home$'); time.sleep(1); tap('^Settings$'); time.sleep(2); tap('^Live blur: off$', 8) if API >= 31 else check(not find('^Live blur', 2), 'older phones have no blur switch'); up(); up(); shot('settings-down'); back(); tap('^Trade calculator$'); time.sleep(2); tap('^My binder$'); time.sleep(2); shot('trade-pick'); tap('^Charizard ex$'); time.sleep(2); shot('trade'); back()
 tap('^Browse$'); time.sleep(4); shot('browse'); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
 if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_('charizard'); time.sleep(5); back(); time.sleep(2); shot('browse-search'); up(); shot('browse-under-glass')
+# The optional JustTCG key: nothing extra without one, a wrong one is turned down, prices are shown first and only used when asked
+fake_just.serve(); ITEM = lambda i: sql(f"SELECT round(price,2), priceBasis, priceSource FROM items WHERE cardId='{i}' LIMIT 1")
+def look(name): start(); tap('^Binder$'); time.sleep(4); tap(f'^{name}'); time.sleep(5)
+def settings_key():
+    start(); tap('^Settings$'); time.sleep(2)
+    for _ in range(5):
+        if find('^JustTCG key$|^Key saved', 2): break
+        sh('shell', 'input', 'swipe', '540', '1500', '540', '1000', '500'); time.sleep(1.5)
+def paste(k):
+    b = next(b for a, d, c, b in nodes() if c.endswith('EditText')); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1.5); type_(k); back(); tap('^Save key$'); time.sleep(6)
+look('Bounsweet'); check(not find('^Get .* price$', 3), 'no extra button without a key')
+settings_key(); shot('key-empty'); paste('tcg_wrongkey000000'); see('did not accept this key', 'JustTCG itself turns down a wrong key'); shot('key-wrong'); check(('real', '/v1/games', 401) in fake_just.seen or ('real', '/v1/games', 403) in fake_just.seen, 'real answer to a wrong key', fake_just.seen)
+settings_key(); paste(fake_just.KEY); see('^Key saved, ending in 7890', 'the key is saved'); see('^It works', 'and works'); shot('key-saved')
+was = ITEM('sm1-18'); look('Bounsweet'); shot('get-price'); tap('^Get Near Mint price$'); see('^[$]4[.]31$', 'finds the price'); shot('just-price'); tap('^Keep what I have$'); check(ITEM('sm1-18') == was, 'looking changes nothing', was)
+tap('^Get Near Mint price$'); time.sleep(3); tap('^Use this price$'); time.sleep(4); check(ITEM('sm1-18') == '4.31|manual|checked-justtcg', 'the price is used', ITEM('sm1-18')); shot('just-used'); up(); shot('just-history')
+look('Torracat'); tap('^Get Lightly Played price$'); see('no current price', 'says when a price ran out'); shot('just-old'); check(ITEM('sm1-25').startswith('1.1|manual|manual'), 'a typed price is untouched', ITEM('sm1-25'))
+sql("UPDATE items SET condition='NM' WHERE cardId='sm1-25'"); own(); look('Torracat'); tap('^Get Near Mint price$'); see('typed in .* yourself', 'warns before replacing a typed price'); shot('just-typed'); tap('^Keep what I have$')
+look('Charizard, 4'); check(not find('^Get .* price$', 3), 'graded cards have no button')
+check('testkey' not in sql('SELECT group_concat(value) FROM settings'), 'the key is not in the database'); own()
+x = sh('shell', f'cat /data/data/{APP}/shared_prefs/SecureStore.xml'); check(len(x) > 50 and 'testkey' not in x, 'the key is encrypted', len(x))
+sh('shell', 'svc', 'wifi', 'disable'); sh('shell', 'svc', 'data', 'disable'); time.sleep(3); look('Bounsweet'); tap('^Get Near Mint price$'); see('Could not reach JustTCG', 'says when offline', 40); shot('just-offline'); sh('shell', 'svc', 'wifi', 'enable'); sh('shell', 'svc', 'data', 'enable'); time.sleep(10)
+settings_key(); tap('^Remove key$'); time.sleep(1); tap('^Remove$'); time.sleep(2); see('^JustTCG key$', 'the key can be removed'); look('Bounsweet'); check(not find('^Get .* price$', 3), 'and the button goes away'); stop()
+
 # The most text a card page can hold, at the normal size and with large text turned on in Android
 stop(); sql("UPDATE items SET setName='Unseen Forces Unown Collection', location='the blue binder', condition='LP' WHERE cardId='sm1-25'; UPDATE lots SET qty=2 WHERE itemId IN (SELECT id FROM items WHERE cardId='sm1-25')"); own()
 start(); tap('^Binder$'); time.sleep(4); tap('^Torracat'); time.sleep(5); shot('card-long'); see('^Edit card$', 'Edit card is still there')

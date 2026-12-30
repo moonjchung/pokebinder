@@ -11,7 +11,7 @@ import { artist } from '../core/symbols';
 import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
 import { InspectPicture } from '../ui/Inspect';
-import { CheckHistory, fillFromMarket } from '../ui/checks';
+import { CheckHistory, fillFromMarket, JustSheet } from '../ui/checks';
 import { PriceGraph } from '../ui/graph';
 import { foil, FoilEdge, useBar, useGlow } from '../ui/glass';
 import { glass, pill } from '../ui/theme';
@@ -48,7 +48,7 @@ const fact = { main: { fontSize: 19, lineHeight: 24, fontWeight: '700' }, dim: {
 
 const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; onCombined: (id: number) => void }) {
   const { width } = useWindowDimensions(); const { room } = useBar(); const st = useStore(); const i = st.items.find((x) => x.id === id); const lots = useMemo(() => st.lots.filter((l) => l.itemId === id).sort((a, b) => b.id - a.id), [st.lots, id]);
-  const [open, setOpen] = useState<'price' | 'edit' | null>(null); const [lot, setLot] = useState<Lot | 'new' | null>(null); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<'price' | 'edit' | 'just' | null>(null); const [lot, setLot] = useState<Lot | 'new' | null>(null); const [busy, setBusy] = useState(false);
   const [card, setCard] = useState<CatalogCard | null>(null);
   useEffect(() => { if (i) void getCard(st.catalog, i.lang, i.cardId).then(setCard).catch(() => {}); }, [i]);
   if (!i) return null;
@@ -83,6 +83,7 @@ const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; 
           <LookUp title="eBay" sub="Sold prices" label="See sold prices on eBay" onPress={() => look('ebay', ebaySoldUrl({ ...i, conditionName: CONDITION_NAMES[i.condition] }))} />
           {!i.grader ? <LookUp title="TCGplayer" sub="By condition" label="See prices on TCGplayer" disabled={!card} onPress={() => look('tcgplayer', tcgplayerUrl(card!, i.variantKey, i.condition))} /> : null}
         </View>
+        {st.justKey && printed && !i.grader ? <Btn icon="pricetag-outline" label={`Get ${CONDITION_NAMES[i.condition]} price`} disabled={!card} onPress={() => setOpen('just')} /> : null}
         {printed ? null : <Dim>Set the printing with Edit card to save prices you find.</Dim>}
         {manual && !i.grader ? <Btn icon="refresh" label="Use the market price" busy={busy} onPress={market} /> : null}
         {i.manualUrl && /^https:\/\//.test(i.manualUrl) ? <Btn icon="link" label="Open your price source" onPress={() => openUrl(i.manualUrl!, st.say)} /> : null}
@@ -95,7 +96,7 @@ const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; 
       </Panel>
       {printed ? <CheckHistory cardId={i.cardId} lang={i.lang} variantKey={i.variantKey} /> : null}
     </ScrollView>
-    {open === 'price' ? <PriceSheet item={i} onClose={() => setOpen(null)} /> : null}{open === 'edit' ? <EditSheet item={i} onCombined={onCombined} onClose={() => setOpen(null)} /> : null}{lot ? <LotSheet item={i} lot={lot === 'new' ? null : lot} only={lots.length === 1} onClose={() => setLot(null)} /> : null}
+    {open === 'price' ? <PriceSheet item={i} onClose={() => setOpen(null)} /> : null}{open === 'just' && card ? <JustSheet item={i} card={card} onClose={() => setOpen(null)} /> : null}{open === 'edit' ? <EditSheet item={i} onCombined={onCombined} onClose={() => setOpen(null)} /> : null}{lot ? <LotSheet item={i} lot={lot === 'new' ? null : lot} only={lots.length === 1} onClose={() => setLot(null)} /> : null}
   </View>;
 });
 

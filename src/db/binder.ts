@@ -127,7 +127,7 @@ export async function editItem(db: Db, id: number, e: { variantKey: string; vari
   return result;
 }
 
-/** Prices the user looked up on TCGplayer or eBay and typed in. */
+/** Prices the user looked up: typed in from TCGplayer or eBay, or fetched from JustTCG with their own key. */
 export const isChecked = (priceSource: string | null) => !!priceSource?.startsWith('checked-');
 const clearPrice = (tx: Db, id: number) => tx.runAsync('UPDATE items SET price=NULL, currency=NULL, priceBasis=NULL, priceSource=NULL, priceUpdatedAt=NULL, priceCheckedAt=NULL, priceMissing=0, manualNote=NULL, manualUrl=NULL WHERE id=?', [id]);
 const KEY = 'cardId=? AND lang=? AND variantKey=? AND condition=? AND grader=? AND grade=?';
@@ -159,6 +159,8 @@ export async function saveCheck(db: Db, k: CheckKey, c: { source: CheckSource; a
   if (k.variantKey === 'unknown') throw new Error('Choose which printing this is first.');
   let applied = false;
   await db.withExclusiveTransactionAsync(async (tx) => {
+    // JustTCG's free plan doesn't include keeping old prices, so only the latest one stays
+    if (c.source === 'justtcg') await tx.runAsync(`DELETE FROM checks WHERE ${KEY} AND source='justtcg'`, keyOf(k));
     await tx.runAsync('INSERT INTO checks (cardId, lang, variantKey, condition, grader, grade, source, amount, currency, checkedAt, used) VALUES (?,?,?,?,?,?,?,?,?,?,?)', [...keyOf(k), c.source, c.amount, c.currency, at, c.use ? 1 : 0]);
     if (c.use) applied = await applyCheck(tx, k, 'any');
   });

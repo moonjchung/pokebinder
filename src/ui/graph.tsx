@@ -22,7 +22,7 @@ export function PriceGraph({ item: i, lots, width }: { item: Item; lots: Lot[]; 
   useEffect(() => {
     let live = true;
     void (async () => {
-      const found = matching(await listChecks(st.user, i.cardId, i.lang, i.variantKey), i); let series: Series | null = null, source: string | null = null;
+      const found = matching((await listChecks(st.user, i.cardId, i.lang, i.variantKey)).filter((c) => c.source !== 'justtcg'), i); let series: Series | null = null, source: string | null = null;
       // Market prices are for raw cards, so a graded card's graph has only the prices looked up for its grade
       if (!i.grader) for (const s of [...new Set([i.priceBasis === 'market' ? i.priceSource : null, prefer, 'tcgplayer', 'cardmarket'])]) {
         const h = s ? await priceHistory(st.user, i.cardId, i.lang, i.variantKey, s) : []; if (!h.length) continue;
