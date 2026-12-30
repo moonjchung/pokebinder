@@ -14,10 +14,18 @@ pics = []; bad = []; sizes = []
 for l in ('en', 'ja'):
     for r in rep[l]:
         if not r['symbol'] or any(p[0] == r['symbol'] for p in pics): continue
-        try: b = get(r['symbol'] + '.webp'); im = Image.open(io.BytesIO(b)).convert('RGBA'); sizes.append(len(b)); pics.append((r['symbol'], r['id'], im)); r['size'] = im.size; r['box'] = im.getchannel('A').getbbox()
-        except Exception as e: bad.append((r['id'], str(e)))
+        for x in ('webp', 'png', 'jpg'):
+            try: b = get(r['symbol'] + '.' + x)
+            except Exception as e: err = str(e); continue
+            im = Image.open(io.BytesIO(b)).convert('RGBA'); box = im.getchannel('A').point(lambda v: 255 * (v > 40)).getbbox(); sizes.append(len(b)); r.update(ext=x, size=im.size, box=box); pics.append((r['symbol'], r['id'], im.crop(box), r)); break
+        else: bad.append((r['id'], err))
 print(len(pics), 'pictures', 'bad', bad, 'total KB', sum(sizes) // 1024, 'largest', max(sizes)); json.dump(rep, open('out/symbols.json', 'w'), ensure_ascii=False)
-S = 3; D = 24 * S; I = 17 * S; cols = 16; sheet = Image.new('RGB', (cols * (D + 40), (len(pics) // cols + 1) * (D + 44)), (60, 66, 44)); d = ImageDraw.Draw(sheet)
-for n, (_, i, im) in enumerate(pics):
-    x, y = n % cols * (D + 40) + 20, n // cols * (D + 44) + 10; d.ellipse((x, y, x + D, y + D), fill=(236, 234, 246)); im = im.copy(); im.thumbnail((I, I), Image.LANCZOS); sheet.paste(im, (x + (D - im.width) // 2, y + (D - im.height) // 2), im); d.text((x, y + D + 4), i, fill='white')
-sheet.save('out/sheet.png'); os.makedirs('out/pics', exist_ok=True); [im.save(f'out/pics/{i}.png') for _, i, im in pics]
+from collections import Counter; print(Counter(p[3]['ext'] for p in pics)); print('cards with a picture', sum(r['cards'] for r in rep['en'] if r.get('ext')), 'en', sum(r['cards'] for r in rep['ja'] if r.get('ext')), 'ja')
+S = 3; cols = 14; W = 46 * S; sheet = Image.new('RGB', (cols * W, (len(pics) // cols + 1) * 40 * S), (60, 66, 44)); d = ImageDraw.Draw(sheet); D = 24 * S
+for n, (_, i, im, r) in enumerate(pics):
+    a = im.width / im.height; h = 17 if a <= 1.25 else 15; w = h * a
+    if w > 30: w, h = 30, 30 / a
+    if a <= 1.25: k = min(17 / w, 17 / h); w, h = w * k, h * k
+    P = 24 if a <= 1.25 else w + 9; x, y = n % cols * W + (W - P * S) // 2, n // cols * 40 * S + 12
+    d.rounded_rectangle((x, y, x + P * S, y + D), D // 2, fill=(236, 234, 246)); im = im.resize((round(w * S), round(h * S)), Image.LANCZOS); sheet.paste(im, (round(x + (P * S - im.width) / 2), y + (D - im.height) // 2), im); d.text((x, y + D + 4), i, fill='white')
+sheet.save('out/sheet.png')
