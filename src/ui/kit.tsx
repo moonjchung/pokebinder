@@ -1,6 +1,9 @@
-import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -51,24 +54,22 @@ export function Field({ label, hint, style, ...p }: TextInputProps & { label: st
 export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
   const ins = useSafeAreaInsets();
   // Pulling down closes it, from anywhere on a short one and from the title on one that scrolls
-  const y = useRef(new Animated.Value(0)).current; const at = useRef(0); const shut = useRef(onClose); shut.current = onClose;
-  const pull = useRef(PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_, g) => at.current <= 0 && g.dy > 12 && g.dy > 2 * Math.abs(g.dx),
-    onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
-    onPanResponderRelease: (_, g) => { if (g.dy > 90 || (g.dy > 30 && g.vy > 0.8)) shut.current(); else Animated.spring(y, { toValue: 0, bounciness: 0, useNativeDriver: true }).start(); },
-    onPanResponderTerminate: () => { Animated.spring(y, { toValue: 0, bounciness: 0, useNativeDriver: true }).start(); },
-  })).current;
+  const y = useSharedValue(0); const pull = usePanGesture({ maxPointers: 1, activeOffsetY: 14, failOffsetY: -8, failOffsetX: [-24, 24],
+    onUpdate: (e) => { 'worklet'; y.value = Math.max(0, e.translationY); },
+    onDeactivate: (e) => { 'worklet'; if (!e.canceled && (e.translationY > 90 || (e.translationY > 30 && e.velocityY > 800))) scheduleOnRN(onClose); else y.value = withTiming(0, { duration: 180 }); } });
+  const place = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={s.sheetWrap}>
+      {/* A pop-up is a window of its own, so gestures need a root of their own in it */}
+      <GestureHandlerRootView style={{ flex: 1 }}><KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={s.sheetWrap}>
         <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
-        <Animated.View {...pull.panHandlers} style={[s.sheet, { marginBottom: Math.max(ins.bottom, 10) + 4, transform: [{ translateY: y }] }]}><Frost deep target={page} shape={{ borderRadius: 30 }} />
+        <GestureDetector gesture={pull}><Animated.View collapsable={false} style={[s.sheet, { marginBottom: Math.max(ins.bottom, 10) + 4 }, place]}><Frost deep target={page} shape={{ borderRadius: 30 }} />
           <View style={s.grip} />
           <View style={s.sheetHead}><H style={{ flex: 1 }}>{title}</H><IconBtn name="close" label="Close" onPress={onClose} /></View>
-          <ScrollView onScroll={(e) => { at.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingBottom: 12 }}>{children}</ScrollView>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingBottom: 12 }}>{children}</ScrollView>
           {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 10, gap: 10 }}>{footer}</View> : null}
-        </Animated.View>
-      </KeyboardAvoidingView>
+        </Animated.View></GestureDetector>
+      </KeyboardAvoidingView></GestureHandlerRootView>
     </Modal>
   );
 }

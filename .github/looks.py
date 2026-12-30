@@ -19,9 +19,10 @@ def names(): return [d.split(',')[0] for a, d, c, b in nodes() if ' owned' in d]
 def down(): sh('shell', 'input', 'swipe', '540', '900', '540', '1300', '500'); time.sleep(2)
 def dock_checks():
     """The row of buttons at the bottom of the Binder"""
-    tap('^Sort$'); time.sleep(1); shot('binder-sort'); check(not find('^Search$', 2), 'the other buttons make room for the choices'); see('^Newest$', 'sort choices slide out'); tap('^Value$'); time.sleep(3); see('^Search$', 'picking one closes the row'); check(names()[:2] == ['Charizard', 'Charizard ex'], 'sorted by value', names()[:3]); tap('^Sort$'); tap('^Newest$'); time.sleep(2)
-    tap('^Sort$'); time.sleep(9); see('^Search$', 'choices left open close by themselves')
-    tap('^Filter: All'); time.sleep(1); shot('binder-filter'); bs = [b for a, d, c, b in nodes() if d in ('All', 'To check', 'No price', 'Graded', 'My prices')]; check(len(bs) == 5 and all(b[2] <= 1080 for b in bs), 'all five filters fit', bs)
+    down(); words = lambda: [d or a for a, d, c, b in nodes()]
+    tap('^Sort$'); w = words(); check('Newest' in w and 'Set' in w and 'Search' not in w, 'sort choices slide out over the other buttons', w[-12:]); shot('binder-sort'); tap('^Value$'); time.sleep(3); see('^Search$', 'picking one closes the row'); check(names()[:2] == ['Charizard', 'Charizard ex'], 'sorted by value', names()[:3]); tap('^Sort$'); tap('^Newest$'); time.sleep(2)
+    tap('^Sort$'); time.sleep(11); see('^Search$', 'choices left open close by themselves')
+    tap('^Filter: All'); bs = [b for a, d, c, b in nodes() if d in ('All', 'To check', 'No price', 'Graded', 'My prices')]; shot('binder-filter'); check(len(bs) == 5 and all(b[2] <= 1080 for b in bs), 'all five filters fit', bs)
     tap('^Graded$'); time.sleep(2); check(names() == ['Charizard'], 'filters the cards', names()); see('^Filter: Graded', 'the button shows the filter'); shot('binder-graded'); tap('^Filter: Graded'); tap('^All$'); time.sleep(2)
     tap('^Search$'); time.sleep(3); shot('binder-search'); check(not find('^Browse$', 2), 'the tabs step aside for the keyboard'); type_('torracat'); b = edit(); shot('binder-typed'); check(bool(b) and 1000 < b[1] < 1700, 'the search box sits above the keyboard', b); check(names() == ['Torracat'], 'search finds the card', names()); back(); see('^Browse$', 'and come back'); tap('^Close search$'); time.sleep(2); check(len(names()) > 5, 'closing the search shows every card')
     up(); shot('binder-tucked'); check(not find('^Sort$', 2) and bool(find('^Browse$', 3)), 'the row tucks away scrolling down, the tabs stay'); down(); see('^Sort$', 'and comes back scrolling up'); start(); tap('^Binder$'); time.sleep(5)
@@ -56,10 +57,10 @@ time.sleep(3)
 for name in ['Charizard ex', 'Bounsweet', 'Torracat', 'Psyduck', 'Charizard, 4']:
     tap(f'^{name}'); time.sleep(5); s = name.split(',')[0].replace(' ', '-').lower() + ('-graded' if '4' in name else ''); shot('card-' + s)
     if name in ('Charizard ex', 'Bounsweet'): w = [a or d for a, d, c, b in nodes()]; check(any(x.endswith('set symbol') for x in w), 'set symbol: ' + name); check(('AKIRA EGAWA' if name != 'Bounsweet' else 'Akira Komayama') in w, 'artist: ' + name)
-    if name == 'Bounsweet': up(); shot('card-down'); tap('^Edit card$|^Add a purchase$'); time.sleep(3); shot('sheet'); g = find('^How many$|^Condition$'); sh('shell', 'input', 'swipe', '540', str(g[1] - 90), '540', str(g[1] + 600), '300'); time.sleep(2); check(not find('^How many$|^Condition$', 2), 'pulling a pop-up down closes it'); time.sleep(1)
+    if name == 'Bounsweet': up(); shot('card-down'); tap('^Edit card$|^Add a purchase$'); time.sleep(3); shot('sheet'); g = find('^How many$|^Condition$'); sh('shell', 'input', 'swipe', '540', str(g[1] - 90), '540', str(g[1] + 600), '300'); time.sleep(2); check(not find('^How many$|^Condition$', 2), 'pulling a pop-up down closes it'); shot('sheet-closed'); down()
     back(); time.sleep(1)
 tap('^Bounsweet'); time.sleep(3); tap('^Remove from binder$'); time.sleep(2); shot('confirm'); tap('^Cancel$'); tap('^See prices on TCGplayer$'); time.sleep(8); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(4); see('^Did you find a price', 'price question'); shot('price-question'); tap('^Skip$')
-tap('^Card details$'); time.sleep(6); shot('details'); up(); shot('details-down'); tap('^Add to binder$'); time.sleep(3); shot('add'); back(); back(); back()
+tap('^Card details$'); time.sleep(6); shot('details'); up(); shot('details-down'); down(); tap('^Add to binder$'); time.sleep(3); shot('add'); back(); back(); back()
 tap('^Home$'); time.sleep(2); tap('^Wishlist$'); time.sleep(3); shot('wishlist'); back(); tap('^Settings$'); time.sleep(2); shot('settings'); up(); tap('^Live blur: on$', 8) if API >= 31 else None; back(); tap('^Binder$'); time.sleep(4); shot('no-blur'); tap('^Home$'); time.sleep(1); tap('^Settings$'); time.sleep(2); up(); tap('^Live blur: off$', 8) if API >= 31 else check(not find('^Live blur', 2), 'older phones have no blur switch'); up(); up(); shot('settings-down'); back(); tap('^Trade calculator$'); time.sleep(2); tap('^My binder$'); time.sleep(2); shot('trade-pick'); tap('^Charizard ex$'); time.sleep(2); shot('trade'); back()
 tap('^Browse$'); time.sleep(4); shot('browse'); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
 if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_('charizard'); time.sleep(5); back(); time.sleep(2); shot('browse-search'); up(); shot('browse-under-glass')
@@ -90,7 +91,7 @@ settings_key(); tap('^Remove key$'); time.sleep(1); tap('^Remove$'); time.sleep(
 # The most text a card page can hold, at the normal size and with large text turned on in Android
 stop(); sql("UPDATE items SET setName='Unseen Forces Unown Collection', location='the blue binder', condition='LP' WHERE cardId='sm1-25'; UPDATE lots SET qty=2 WHERE itemId IN (SELECT id FROM items WHERE cardId='sm1-25')"); own()
 start(); tap('^Binder$'); time.sleep(4); tap('^Torracat'); time.sleep(5); shot('card-long'); see('^Edit card$', 'Edit card is still there')
-sh('shell', 'settings', 'put', 'system', 'font_scale', '1.3'); start(); tap('^Binder$'); time.sleep(4); tap('^Torracat'); time.sleep(5); shot('card-large-text'); back(); time.sleep(1); shot('binder-large-text'); tap('^Filter: All'); time.sleep(1); shot('filter-large-text'); sh('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
+sh('shell', 'settings', 'put', 'system', 'font_scale', '1.3'); start(); tap('^Binder$'); time.sleep(4); tap('^Torracat'); time.sleep(5); shot('card-large-text'); back(); time.sleep(1); shot('binder-large-text'); tap('^Filter: All'); shot('filter-large-text'); sh('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
 start(); tap('^Browse$'); time.sleep(3); tap('^Sun .*Moon, '); time.sleep(6); shot('set')
 tap('^Scan$'); time.sleep(6); shot('scan')
 # Singles and Bulk without the camera: cards are picked by name, so the counts are exact
@@ -113,7 +114,7 @@ for _ in range(8):  # the fake camera scene can look like a card
     if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1)
 base = cards(); print('ALREADY ON THE LIST', base, flush=True)
 tap('^Card language: English'); check(bool(said('^Card language: Japanese')), 'the flag switches to Japanese'); shot('scan-japanese'); tap('^Card language: Japanese')
-shot('scan'); tap('^Scan mode: Singles'); time.sleep(1); shot('scan-modes'); check(not find('^Auto o', 2), 'the modes slide out over the other buttons'); tap('^Bulk$'); time.sleep(1); check(bool(said('^Scan mode: Bulk')), 'switches to Bulk')
+tap('^Scan mode: Singles'); w = [d or a for a, d, c, b in nodes()]; check('Bulk' in w and 'Singles' in w and not any(x.startswith('Auto o') for x in w), 'the modes slide out over the other buttons'); tap('^Bulk$'); time.sleep(1); check(bool(said('^Scan mode: Bulk')), 'switches to Bulk')
 pick('Bounsweet 18/149', '18/149'); time.sleep(8); ROW = next(b[1] for a, d, c, b in nodes() if d.startswith('Scan mode')); check(cards() == base + 1, 'first copy', cards())
 pick('Bounsweet 18/149', '18/149'); undo('bulk-two'); check(cards() == base + 1, 'Undo takes back the second copy', cards())
 pick('Bounsweet 18/149', '18/149'); time.sleep(8); check(cards() == base + 2, 'Bulk counts a second copy', cards())

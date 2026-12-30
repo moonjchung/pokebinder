@@ -66,7 +66,7 @@ export function Slides({ slots, room, hold }: { slots: Slot[]; room: number; hol
   // Coming back to a page with a search still in it shows the search
   const open = (tapped && slots.some((s) => s.id === tapped) ? tapped : null) ?? slots.find((s) => s.field?.value)?.id ?? null; const opened = slots.find((s) => s.id === open);
   useEffect(() => { if (!hold) return; held = !!open; return () => { held = false; }; }, [open, hold]);
-  useEffect(() => { scroll.current?.scrollTo({ x: 0, animated: false }); if (!opened?.choice) return; const t = setTimeout(() => setOpen(null), 6000); return () => clearTimeout(t); }, [open]);
+  useEffect(() => { scroll.current?.scrollTo({ x: 0, animated: false }); if (!opened?.choice) return; const t = setTimeout(() => setOpen(null), 8000); return () => clearTimeout(t); }, [open]);
   useEffect(() => () => { if (hold) typingHere = false; }, [hold]);
   const all = [...new Set(slots.flatMap((s) => [words(s), typeof s.text === 'string' ? s.text : '', ...(s.choice?.options.map(([, l]) => l) ?? [])]).filter(Boolean))];
   const len = (t: string) => (t ? wide[t] ?? t.length * 8.5 : 0); const face = (s: Slot) => (s.choice && !s.icon && typeof s.text === 'string' ? s.text : words(s));
