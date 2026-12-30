@@ -13,9 +13,9 @@ export class JustError extends Error { constructor(readonly kind: 'key' | 'limit
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const left = (b: any): Left | null => { const m = b?._metadata; const d = num(m?.apiDailyRequestsRemaining), n = num(m?.apiRequestsRemaining); return d === null || n === null ? null : { day: d, month: n }; };
 
-async function ask(key: string, path: string, fetcher: typeof fetch): Promise<any> {
+async function ask(key: string, path: string, fetcher: typeof fetch, items?: object[]): Promise<any> {
   let res: Response; const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15_000);
-  try { res = await fetcher(BASE + path, { headers: { Accept: 'application/json', 'x-api-key': key }, signal: ctl.signal }); }
+  try { res = await fetcher(BASE + path, { headers: { Accept: 'application/json', 'x-api-key': key, ...(items ? { 'Content-Type': 'application/json' } : {}) }, ...(items ? { method: 'POST', body: JSON.stringify(items) } : {}), signal: ctl.signal }); }
   catch { throw new JustError('offline', 'Could not reach JustTCG. Check your connection.'); }
   finally { clearTimeout(t); }
   const body = await res.json().catch(() => null);
@@ -72,4 +72,15 @@ export async function conditionPrice(key: string, card: CatalogCard, variantKey:
   // Prices that ran out are asked for too, to be able to say so
   const q = { tcgplayerId: String(tp), condition: CONDITION_NAMES[condition], include_price_history: 'false', include_null_prices: 'true' };
   return pick(await ask(key, `/cards?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`, fetcher), card, variantKey, condition);
+}
+
+/** The TCGplayer products a card's printings are sold under. Special foils and stamps have one of their own. */
+export const productsOf = (card: Pick<CatalogCard, 'variants' | 'tp'>): number[] => [...new Set((card.variants.length ? card.variants.map((v) => productFor(card, v.key)) : [card.tp]).filter((n): n is number => !!n))].slice(0, 20);
+/** What `pick` needs from an answer, and nothing else, since a day's worth is kept on the phone. */
+const slim = (b: any) => ({ data: (Array.isArray(b?.data) ? b.data : []).map((c: any) => ({ tcgplayerId: c?.tcgplayerId, variants: (Array.isArray(c?.variants) ? c.variants : []).map((v: any) => ({ condition: v?.condition, printing: v?.printing, language: v?.language, price: v?.price, lastUpdated: v?.lastUpdated, priceStatus: v?.priceStatus, lastKnownPrice: v?.lastKnownPrice })) })) });
+/** Every condition of every printing in one request, which counts as one lookup. Read a price out of `body` with `pick`. */
+export async function allPrices(key: string, products: number[], fetcher: typeof fetch = (...a) => fetch(...a)): Promise<{ body: ReturnType<typeof slim>; left: Left | null }> {
+  const b = products.length === 1 ? await ask(key, `/cards?tcgplayerId=${products[0]}&include_price_history=false&include_null_prices=true`, fetcher)
+    : await ask(key, '/cards', fetcher, products.map((p) => ({ tcgplayerId: String(p), include_price_history: false })));
+  return { body: slim(b), left: left(b) };
 }

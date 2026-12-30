@@ -17,6 +17,7 @@ import { parseCsv, readImport, toCsv } from '../src/core/csv';
 import { Client, tcgplayerUrl } from '../src/services/tcgdex';
 import { freshSince, getLive, refreshAll, returnToMarket, checkNewSets } from '../src/services/pricing';
 import { spread, tuck } from '../src/core/dock';
+import * as K from '../src/core/looked';
 import * as J from '../src/services/justtcg';
 import { buildBackup, buildCsv, matchPrinting, planImport, readBackup, restoreBackup, runImport } from '../src/services/transfer';
 
@@ -508,4 +509,33 @@ test('bottom row: tucks away scrolling down, comes back scrolling up, and never 
   const run = (ys: number[], max = 3000) => ys.reduce((s, y) => tuck(s, y, max), { turn: 0, hidden: false }).hidden;
   assert.equal(run([10, 20, 30]), false); assert.equal(run([20, 60, 120]), true); assert.equal(run([200, 400, 395, 390]), true); assert.equal(run([200, 400, 370]), false); assert.equal(run([200, 400, 370, 380, 390]), false); assert.equal(run([200, 400, 370, 420]), true);
   assert.equal(run([200, 400, 20]), false); assert.equal(run([40, 80, 110], 110), false); assert.equal(run([2900, 3000, 3040, 3000]), true); assert.equal(run([200, -30]), false);
+});
+
+const seenCard = (id: string, at: number, more: any = {}) => ({ id, lang: 'en' as const, name: id, setName: 'S', num: '1', official: 1, setId: 's', serieId: null, at, variantKey: null, variantLabel: null, condition: null, ask: '', body: null, price: null, general: false, ...more });
+test('looked at: kept for a day, newest first, and a second look keeps the prices', () => {
+  const T = 1_800_000_000_000, H = 3_600_000; let l = K.lookAt([], seenCard('a', T), T); l = K.lookAt(l, seenCard('b', T + H), T + H); assert.deepEqual(l.map((x) => x.id), ['b', 'a']);
+  l = K.change(l, { id: 'a', lang: 'en' }, { body: { data: [] }, ask: '4.00', condition: 'LP' }); l = K.lookAt(l, seenCard('a', T + 2 * H), T + 2 * H);
+  assert.deepEqual(l.map((x) => [x.id, x.at - T, x.ask]), [['a', 0, '4.00'], ['b', H, '']]); // still counted from the lookup
+  l = K.lookAt(l, seenCard('b', T + 3 * H), T + 3 * H); assert.equal(l[0].at, T + 3 * H); // had no prices yet, so it starts over
+  assert.deepEqual(K.fresh(l, T + 24 * H - 1).map((x) => x.id), ['b', 'a']); assert.deepEqual(K.fresh(l, T + 24 * H).map((x) => x.id), ['b']); assert.equal(K.fresh([seenCard('z', T + 5 * H)], T).length, 0);
+  assert.equal(K.hoursLeft(seenCard('a', T), T), 24); assert.equal(K.hoursLeft(seenCard('a', T), T + 23.5 * H), 1);
+  assert.deepEqual(K.parseLooked('not json'), []); assert.deepEqual(K.parseLooked('{"a":1}'), []); assert.equal(K.parseLooked(JSON.stringify([...l, null, { id: 5 }])).length, 2);
+});
+test('looked at: compares an asking price, never across currencies', () => {
+  assert.deepEqual(K.compare(4, { amount: 4.7, currency: 'USD' }), { pct: 85, gap: -0.7 }); assert.deepEqual(K.compare(130, { amount: 118.4, currency: 'USD' }), { pct: 110, gap: 11.6 });
+  assert.equal(K.compare(4, { amount: 4.7, currency: 'EUR' }), null); assert.equal(K.compare(null, { amount: 1, currency: 'USD' }), null); assert.equal(K.compare(undefined, { amount: 1, currency: 'USD' }), null); assert.equal(K.compare(4, null), null);
+});
+test('justtcg: one request brings every condition and printing', async () => {
+  const calls: any[] = []; const f = (body: any) => (async (u: any, o: any) => { calls.push([String(u), o.method ?? 'GET', o.body ? JSON.parse(o.body) : null]); return { ok: true, status: 200, json: async () => body }; }) as any;
+  const card: any = { lang: 'en', tp: 10, variants: [{ key: 'normal', label: 'Normal', t: 'normal', tp: 10 }, { key: 'reverse', label: 'Reverse', t: 'reverse' }] }; assert.deepEqual(J.productsOf(card), [10]);
+  const a = await J.allPrices('tcg_abcdefghij', [10], f(jb('10', [jv('Near Mint', 'Normal', 5, { priceHistory: [1, 2, 3] }), jv('Damaged', 'Normal', 1), jv('Near Mint', 'Reverse Holofoil', 9)])));
+  assert.deepEqual([J.pick(a.body, card, 'normal', 'NM'), J.pick(a.body, card, 'normal', 'DMG'), J.pick(a.body, card, 'reverse', 'NM')].map((x: any) => x.amount), [5, 1, 9]); assert.deepEqual(a.left, { day: 94, month: 880 }); assert.ok(!JSON.stringify(a.body).includes('priceHistory'));
+  const two: any = { lang: 'en', tp: 30, variants: [{ key: 'reverse', label: 'Reverse', t: 'reverse', tp: 30 }, { key: 'reverse||||pokeball', label: 'Poké Ball', t: 'reverse', f: 'pokeball', tp: 31 }] }; assert.deepEqual(J.productsOf(two), [30, 31]);
+  const b = await J.allPrices('tcg_abcdefghij', [30, 31], f({ data: [{ tcgplayerId: '31', variants: [jv('Near Mint', 'Holofoil', 7)] }, { tcgplayerId: '30', variants: [jv('Near Mint', 'Reverse Holofoil', 3)] }] }));
+  assert.deepEqual(['reverse', 'reverse||||pokeball'].map((k) => (J.pick(b.body, two, k, 'NM') as any).amount), [3, 7]);
+  assert.equal(calls.length, 2); assert.match(calls[0][0], /cards\?tcgplayerId=10&/); assert.ok(!calls[0][0].includes('condition')); assert.deepEqual([calls[1][1], calls[1][2].map((i: any) => i.tcgplayerId)], ['POST', ['30', '31']]);
+  assert.deepEqual(J.productsOf({ variants: [], tp: null } as any), []); assert.equal((J.pick(null, card, 'normal', 'NM') as any).ok, false);
+});
+test('looked at: stays out of backups', async () => {
+  const db = await fresh(); await B.setSetting(db, 'looked', JSON.stringify([seenCard('a', 1)])); await B.setSetting(db, 'offer', '80'); const t = await buildBackup(db); assert.ok(!t.includes('looked')); assert.ok(t.includes('offer'));
 });

@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 30, 2026, for version 1.1.0 (Android build 18). This replaces the earlier brief and its v4 fix list.
+Updated December 30, 2026, for version 1.2.0 (Android build 19). This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -12,6 +12,7 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 - **Scan:** watches live video, draws a steady outline on the edge of the card at any angle (violet while looking, mint once scanned), and matches its picture against 27,790 stored fingerprints. It needs no connection. Two or three frames must agree. When cards share the same art, the printed number decides, and if that can't be read the app asks. A white flash, a shutter sound and a green "Scanned" banner confirm each card. The sound can be turned off in Settings, under Scanning, and stays quiet when the phone is on silent or vibrate. In Singles, the default at every start, a card already on the scan list is not added again and a quiet message says so. In Bulk each copy adds to the card's count, with Undo on the banner. Two copies in a row need about a second out of view between them. The queue is reviewed before saving, and "Add another version" there makes a second row for another printing or condition. Cards already in the Binder don't affect any of this.
 - **Browse:** 35,160 English and Japanese cards offline. Japanese cards can be found by English Pokémon name. Set pages show what is owned and missing.
 - **Prices:** TCGplayer (USD) and Cardmarket (EUR) through TCGdex, for the exact printing. Price history builds up on the phone from the first day of use.
+- **Lookup:** a third scan mode, for card shows. A scanned card opens a price panel and nothing is added. With a JustTCG key it shows all five conditions at once, for one lookup. The asking price is compared with the condition's price, or with the market price when there is none. "I bought it" adds the card with that printing, condition and cost. Cards looked at stay on a list for 24 hours, even if the app closes, and seeing one again in that time uses no lookup. The list is never in a backup. Unlike Bulk, Lookup is still on when the app opens again.
 - **One-handed layout:** every page's buttons, Back included, are in a row right above the tabs. Only the title stays at the top. The Binder's filters, sorting and search box slide out sideways in that row, and so do the scan modes. A choice left open closes by itself after 8 seconds. The row tucks away while scrolling down and comes back while scrolling up. While typing, it sits right above the keyboard. Pop-ups can be pulled down to close.
 - **Card page:** a large picture with the card's details, a price panel with eBay and TCGplayer blocks, then purchases and prices found. Card details and the trash can are in the bottom row, and removing always asks first.
 - **Card facts:** beside the picture on a card's page are the set, number, set symbol, printing, condition and artist. The artist comes from the built-in catalog (97% of English cards, 84% of Japanese). Symbols load from TCGdex and stay in the picture cache: 142 English sets, or 87% of English cards, and only 4 Japanese sets. Where one is missing, nothing is shown. The list is `src/core/symbols.json`; to rebuild it after new sets, run the "Set symbols" workflow (`.github/symbols.py`) and carry its sizes over.
@@ -53,7 +54,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 - If a card's printing or condition is edited, a looked-up price stays behind with the old version. A price typed on the card itself stays with the card.
 - The question is stored on the phone for two hours, so it still appears if Android closes the app.
 - About 96% of English cards and 49% of Japanese ones open their exact TCGplayer page. The rest open a search.
-- JustTCG's free plan is for personal, non-commercial use, and its guide says the free plan isn't for apps shipped to other users. Each person therefore adds a key of their own. A paid version of the app would need a paid JustTCG plan. Its terms give rights to store prices only on paid plans, so the app keeps just the latest one per card and leaves it out of the graph, backups and exports.
+- JustTCG's free plan is for personal, non-commercial use, and its guide says the free plan isn't for apps shipped to other users. Each person therefore adds a key of their own. A paid version of the app would need a paid JustTCG plan. Its terms give rights to store prices only on paid plans, so the app keeps just the latest one per card, plus a day's worth of Lookup answers, and leaves them out of the graph, backups and exports. The terms don't mention short-term saving on the free plan.
 
 ## How scanning works
 
@@ -76,6 +77,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Tested
 
+- Version 1.2.0 (build 19): Lookup. 65 logic tests pass. On Android 14 and 11: with and without a key, all five prices from one request, comparing an asking price, an expired price, the eBay question on top of the panel, the wishlist, the list after closing the app, deleting it after a day, and buying. Prices came from a stand-in on the test machine. Cards whose printings are sold under several listings use JustTCG's batch request, which has not been tried with a real key.
 - Version 1.1.0 (build 18): the one-handed layout. 61 logic tests pass. On Android 14 and 11: every page, the slide-outs, all five filters, sorting, searching above the keyboard, the row tucking away, pulling a pop-up down, scan modes, and Android's large text. The fast-swipe test loses a swipe or two on slow test machines, and so does 1.0.5 on the same ones.
 - Version 1.0.5 (build 17): the optional JustTCG key. 59 logic tests pass. On Android 14 and 11: no key, a wrong key (turned down by JustTCG itself), saving, finding, using and declining a price, an expired price, a typed price, no internet, and removing the key. Prices came from a stand-in on the test machine, in JustTCG's documented format. No real key has been tried.
 - Version 1.0.4 (build 16): set symbol, artist and larger text on the card page. Every screen looked at on Android 14 and 11, including a page with the most text it can hold and one with Android's large text. The fast-swipe test passed on a fast test machine and lost a swipe on slow ones, and so did 1.0.3 on slow ones.

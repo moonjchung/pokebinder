@@ -16,15 +16,19 @@ import { getCard, identify } from '../db/catalog';
 import { getLive, type LiveResult } from '../services/pricing';
 import { useStore } from '../store';
 import { Btn, C, CardImage, Chip, ChipRow, Chips, Confirm, Dim, Empty, Field, FlagSwap, H, Icon, IconBtn, Notice, Row, Sheet, T, Top } from '../ui/kit';
+import type { Looked } from '../core/looked';
 import { Slides } from '../ui/dock';
+import { look, sweep, useLooked } from '../ui/looked';
+import { LookedSheet, LookupSheet } from '../ui/lookup';
 import { useBar } from '../ui/glass';
 import { buzz, CardLine, cardNo, ConditionChips, CurrencyChips, PickCard, PrintingChips, printingsOf, Stepper } from '../ui/shared';
 
 type Entry = { id: number; card: CatalogCard; live: LiveResult | null; key: string | null; auto: boolean; condition: Condition; qty: number };
 const HINT = 'Point the camera at a card';
 let nextId = 1;
-/** Lives as long as the app is open. Every start is Singles again, so Bulk can't be left on by accident. */
-let lastMode: ScanMode = 'singles';
+/** Lives as long as the app is open. A start is Singles again, so Bulk can't be left on by accident. Lookup adds nothing, so it is kept: an app that closes at a card show opens ready for the next card. */
+type Mode = ScanMode | 'lookup';
+let lastMode: Mode | null = null;
 const BULK_GONE = 1000, SINGLES_GONE = 500;
 const onlyPrinting = (card: CatalogCard, r: LiveResult) => { const o = printingsOf(card, r.live); return o.length === 1 ? o[0].key : null; };
 /** Kept outside the screen so switching tabs cannot lose a stack of scanned cards. */
@@ -51,7 +55,7 @@ export function Scan() {
   const [last, setLast] = useState<{ card: CatalogCard; entry: number; qty: number } | null>(null);
   // A card that was seen again, or a short message
   const [repeat, setRepeat] = useState<CatalogCard | string | null>(null); const [mark, setMark] = useState(''); const marks = useRef(0);
-  const [mode, setMode] = useState<ScanMode>(lastMode); useEffect(() => { decider.gone = mode === 'bulk' ? BULK_GONE : SINGLES_GONE; }, [mode, decider]);
+  const [mode, setMode] = useState<Mode>(lastMode ?? (st.settings.lookup ? 'lookup' : 'singles')); const looked = useLooked(); const [looking, setLooking] = useState<{ card: CatalogCard; from: Looked | null } | null>(null); const [history, setHistory] = useState(false); useEffect(sweep, []); useEffect(() => { decider.gone = mode === 'bulk' ? BULK_GONE : SINGLES_GONE; }, [mode, decider]);
   useEffect(() => { if (!repeat) return; const t = setTimeout(() => setRepeat(null), 2600); return () => clearTimeout(t); }, [repeat, mark]);
   useEffect(() => { void setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {}); }, []);
   /** Turns the outline mint. The count makes a second copy of the same card count as new. */
@@ -66,6 +70,10 @@ export function Scan() {
   }, [flash, pop, player, st.settings.sound, settle, mode]);
 
   const queue = useCallback((card: CatalogCard) => {
+    if (mode === 'lookup') {
+      buzz(); settle(card); hide(); setRepeat(null); setStatus(HINT); flash.stopAnimation(); flash.setValue(0.9); Animated.timing(flash, { toValue: 0, duration: 380, useNativeDriver: true }).start(); if (st.settings.sound) void player.seekTo(0).then(() => player.play()).catch(() => {});
+      look(card); setLooking({ card, from: null }); return;
+    }
     const { list: next, did, entry } = addScan<Entry>(tray, card, mode, () => ({ id: nextId++, card, live: null, key: card.variants.length === 1 ? card.variants[0].key : null, auto: true, condition: st.settings.condition, qty: 1 }));
     // Quiet on purpose: the flash, sound and buzz always mean that a card was added
     if (did === 'repeat') { hide(); settle(card); setRepeat(card); setStatus(HINT); return; }
@@ -73,9 +81,10 @@ export function Scan() {
     setStatus(`Added ${card.name}, ${cardNo(card)}`);
     if (did === 'more') return;
     void getLive(st.user, st.catalog, st.client, card.lang, card.id).catch(() => ({ live: null, fetchedAt: null, state: 'offline' as const })).then((live) => setTray((l) => l.map((e) => (sameCard(e.card, card) ? { ...e, live, key: e.auto ? onlyPrinting(e.card, live) : e.key } : e))));
-  }, [cue, hide, settle, mode, st.user, st.catalog, st.client, st.settings.condition]);
+  }, [cue, hide, settle, mode, flash, player, st.user, st.catalog, st.client, st.settings.condition, st.settings.sound]);
   const undo = () => { if (!last) return; setTray((l) => takeBack(l, last.entry)); setRepeat(`Took back ${last.card.name}${last.qty > 1 ? `, ${last.qty - 1} left` : ''}`); setStatus(HINT); hide(); };
-  const pickMode = (m: ScanMode) => { lastMode = m; setMode(m); hide(); setRepeat(m === 'bulk' ? 'Bulk: repeats are counted' : 'Singles: each card counts once'); };
+  const pickMode = (m: Mode) => { lastMode = m; setMode(m); if (st.settings.lookup !== (m === 'lookup')) st.set('lookup', m === 'lookup'); hide(); setRepeat(m === 'lookup' ? 'Lookup: shows prices, adds nothing' : m === 'bulk' ? 'Bulk: repeats are counted' : 'Singles: each card counts once'); };
+  const reopen = async (l: Looked) => { const c = await getCard(st.catalog, l.lang, l.id).catch(() => null); if (c) { setHistory(false); setLooking({ card: c, from: l }); } };
   const swapLang = () => { const l = lang === 'ja' ? 'en' : 'ja'; setLang(l); st.set('lang', l); seen.current = { last: null, added: null }; decider.reset(); hits.current.list = []; setRepeat(l === 'ja' ? 'Scanning Japanese cards' : 'Scanning English cards'); };
 
   const card = useCallback(async (id: string) => { const k = lang + id; const c = cards.current.get(k) ?? (await getCard(st.catalog, lang, id)); if (c) cards.current.set(k, c); return c; }, [lang, st.catalog]);
@@ -85,7 +94,7 @@ export function Scan() {
     else if (d.do === 'ask') await askWhich(d.ids);
   }, [card, queue, askWhich]);
 
-  const paused = !!choices || review || manual || !active;
+  const paused = !!choices || review || manual || !!looking || history || !active;
   const live = auto && !paused;
   useEffect(() => { open.current = !!choices; }, [choices]);
 
@@ -131,14 +140,16 @@ export function Scan() {
     </View>
     <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room - 6, gap: 10 }}>
       <Slides room={width - 32} slots={[{ id: 'lang', w: 76, label: lang === 'ja' ? 'Card language: Japanese. Switch to English' : 'Card language: English. Switch to Japanese', onPress: swapLang, node: <FlagSwap lang={lang} /> },
-        { id: 'mode', label: 'Scan mode', grow: true, choice: { value: mode, options: [['singles', 'Singles'], ['bulk', 'Bulk']], pick: (m) => pickMode(m as ScanMode) } },
+        { id: 'mode', label: 'Scan mode', grow: true, choice: { value: mode, options: [['singles', 'Singles'], ['bulk', 'Bulk'], ['lookup', 'Lookup']], pick: (m) => pickMode(m as Mode) } },
         { id: 'auto', label: auto ? 'Auto on' : 'Auto off', text: true, on: auto, onPress: () => { setAuto(!auto); setStatus(HINT); } },
         { id: 'light', icon: torch ? 'flash' : 'flash-off', label: torch ? 'Light off' : 'Light on', on: torch, onPress: () => setTorch(!torch) }]} />
       <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} icon="search" label="By name" onPress={() => setManual(true)} /><Btn style={{ flex: 1 }} icon="scan" label="Pick match" disabled={!perm?.granted || !ready} onPress={() => void pickNow()} /></View>
-      {count ? <Btn kind="main" icon="albums" label={`Review ${count} ${count === 1 ? 'card' : 'cards'}`} onPress={() => setReview(true)} /> : null}
+      {mode === 'lookup' ? (looked.length ? <Btn kind="main" icon="time-outline" label={`Looked at: ${looked.length} ${looked.length === 1 ? 'card' : 'cards'}`} onPress={() => { sweep(); setHistory(true); }} /> : null) : count ? <Btn kind="main" icon="albums" label={`Review ${count} ${count === 1 ? 'card' : 'cards'}`} onPress={() => setReview(true)} /> : null}
     </View>
     {choices ? <Sheet title="Which one is it?" onClose={() => { decider.hold(choices.map((c) => c.id), Date.now()); setChoices(null); }} footer={<Btn label="None of these, search by name" onPress={() => { decider.hold(choices.map((c) => c.id), Date.now()); setChoices(null); setManual(true); }} />}><View style={{ marginHorizontal: -16 }}>{choices.map((c) => <CardLine key={c.id} card={c} onPress={() => { queue(c); seen.current = { last: c.id, added: c.id }; decider.hold(choices.map((o) => o.id), Date.now()); setChoices(null); }} />)}</View></Sheet> : null}
     {manual ? <PickCard title="Find a card" onClose={() => setManual(false)} onPick={(c) => { queue(c); setManual(false); }} /> : null}
+    {history ? <LookedSheet onOpen={(l) => void reopen(l)} onClose={() => setHistory(false)} /> : null}
+    {looking ? <LookupSheet key={looking.card.lang + looking.card.id} {...looking} onClose={() => { decider.hold([looking.card.id], Date.now()); if (looking.from) setHistory(true); setLooking(null); }} /> : null}
     {review ? <Review list={list} setList={setTray} onClose={() => setReview(false)} /> : null}
   </View>;
 }

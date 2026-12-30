@@ -5,6 +5,7 @@ import { summarize, type Portfolio } from './core/money';
 import { openAll } from './db/open';
 import * as B from './db/binder';
 import { Client } from './services/tcgdex';
+import { openLooked } from './ui/looked';
 import type { Left } from './services/justtcg';
 import { dropKey, readKey, writeKey } from './services/secret';
 import type { Inspected } from './ui/Inspect';
@@ -18,8 +19,8 @@ export type Route =
   | { name: 'item'; id: number; ids?: number[] }
   | { name: 'wishlist' }
   | { name: 'settings' } | { name: 'trade' };
-export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang; sound: boolean; grid: boolean; blur: boolean };
-const DEFAULTS: Settings = { sound: true, grid: true, blur: true, prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
+export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang; sound: boolean; grid: boolean; blur: boolean; /** The scanner was last left in Lookup. */ lookup: boolean };
+const DEFAULTS: Settings = { lookup: false, sound: true, grid: true, blur: true, prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
 
 /** A price site the user has been sent to. Kept on disk, because Android may close the app meanwhile. */
 export type PendingCheck = { source: CheckSource; cardId: string; lang: Lang; name: string; printings: { key: string; label: string }[]; variantKey: string | null; condition: Condition | null; grader: string; grade: string; at: number };
@@ -82,7 +83,7 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
         if (saved) setSettings({ ...DEFAULTS, ...JSON.parse(saved) });
         setLastRefresh(await B.getSetting(o.user, 'lastRefresh'));
         await load(o.user);
-        setDbs(o);
+        setDbs(o); void openLooked(o.user);
         const p = await B.getSetting(o.user, PENDING).catch(() => null);
         if (p) { const c = JSON.parse(p) as PendingCheck; if (Date.now() - c.at < ASK_FOR) setChecking(c); else await B.setSetting(o.user, PENDING, ''); }
         if (o.flagged) say(`${o.flagged} ${o.flagged === 1 ? 'card needs' : 'cards need'} a printing check. See Home.`);
