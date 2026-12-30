@@ -122,5 +122,13 @@ export function bestQuote(quotes: Quote[], prefer: 'tcgplayer' | 'cardmarket'): 
   return quotes.find((q) => q.source === prefer) ?? quotes[0] ?? null;
 }
 
+export type Cheapest = { amount: number; currency: string; from: boolean };
+/** The lowest market price among a card's printings, in one currency. `from` says that other printings can cost more. */
+export function cheapest(live: LiveCard, prefer: 'tcgplayer' | 'cardmarket'): Cheapest | null {
+  const all = live.variants.flatMap((v) => quotesFor(v.key, live)); const own = all.filter((q) => q.source === prefer); const list = own.length ? own : all.filter((q) => q.source === all[0].source);
+  if (!list.length) return null; const low = list.reduce((a, b) => (b.amount < a.amount ? b : a));
+  return { amount: low.amount, currency: low.currency, from: live.variants.length > 1 };
+}
+
 export const STALE_DAYS = 7;
 export const isStale = (iso: string | null, now = Date.now()) => !!iso && now - Date.parse(iso) > STALE_DAYS * 86_400_000;

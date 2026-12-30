@@ -5,6 +5,7 @@ export type Looked = {
   id: string; lang: Lang; name: string; setName: string; num: string; official: number | null; setId: string; serieId: string | null;
   at: number; variantKey: string | null; variantLabel: string | null; condition: Condition | null; /** What the seller wants, as typed. */ ask: string;
   /** JustTCG's answer, and the price that was showing. */ body: unknown; price: { amount: number; currency: string } | null; general: boolean;
+  /** Opened while browsing: its prices are kept for the day too, but it isn't on the list. */ quiet?: boolean;
 };
 export const KEEP = 24 * 3_600_000;
 const MOST = 150;
@@ -12,7 +13,7 @@ const same = (a: Pick<Looked, 'id' | 'lang'>, b: Pick<Looked, 'id' | 'lang'>) =>
 /** Drops what is older than a day. A time in the future means the phone's clock was changed, and counts as old. */
 export const fresh = (l: Looked[], now: number) => l.filter((x) => now - x.at < KEEP && x.at <= now + 60_000);
 /** Puts a card on top. A card already there keeps what is known about it. */
-export const lookAt = (l: Looked[], card: Looked, now: number): Looked[] => { const rest = fresh(l, now); const old = rest.find((x) => same(x, card)); return [old?.body ? old : old ? { ...old, at: card.at } : card, ...rest.filter((x) => x !== old)].slice(0, MOST); };
+export const lookAt = (l: Looked[], card: Looked, now: number): Looked[] => { const rest = fresh(l, now); const old = rest.find((x) => same(x, card)); if (card.quiet && old) return rest; return [old?.body ? { ...old, quiet: false } : old ? { ...old, at: card.at, quiet: false } : card, ...rest.filter((x) => x !== old)].slice(0, MOST); };
 export const change = (l: Looked[], card: Pick<Looked, 'id' | 'lang'>, p: Partial<Looked>) => l.map((x) => (same(x, card) ? { ...x, ...p } : x));
 export const hoursLeft = (x: Looked, now: number) => Math.max(1, Math.ceil((x.at + KEEP - now) / 3_600_000));
 export function parseLooked(text: string | null): Looked[] {

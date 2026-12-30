@@ -1,6 +1,6 @@
 /** Where each button of the bottom row sits, and when the row tucks away. Kept free of React so it can be tested. */
 export type Box = { x: number; w: number; seen: boolean };
-export type SlotSize = { id: string; w: number; grow?: boolean; icon?: boolean; field?: boolean; /** Text widths of the choices, and which one is picked. */ options?: number[]; value?: number };
+export type SlotSize = { id: string; w: number; grow?: boolean; /** Has words with room around them, some of which can be given up. */ soft?: boolean; icon?: boolean; field?: boolean; /** Text widths of the choices, and which one is picked. */ options?: number[]; value?: number };
 export type Spread = { width: number; slots: Record<string, Box>; options: Record<string, Box[]>; field: Record<string, Box> };
 const GAP = 8, ICON = 48;
 
@@ -10,6 +10,8 @@ const GAP = 8, ICON = 48;
  * the words can't fit, and then the row scrolls sideways.
  */
 export function spread(slots: SlotSize[], room: number, open: string | null): Spread {
+  const wide = slots.reduce((n, s) => n + s.w, 0) + GAP * (slots.length - 1), softs = slots.filter((s) => s.soft).length;
+  const less = softs ? Math.min(12, Math.max(0, (wide - room) / softs)) : 0; if (less) slots = slots.map((s) => (s.soft ? { ...s, w: s.w - less } : s));
   const need = slots.reduce((n, s) => n + s.w, 0) + GAP * (slots.length - 1), growers = slots.filter((s) => s.grow).length;
   const extra = growers ? Math.max(0, room - need) / growers : 0; let x = 0; let width = room;
   const out: Spread = { width, slots: {}, options: {}, field: {} };
