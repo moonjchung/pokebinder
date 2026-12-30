@@ -62,20 +62,25 @@ def pick(q, num):
     sh('shell', 'input', 'tap', str((hit[0][0] + hit[0][2]) // 2), str((hit[0][1] + hit[0][3]) // 2)); time.sleep(.8)
 def undo(name):
     shot(name); sh('shell', 'input', 'tap', '923', str(ROW - 194)); time.sleep(.3); shot(name + '-undone')
-tap('^Auto on$', 6)  # the fake camera scene looks like a card
-if said('^Which one is it'): back(); tap('^Auto on$', 6)
+for _ in range(8):  # the fake camera scene can look like a card
+    ns = nodes(); words = [a or d for a, d, c, b in ns]
+    if 'Auto off' in words and 'By name' in words: break
+    if any(w.startswith('Which one') for w in words): back(); time.sleep(.5)
+    b = next((b for a, d, c, b in nodes() if a == 'Auto on'), None)
+    if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1)
+base = cards(); print('ALREADY ON THE LIST', base, flush=True)
 tap('^Card language: English'); check(bool(said('^Card language: Japanese')), 'the flag switches to Japanese'); shot('scan-japanese'); tap('^Card language: Japanese')
 tap('^Scan mode: Singles'); check(bool(said('^Scan mode: Bulk')), 'switches to Bulk')
-pick('Bounsweet 18/149', '18/149'); time.sleep(8); ROW = next(b[1] for a, d, c, b in nodes() if d.startswith('Scan mode')); check(cards() == 1, 'first copy', cards())
-pick('Bounsweet 18/149', '18/149'); undo('bulk-two'); check(cards() == 1, 'Undo takes back the second copy', cards())
-pick('Bounsweet 18/149', '18/149'); time.sleep(8); check(cards() == 2, 'Bulk counts a second copy', cards())
-pick('Torracat 25/149', '25/149'); undo('bulk-new'); check(cards() == 2, 'Undo takes back a new card', cards())
-tap('^Scan mode: Bulk'); pick('Bounsweet 18/149', '18/149'); shot('singles-again'); time.sleep(4); check(cards() == 2, 'Singles leaves the count alone', cards())
-tap('^Review 2'); time.sleep(3); tap('^Add another version of Bounsweet'); check(bool(said('^3 scanned')), 'another version is added'); shot('version')
+pick('Bounsweet 18/149', '18/149'); time.sleep(8); ROW = next(b[1] for a, d, c, b in nodes() if d.startswith('Scan mode')); check(cards() == base + 1, 'first copy', cards())
+pick('Bounsweet 18/149', '18/149'); undo('bulk-two'); check(cards() == base + 1, 'Undo takes back the second copy', cards())
+pick('Bounsweet 18/149', '18/149'); time.sleep(8); check(cards() == base + 2, 'Bulk counts a second copy', cards())
+pick('Torracat 25/149', '25/149'); undo('bulk-new'); check(cards() == base + 2, 'Undo takes back a new card', cards())
+tap('^Scan mode: Bulk'); pick('Bounsweet 18/149', '18/149'); shot('singles-again'); time.sleep(4); check(cards() == base + 2, 'Singles leaves the count alone', cards())
+tap('^Review [0-9]'); time.sleep(3); tap('^Add another version of Bounsweet'); check(bool(said(f'^{base + 3} scanned')), 'another version is added'); shot('version')
 bs = [b for a, d, c, b in nodes() if a == 'Reverse Holo']; check(len(bs) == 2, 'two rows with their own printing', len(bs))
 if len(bs) == 2:
     sh('shell', 'input', 'tap', str((bs[1][0] + bs[1][2]) // 2), str((bs[1][1] + bs[1][3]) // 2)); time.sleep(1); b = next(b for a, d, c, b in nodes() if a == 'Normal'); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); shot('version-set')
-tap('^Add 3 to binder'); time.sleep(5); check(cards() == 0, 'the list is empty after saving')
+tap('^Add [0-9]+ to binder'); time.sleep(5); check(cards() == 0, 'the list is empty after saving')
 rows = sql("SELECT i.variantKey, SUM(l.qty) FROM items i JOIN lots l ON l.itemId = i.id WHERE i.cardId = 'sm1-18' GROUP BY i.variantKey ORDER BY 1"); print('SAVED', rows.split(), flush=True)
 pick('Bounsweet 18/149', '18/149'); time.sleep(4); check(cards() == 1, 'a card in the Binder can be scanned again in Singles', cards())
 sh('shell', 'input', 'keyevent', '3'); sh('shell', 'input', 'swipe', '540', '1900', '540', '500', '300'); time.sleep(3); shot('icons')
