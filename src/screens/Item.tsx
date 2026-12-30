@@ -7,6 +7,7 @@ import { deleteLot, editItem, isChecked, removeItem, saveLot, setManualPrice, to
 import { getCard } from '../db/catalog';
 import { returnToMarket } from '../services/pricing';
 import { findVariant } from '../core/variants';
+import { artist } from '../core/symbols';
 import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
 import { InspectPicture } from '../ui/Inspect';
@@ -16,7 +17,7 @@ import { foil, FoilEdge, useBar, useGlow } from '../ui/glass';
 import { glass, pill } from '../ui/theme';
 import { Pager } from '../ui/pager';
 import { reorder } from '../core/pager';
-import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, IconBtn, Notice, Panel, Row, Sheet, T, Top } from '../ui/kit';
+import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, IconBtn, Notice, Panel, Row, SetSymbol, Sheet, T, Top } from '../ui/kit';
 import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, PrintingChips, printingsOf, SOURCE, Stepper, useLive } from '../ui/shared';
 
 /** A card in the binder. Opened from the binder, `ids` holds the cards in the order they were showing, to swipe through. */
@@ -43,6 +44,8 @@ export function ItemScreen({ id, ids }: { id: number; ids?: number[] }) {
   </View>;
 }
 
+const fact = { main: { fontSize: 19, lineHeight: 24, fontWeight: '700' }, dim: { fontSize: 17, lineHeight: 23, color: C.dim }, name: { fontSize: 17, lineHeight: 23, fontWeight: '500' } } as const;
+
 const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; onCombined: (id: number) => void }) {
   const { width } = useWindowDimensions(); const { room } = useBar(); const st = useStore(); const i = st.items.find((x) => x.id === id); const lots = useMemo(() => st.lots.filter((l) => l.itemId === id).sort((a, b) => b.id - a.id), [st.lots, id]);
   const [open, setOpen] = useState<'price' | 'edit' | null>(null); const [lot, setLot] = useState<Lot | 'new' | null>(null); const [busy, setBusy] = useState(false);
@@ -51,14 +54,17 @@ const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; 
   if (!i) return null;
   const known = lots.filter((l) => l.unitCost !== null && l.currency === i.currency); const cost = known.reduce((n, l) => n + l.unitCost! * l.qty, 0); const n = known.reduce((x, l) => x + l.qty, 0); const profit = i.price !== null && n ? i.price * n - cost : null;
   const market = async () => { setBusy(true); const r = await returnToMarket(st.user, st.catalog, st.client, i, st.settings.prefer).catch(() => 'offline' as const); await st.reload(); setBusy(false); st.say(r === 'done' ? 'Now using the market price.' : r === 'none' ? 'There is no market price for this printing, so your price stays.' : 'Could not reach the price service, so your price stays.'); };
-  const printed = i.variantKey !== 'unknown';
+  const printed = i.variantKey !== 'unknown'; const drawn = artist(card?.ill);
   const look = (source: CheckSource, url: string) => (printed ? st.startCheck({ source, cardId: i.cardId, lang: i.lang, name: i.name, printings: [{ key: i.variantKey, label: i.variantLabel }], variantKey: i.variantKey, condition: i.condition, grader: i.grader, grade: i.grade }, url) : openUrl(url, st.say));
   // The picture is the main thing here, so it takes a bit over two fifths of the screen
   const picture = Math.min(200, Math.round(width * 0.42)); const manual = i.priceBasis === 'manual';
   return <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: room, gap: 14 }}>
       <View style={{ flexDirection: 'row', gap: 16 }}><InspectPicture card={i} variantKey={i.variantKey} label={i.grader ? `${i.variantLabel}, ${i.grader} ${i.grade}` : i.variantLabel} width={picture} />
-        <View style={{ flex: 1, gap: 3 }}>{i.lang === 'ja' && i.nameEn ? <T>{i.nameEn}</T> : null}<T>{i.setName}</T><Dim>{cardNo(i)}</Dim><T style={{ marginTop: 8 }}>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]}</Dim>{i.qty > 1 ? <Dim>{i.qty} copies</Dim> : null}{i.location ? <Dim>Kept in {i.location}</Dim> : null}
+        <View style={{ flex: 1, gap: 10 }}>
+          <View>{i.lang === 'ja' && i.nameEn ? <T style={fact.dim}>{i.nameEn}</T> : null}<T style={fact.main}>{i.setName}</T><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}><T style={fact.dim}>{cardNo(i)}</T><SetSymbol key={i.setId} serieId={i.serieId} setId={i.setId} name={i.setName} /></View></View>
+          <View><T style={fact.main}>{i.variantLabel}</T><T style={fact.dim}>{i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]}</T>{i.qty > 1 ? <T style={fact.dim}>{i.qty} copies</T> : null}{i.location ? <T style={fact.dim}>Kept in {i.location}</T> : null}</View>
+          {drawn ? <View><Dim>Artist</Dim><T style={fact.name}>{drawn}</T></View> : null}
           <Btn style={{ marginTop: 'auto' }} icon="create-outline" kind={i.needsReview ? 'main' : 'plain'} label="Edit card" onPress={() => setOpen('edit')} /></View></View>
       {i.needsReview ? <Notice>{i.reviewNote ?? 'Check which printing this is.'}</Notice> : null}
       {i.notes ? <T>{i.notes}</T> : null}

@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Lang } from '../core/types';
+import { setSymbol } from '../core/symbols';
 import { imageUrl } from '../services/tcgdex';
 import { foil, Frost, page } from './glass';
 import { C, glass, pill } from './theme';
@@ -80,6 +81,13 @@ export function CardImage({ card, width, high, dim }: { card: Pic; width: number
   const box = { width, height: width * 1.395, borderRadius: width * 0.05, backgroundColor: C.raised };
   if (!uri || bad) return <View accessibilityLabel={`${card.name}, no picture`} style={[box, s.noPic, dim && { opacity: 0.4 }]}><Text style={{ color: C.dim, fontSize: Math.max(10, width * 0.1), textAlign: 'center' }} numberOfLines={3}>{card.name}</Text><Text style={{ color: C.dim, fontSize: Math.max(10, width * 0.1) }}>{card.num}</Text></View>;
   return <Image accessibilityLabel={card.name} source={{ uri }} style={[box, dim && { opacity: 0.32 }]} contentFit="cover" cachePolicy="disk" recyclingKey={uri} onError={() => setBad(true)} />;
+}
+
+/** The set's symbol on a light shape, because most are dark. It shows up once the picture is there, and takes no room for sets without one. */
+export function SetSymbol({ serieId, setId, name }: { serieId: string | null; setId: string; name: string }) {
+  const m = setSymbol(serieId, setId); const [ready, setReady] = useState(false); const [bad, setBad] = useState(false);
+  if (!m || bad) return null;
+  return <View accessible={ready} accessibilityRole="image" accessibilityLabel={`${name} set symbol`} style={[{ borderRadius: 12, backgroundColor: '#ECEAF6', alignItems: 'center', justifyContent: 'center', opacity: ready ? 1 : 0 }, m.box]}><View style={[{ overflow: 'hidden' }, m.view]}><Image source={{ uri: m.uri }} style={[{ position: 'absolute' }, m.pic]} contentFit="fill" cachePolicy="disk" onLoad={() => setReady(true)} onError={() => setBad(true)} /></View></View>;
 }
 
 const GRADE_COLOR: Record<string, string> = { NM: '#7DE6B8', LP: '#C9DE86', MP: '#EFCB63', HP: '#F6B26B', DMG: '#FF9CA1' };
