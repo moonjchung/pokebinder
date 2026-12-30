@@ -7,6 +7,7 @@ import { bestQuote, parseLiveCard, quotesFor } from '../src/core/prices';
 import * as G from '../src/core/graph';
 import { landing, reorder, scrollFor } from '../src/core/pager';
 import { Decider } from '../src/core/decide';
+import { addScan, addVersion, takeBack } from '../src/core/tray';
 import { readClues, type OcrLine } from '../src/core/match';
 import { parseQuery, numKey } from '../src/core/text';
 import { isGeneralPrice, summarize, money, parseAmount } from '../src/core/money';
@@ -416,4 +417,22 @@ test('swiping: the order holds when cards are removed or combined', () => {
 });
 test('swiping: the binder scrolls back only when the card is off screen', () => {
   const s = { head: 200, row: 100 }; assert.equal(scrollFor(1, s, { y: 0, height: 600 }), null); assert.equal(scrollFor(20, s, { y: 0, height: 600 }), 1950); assert.equal(scrollFor(0, s, { y: 900, height: 600 }), 0);
+});
+
+test('scan list: singles count a card once, bulk counts every copy', () => {
+  let n = 1; type E = { id: number; card: { id: string; lang: string }; qty: number }; let l: E[] = [];
+  const scan = (id: string, mode: 'singles' | 'bulk', lang = 'en') => { const r = addScan<E>(l, { id, lang }, mode, () => ({ id: n++, card: { id, lang }, qty: 1 })); l = r.list; return r; };
+  assert.equal(scan('a', 'singles').did, 'new'); assert.equal(scan('b', 'singles').did, 'new');
+  const before = l; assert.equal(scan('a', 'singles').did, 'repeat'); assert.equal(l, before);
+  assert.equal(scan('a', 'singles', 'ja').did, 'new', 'the Japanese card is another card'); l = takeBack(l, 3); assert.equal(l.length, 2);
+  const more = scan('a', 'bulk'); assert.equal(more.did, 'more'); assert.equal(more.entry.qty, 2); assert.equal(l.length, 2);
+  l = takeBack(l, more.entry.id); assert.deepEqual(l.map((e) => [e.card.id, e.qty]), [['b', 1], ['a', 1]]);
+  l = addVersion(l, more.entry.id, (e) => ({ ...e, id: n++, qty: 1 })); assert.deepEqual(l.map((e) => e.card.id), ['b', 'a', 'a']);
+  assert.equal(scan('a', 'bulk').entry.id, more.entry.id, 'a new copy goes to the scanned entry, not the version added by hand');
+  assert.equal(scan('a', 'singles').did, 'repeat'); l = takeBack(takeBack(l, more.entry.id), more.entry.id); assert.deepEqual(l.map((e) => e.qty), [1, 1]);
+  assert.equal(l.some((e) => e.id === more.entry.id), false, 'the last copy takes its entry with it');
+});
+test('scanning: bulk needs a longer gap before the same card counts again', () => {
+  const run = (gone: number, gap: number) => { const d = new Decider(); d.gone = gone; let t = 0, adds = 0; const see = (h: any[], ms: number) => { for (const end = t + ms; t < end;) if (d.picture(h, (t += 100)).do === 'add') adds++; }; const card = [{ id: 'a', d: 0.05 }, { id: 'z', d: 0.4 }]; see(card, 1000); see([], gap); see(card, 1000); return adds; };
+  assert.equal(run(500, 800), 2); assert.equal(run(1000, 800), 1); assert.equal(run(1000, 1300), 2); assert.equal(run(1000, 0), 1);
 });

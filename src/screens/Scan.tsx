@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, AppState, StyleSheet, View } from 'react-native';
+import { Animated, AppState, Pressable, StyleSheet, View } from 'react-native';
 import { Asset } from 'expo-asset';
 import { useCameraPermissions } from 'expo-camera';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import { CardCamera, type OcrLine, type PictureHit } from '../../modules/card-ocr';
 import type { CatalogCard, Condition } from '../core/types';
 import { Decider, SURE, type Decision } from '../core/decide';
+import { addScan, addVersion, takeBack, type ScanMode } from '../core/tray';
 import { readClues } from '../core/match';
 import { findVariant } from '../core/variants';
 import { bestQuote, quotesFor } from '../core/prices';
@@ -14,17 +15,21 @@ import { addCopies } from '../db/binder';
 import { getCard, identify } from '../db/catalog';
 import { getLive, type LiveResult } from '../services/pricing';
 import { useStore } from '../store';
-import { Btn, C, CardImage, Chip, ChipRow, Chips, Confirm, Dim, Empty, Field, H, Icon, IconBtn, Notice, Row, Sheet, T, Top } from '../ui/kit';
+import { Btn, C, CardImage, Chip, ChipRow, Chips, Confirm, Dim, Empty, Field, Flag, H, Icon, IconBtn, Notice, Row, Sheet, SwapChip, T, Top } from '../ui/kit';
 import { useBar } from '../ui/glass';
-import { buzz, CardLine, cardNo, ConditionChips, CurrencyChips, LangChips, PickCard, PrintingChips, printingsOf, Stepper } from '../ui/shared';
+import { buzz, CardLine, cardNo, ConditionChips, CurrencyChips, PickCard, PrintingChips, printingsOf, Stepper } from '../ui/shared';
 
 type Entry = { id: number; card: CatalogCard; live: LiveResult | null; key: string | null; auto: boolean; condition: Condition; qty: number };
 const HINT = 'Point the camera at a card';
 let nextId = 1;
+/** Lives as long as the app is open. Every start is Singles again, so Bulk can't be left on by accident. */
+let lastMode: ScanMode = 'singles';
+const BULK_GONE = 1000, SINGLES_GONE = 500;
 const onlyPrinting = (card: CatalogCard, r: LiveResult) => { const o = printingsOf(card, r.live); return o.length === 1 ? o[0].key : null; };
 /** Kept outside the screen so switching tabs cannot lose a stack of scanned cards. */
 let tray: Entry[] = [];
 const watchers = new Set<() => void>();
+const sameCard = (a: CatalogCard, b: CatalogCard) => a.id === b.id && a.lang === b.lang;
 const setTray = (f: (l: Entry[]) => Entry[]) => { tray = f(tray); watchers.forEach((w) => w()); };
 const useTray = () => useSyncExternalStore((w) => { watchers.add(w); return () => { watchers.delete(w); }; }, () => tray);
 
@@ -42,23 +47,35 @@ export function Scan() {
   // Scan feedback: a white flash, a shutter sound, and the card itself with a check mark
   const player = useAudioPlayer(require('../../assets/scanned.wav'));
   const flash = useRef(new Animated.Value(0)).current; const pop = useRef(new Animated.Value(0)).current;
-  const [last, setLast] = useState<CatalogCard | null>(null);
+  const [last, setLast] = useState<{ card: CatalogCard; entry: number; qty: number } | null>(null);
+  // A card that was seen again, or a short message
+  const [repeat, setRepeat] = useState<CatalogCard | string | null>(null); const [mark, setMark] = useState(''); const marks = useRef(0);
+  const [mode, setMode] = useState<ScanMode>(lastMode); useEffect(() => { decider.gone = mode === 'bulk' ? BULK_GONE : SINGLES_GONE; }, [mode, decider]);
+  useEffect(() => { if (!repeat) return; const t = setTimeout(() => setRepeat(null), 2600); return () => clearTimeout(t); }, [repeat, mark]);
   useEffect(() => { void setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {}); }, []);
-  const cue = useCallback((card: CatalogCard) => {
-    buzz(); setLast(card);
+  /** Turns the outline mint. The count makes a second copy of the same card count as new. */
+  const settle = useCallback((card: CatalogCard) => setMark(`${++marks.current}:${card.id}`), []);
+  const hide = useCallback(() => { pop.stopAnimation(); pop.setValue(0); setLast(null); }, [pop]);
+  const cue = useCallback((card: CatalogCard, entry: number, qty: number) => {
+    buzz(); setRepeat(null); setLast({ card, entry, qty }); settle(card);
     flash.stopAnimation(); pop.stopAnimation(); flash.setValue(0.9); pop.setValue(0);
     Animated.timing(flash, { toValue: 0, duration: 380, useNativeDriver: true }).start();
-    Animated.sequence([Animated.timing(pop, { toValue: 1, duration: 140, useNativeDriver: true }), Animated.delay(1700), Animated.timing(pop, { toValue: 0, duration: 260, useNativeDriver: true })]).start(({ finished }) => { if (finished) setLast(null); });
+    Animated.sequence([Animated.timing(pop, { toValue: 1, duration: 140, useNativeDriver: true }), Animated.delay(mode === 'bulk' ? 6000 : 1700), Animated.timing(pop, { toValue: 0, duration: 260, useNativeDriver: true })]).start(({ finished }) => { if (finished) setLast(null); });
     if (st.settings.sound) void player.seekTo(0).then(() => player.play()).catch(() => {});
-  }, [flash, pop, player, st.settings.sound]);
+  }, [flash, pop, player, st.settings.sound, settle, mode]);
 
   const queue = useCallback((card: CatalogCard) => {
-    const id = nextId++;
-    cue(card);
-    setTray((l) => [{ id, card, live: null, key: card.variants.length === 1 ? card.variants[0].key : null, auto: true, condition: st.settings.condition, qty: 1 }, ...l]);
+    const { list: next, did, entry } = addScan<Entry>(tray, card, mode, () => ({ id: nextId++, card, live: null, key: card.variants.length === 1 ? card.variants[0].key : null, auto: true, condition: st.settings.condition, qty: 1 }));
+    // Quiet on purpose: the flash, sound and buzz always mean that a card was added
+    if (did === 'repeat') { hide(); settle(card); setRepeat(card); setStatus(HINT); return; }
+    setTray(() => next); cue(card, entry.id, entry.qty);
     setStatus(`Added ${card.name}, ${cardNo(card)}`);
-    void getLive(st.user, st.catalog, st.client, card.lang, card.id).catch(() => ({ live: null, fetchedAt: null, state: 'offline' as const })).then((live) => setTray((l) => l.map((e) => (e.id === id ? { ...e, live, key: e.auto ? onlyPrinting(e.card, live) : e.key } : e))));
-  }, [cue, st.user, st.catalog, st.client, st.settings.condition]);
+    if (did === 'more') return;
+    void getLive(st.user, st.catalog, st.client, card.lang, card.id).catch(() => ({ live: null, fetchedAt: null, state: 'offline' as const })).then((live) => setTray((l) => l.map((e) => (sameCard(e.card, card) ? { ...e, live, key: e.auto ? onlyPrinting(e.card, live) : e.key } : e))));
+  }, [cue, hide, settle, mode, st.user, st.catalog, st.client, st.settings.condition]);
+  const undo = () => { if (!last) return; setTray((l) => takeBack(l, last.entry)); setRepeat(`Took back ${last.card.name}${last.qty > 1 ? `, ${last.qty - 1} left` : ''}`); setStatus(HINT); hide(); };
+  const swapMode = () => { const m = mode === 'bulk' ? 'singles' : 'bulk'; lastMode = m; setMode(m); hide(); setRepeat(m === 'bulk' ? 'Bulk: repeats are counted' : 'Singles: each card counts once'); };
+  const swapLang = () => { const l = lang === 'ja' ? 'en' : 'ja'; setLang(l); st.set('lang', l); seen.current = { last: null, added: null }; decider.reset(); hits.current.list = []; setRepeat(l === 'ja' ? 'Scanning Japanese cards' : 'Scanning English cards'); };
 
   const card = useCallback(async (id: string) => { const k = lang + id; const c = cards.current.get(k) ?? (await getCard(st.catalog, lang, id)); if (c) cards.current.set(k, c); return c; }, [lang, st.catalog]);
   const askWhich = useCallback(async (ids: string[]) => { if (open.current) return; open.current = true; const l = (await Promise.all(ids.map(card))).filter((c): c is CatalogCard => !!c); if (l.length) setChoices(l); else open.current = false; }, [card]);
@@ -106,13 +123,13 @@ export function Scan() {
     <View style={{ flex: 1 }}>
       {!perm ? null : !perm.granted ? <Empty title="Use the camera to scan" body="Cards are read on this phone. The video is never saved or sent anywhere."><Btn kind="main" label={perm.canAskAgain ? 'Allow camera' : 'Turn on Camera in phone settings'} disabled={!perm.canAskAgain} onPress={ask} /><Btn label="Search by name instead" onPress={() => setManual(true)} /></Empty>
         : !CardCamera ? <Empty title="Scanning needs the installed app" body="You can still find cards by name."><Btn label="Search by name" onPress={() => setManual(true)} /></Empty>
-        : <View style={x.cam}><CardCamera style={StyleSheet.absoluteFill} running={!paused} japanese={lang === 'ja'} torch={torch && active} found={last ? `${nextId}:${last.id}` : ''} fingerprints={prints} onReady={() => { setReady(true); setProblem((m) => (m?.startsWith('The camera') ? null : m)); }} onScan={(e) => onPictures(e.nativeEvent.hits)} onText={(e) => void onLines(e.nativeEvent.lines)} onProblem={(e) => setProblem(e.nativeEvent.message)} />
-          {last ? null : <View style={x.status}><T style={{ textAlign: 'center' }}>{problem ?? status}</T></View>}</View>}
-      {last ? <Animated.View pointerEvents="none" accessibilityLiveRegion="assertive" style={[x.done, { opacity: pop, transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]}><CardImage card={last} width={54} /><View style={{ flex: 1 }}><T style={{ color: x.ink.color, fontWeight: '800', fontSize: 18 }}>Scanned</T><T style={{ color: x.ink.color, fontWeight: '600' }} lines={1}>{last.name}</T><T style={{ color: x.ink.color }} lines={1}>{last.setName}, {cardNo(last)}</T></View><Icon name="checkmark-circle" size={40} color={x.ink.color} /></Animated.View> : null}
+        : <View style={x.cam}><CardCamera style={StyleSheet.absoluteFill} running={!paused} japanese={lang === 'ja'} torch={torch && active} found={mark} fingerprints={prints} onReady={() => { setReady(true); setProblem((m) => (m?.startsWith('The camera') ? null : m)); }} onScan={(e) => onPictures(e.nativeEvent.hits)} onText={(e) => void onLines(e.nativeEvent.lines)} onProblem={(e) => setProblem(e.nativeEvent.message)} />
+          {last ? null : repeat && typeof repeat !== 'string' && !problem ? <View accessibilityLiveRegion="polite" style={[x.status, x.repeat]}><Icon name="checkmark-circle-outline" size={28} color={C.up} /><View style={{ flex: 1 }}><T style={{ fontWeight: '700' }} lines={1}>Already scanned: {repeat.name}, {cardNo(repeat)}</T><Dim>Have another? Change the count in Review.</Dim></View></View> : <View style={x.status}><T style={{ textAlign: 'center' }}>{problem ?? (typeof repeat === 'string' ? repeat : status)}</T></View>}</View>}
+      {last ? <Animated.View pointerEvents={mode === 'bulk' ? 'auto' : 'none'} accessibilityLiveRegion="assertive" style={[x.done, { opacity: pop, transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]}><CardImage card={last.card} width={54} /><View style={{ flex: 1 }}><T style={{ color: x.ink.color, fontWeight: '800', fontSize: 18 }}>Scanned</T><T style={{ color: x.ink.color, fontWeight: '600' }} lines={1}>{last.card.name}{last.qty > 1 ? ` ×${last.qty}` : ''}</T><T style={{ color: x.ink.color }} lines={1}>{last.card.setName}, {cardNo(last.card)}</T></View>{mode === 'bulk' ? <Pressable accessibilityRole="button" accessibilityLabel={`Undo ${last.card.name}`} onPress={undo} hitSlop={8} style={({ pressed }) => [x.undo, pressed && { opacity: 0.75 }]}><T style={{ color: '#DFFBEF', fontWeight: '700' }}>Undo</T></Pressable> : <Icon name="checkmark-circle" size={40} color={x.ink.color} />}</Animated.View> : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: flash }]} />
     </View>
     <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room - 6, gap: 10 }}>
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><LangChips value={lang} onChange={(l) => { setLang(l); st.set('lang', l); seen.current = { last: null, added: null }; decider.reset(); hits.current.list = []; }} /><Chip label={auto ? 'Auto on' : 'Auto off'} on={auto} onPress={() => setAuto(!auto)} /><Chip label={st.settings.sound ? 'Sound on' : 'Sound off'} on={st.settings.sound} onPress={() => st.set('sound', !st.settings.sound)} /></View>
+      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'space-between' }}><SwapChip say={lang === 'ja' ? 'Card language: Japanese. Switch to English' : 'Card language: English. Switch to Japanese'} onPress={swapLang}><Flag lang={lang} /></SwapChip><SwapChip say={mode === 'bulk' ? 'Scan mode: Bulk. Switch to Singles' : 'Scan mode: Singles. Switch to Bulk'} on={mode === 'bulk'} onPress={swapMode}>{mode === 'bulk' ? 'Bulk' : 'Singles'}</SwapChip><Chip tight label={auto ? 'Auto on' : 'Auto off'} on={auto} onPress={() => { setAuto(!auto); setStatus(HINT); }} /><Chip tight label={st.settings.sound ? 'Sound on' : 'Sound off'} on={st.settings.sound} onPress={() => st.set('sound', !st.settings.sound)} /></View>
       <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} icon="search" label="By name" onPress={() => setManual(true)} /><Btn style={{ flex: 1 }} icon="scan" label="Pick match" disabled={!perm?.granted || !ready} onPress={() => void pickNow()} /></View>
       {count ? <Btn kind="main" icon="albums" label={`Review ${count} ${count === 1 ? 'card' : 'cards'}`} onPress={() => setReview(true)} /> : null}
     </View>
@@ -128,6 +145,8 @@ function Review({ list, setList, onClose }: { list: Entry[]; setList: (f: (l: En
   const q = (e: Entry) => (e.key && e.live?.live ? bestQuote(quotesFor(e.key, e.live.live), st.settings.prefer) : null);
   const totals = new Map<string, number>(); for (const e of list) { const z = q(e); if (z) totals.set(z.currency, (totals.get(z.currency) ?? 0) + z.amount * e.qty); }
   const count = list.reduce((n, e) => n + e.qty, 0); const unset = list.filter((e) => !e.key).length;
+  // The printing is left open, so the new row can't pass for the same version by mistake
+  const another = (id: number) => setList((l) => addVersion(l, id, (e) => ({ ...e, id: nextId++, qty: 1, auto: true, key: e.live ? onlyPrinting(e.card, e.live) : e.card.variants.length === 1 ? e.card.variants[0].key : null })));
   useEffect(() => { if (!list.length) onClose(); }, [list.length]);
   const save = async () => {
     const total = parseAmount(paid); if (total === undefined) return setErr('The total should be a number, like 120.');
@@ -143,9 +162,10 @@ function Review({ list, setList, onClose }: { list: Entry[]; setList: (f: (l: En
     {list.map((e) => { const z = q(e); return <View key={e.id} style={{ gap: 10, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14 }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><CardImage card={e.card} width={52} /><View style={{ flex: 1 }}><T style={{ fontWeight: '600' }} lines={1}>{e.card.name}</T><Dim lines={1}>{e.card.setName}</Dim><Dim>{cardNo(e.card)}{z ? `, ${money(z.amount, z.currency)}` : e.key && e.live ? ', no price' : ''}</Dim></View><IconBtn name="trash-outline" label={`Remove ${e.card.name}`} onPress={() => setList((l) => l.filter((o) => o.id !== e.id))} /></View>
       <PrintingChips options={printingsOf(e.card, e.live?.live)} value={e.key} warn={!e.key} onChange={(key) => edit(e.id, { key, auto: false })} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}><Chips>{(['NM', 'LP', 'MP', 'HP', 'DMG'] as const).map((c) => <Chip key={c} label={c} on={e.condition === c} onPress={() => edit(e.id, { condition: c })} />)}</Chips><Stepper value={e.qty} onChange={(qty) => edit(e.id, { qty })} /></View></View>; })}
+      <Chips>{(['NM', 'LP', 'MP', 'HP', 'DMG'] as const).map((c) => <Chip key={c} label={c} on={e.condition === c} onPress={() => edit(e.id, { condition: c })} />)}</Chips>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}><Stepper value={e.qty} onChange={(qty) => edit(e.id, { qty })} /><Pressable accessibilityRole="button" accessibilityLabel={`Add another version of ${e.card.name}`} onPress={() => another(e.id)} style={({ pressed }) => [x.version, pressed && { opacity: 0.75 }]}><T style={{ color: '#DCD2FF', fontWeight: '700', fontSize: 15 }}>Add another version</T></Pressable></View></View>; })}
     <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14, gap: 12 }}><Field label="Paid for all of these" placeholder="Optional" keyboardType="decimal-pad" value={paid} onChangeText={setPaid} hint="Split evenly across the cards." />{paid ? <CurrencyChips value={cur} onChange={setCur} /> : null}<Btn kind="danger" label="Clear the list" onPress={() => setClear(true)} /></View>
     {clear ? <Confirm title="Clear the list?" body={`${count} scanned ${count === 1 ? 'card' : 'cards'} will be dropped without saving.`} yes="Clear" danger onYes={() => setList(() => [])} onClose={() => setClear(false)} /> : null}
   </Sheet>;
 }
-const x = StyleSheet.create({ ink: { color: '#0A2018' }, done: { position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.up, borderRadius: 20, padding: 12 }, cam: { flex: 1, backgroundColor: '#000', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, status: { position: 'absolute', bottom: 10, left: 16, right: 16, backgroundColor: 'rgba(10,10,16,0.82)', borderRadius: 16, padding: 10 } });
+const x = StyleSheet.create({ version: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: C.accent, backgroundColor: 'rgba(185,164,255,0.12)' }, undo: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 24, backgroundColor: '#0A2018' }, repeat: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14 }, ink: { color: '#0A2018' }, done: { position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.up, borderRadius: 20, padding: 12 }, cam: { flex: 1, backgroundColor: '#000', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, status: { position: 'absolute', bottom: 10, left: 16, right: 16, backgroundColor: 'rgba(10,10,16,0.82)', borderRadius: 16, padding: 10 } });

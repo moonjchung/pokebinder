@@ -206,7 +206,7 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     val t = SystemClock.elapsedRealtime()
     val here = best < SURE && (0 until n).any { ids[it] == id && far[it] <= best + CLOSE }
     if (!here) missed++
-    if (missed > 0 && t - scannedAt > 500) { scanned = null; return false }
+    if (missed > 0 && t - scannedAt > 1000) { scanned = null; return false }
     if (here) { scannedAt = t; missed = 0 }
     return here
   }

@@ -18,7 +18,7 @@ API = int(sh('shell', 'getprop', 'ro.build.version.sdk') or 0); T = date.today()
 boot(); sh('logcat', '-c')
 sh('uninstall', APP); old = sh('install', 'old.apk'); print('OLD', old.strip()[-200:], version(), flush=True); upgraded = 'Success' in old
 # The published version is built for real phones and can't run here, so this only proves Android accepts the update over it
-r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.0.1', version(), r.strip()[-120:])
+r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.0.2', version(), r.strip()[-120:])
 sh('shell', 'pm', 'grant', APP, 'android.permission.CAMERA'); start(); see('Start your binder', 'opens', 90); shot('empty')
 sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip(); stop()
 S = [('sv03-223', 'Obsidian Flames', 'Charizard ex', '223', 197, 'sv03', 'sv', 'holo', 'Holo', 'NM', '', '', 118.4, 'market', 96), ('sm1-25', 'Sun and Moon', 'Torracat', '25', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'LP', '', '', 1.1, 'manual', None), ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 5.64, 'market', 4.5),
@@ -35,7 +35,7 @@ sql("INSERT INTO checks (cardId,lang,variantKey,condition,grader,grade,source,am
 sql("""INSERT OR REPLACE INTO settings VALUES ('settings','{"auto":false}')"""); own()
 before = sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items'); own()
 r = sh('install', '-r', NEW)
-check(any(v == '1.0.2' for v, _ in version()) and any(c == '14' for _, c in version()), 'shows as 1.0.2', version())
+check(any(v == '1.0.3' for v, _ in version()) and any(c == '15' for _, c in version()), 'shows as 1.0.3', version())
 stop(); sh('shell', 'screenrecord --time-limit 7 /sdcard/l.mp4 & sleep 1; am start -n ' + APP + '/.MainActivity; wait'); sh('pull', '/sdcard/l.mp4', 'smoke/launch.mp4'); time.sleep(4)
 check(sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items') == before, 'every card, purchase and price is still there', before); own()
 start(); see('^Update prices$', 'Home'); time.sleep(3); shot('home'); up(); shot('home-down')
@@ -51,7 +51,41 @@ tap('^Home$'); time.sleep(2); tap('^Wishlist$'); time.sleep(3); shot('wishlist')
 tap('^Browse$'); time.sleep(4); shot('browse'); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
 if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_('charizard'); time.sleep(5); back(); time.sleep(2); shot('browse-search'); up(); shot('browse-under-glass')
 start(); tap('^Browse$'); time.sleep(3); tap('^Sun .*Moon, '); time.sleep(6); shot('set')
-tap('^Scan$'); time.sleep(6); shot('scan'); sh('shell', 'input', 'keyevent', '3'); sh('shell', 'input', 'swipe', '540', '1900', '540', '500', '300'); time.sleep(3); shot('icons')
+tap('^Scan$'); time.sleep(6); shot('scan')
+# Singles and Bulk without the camera: cards are picked by name, so the counts are exact
+def cards(): return next((int(m[1]) for a, d, c, b in nodes() for m in [re.match(r'Review (\d+) card', a or d)] if m), 0)
+def said(p): return next((a or d for a, d, c, b in nodes() if re.search(p, a) or re.search(p, d)), None)
+def pick(q, num):
+    tap('^By name$'); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
+    sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_(q); time.sleep(4); hit = [b for a, d, c, b in nodes() if num in a + d and not c.endswith('EditText')]
+    if not hit: check(False, 'found by name: ' + q); shot('not-found'); back(); return
+    sh('shell', 'input', 'tap', str((hit[0][0] + hit[0][2]) // 2), str((hit[0][1] + hit[0][3]) // 2)); time.sleep(.8)
+def undo(name):  # taps first: on a slow test phone a picture takes longer than the banner stays. Extra taps land on plain text.
+    t0 = time.time()
+    for _ in range(4): sh('shell', 'input', 'tap', '923', str(ROW - 194)); print('TAP', round(time.time() - t0, 1), end=' ', flush=True); time.sleep(.6)
+    shot(name + '-undone'); print(flush=True)
+for _ in range(8):  # the fake camera scene can look like a card
+    ns = nodes(); words = [a or d for a, d, c, b in ns]
+    if 'Auto off' in words and 'By name' in words: break
+    if any(w.startswith('Which one') for w in words): back(); time.sleep(.5)
+    b = next((b for a, d, c, b in nodes() if a == 'Auto on'), None)
+    if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1)
+base = cards(); print('ALREADY ON THE LIST', base, flush=True)
+tap('^Card language: English'); check(bool(said('^Card language: Japanese')), 'the flag switches to Japanese'); shot('scan-japanese'); tap('^Card language: Japanese')
+tap('^Scan mode: Singles'); check(bool(said('^Scan mode: Bulk')), 'switches to Bulk')
+pick('Bounsweet 18/149', '18/149'); time.sleep(8); ROW = next(b[1] for a, d, c, b in nodes() if d.startswith('Scan mode')); check(cards() == base + 1, 'first copy', cards())
+pick('Bounsweet 18/149', '18/149'); undo('bulk-two'); check(cards() == base + 1, 'Undo takes back the second copy', cards())
+pick('Bounsweet 18/149', '18/149'); time.sleep(8); check(cards() == base + 2, 'Bulk counts a second copy', cards())
+pick('Torracat 25/149', '25/149'); undo('bulk-new'); check(cards() == base + 2, 'Undo takes back a new card', cards())
+tap('^Scan mode: Bulk'); pick('Bounsweet 18/149', '18/149'); shot('singles-again'); time.sleep(4); check(cards() == base + 2, 'Singles leaves the count alone', cards())
+tap('^Review [0-9]'); time.sleep(3); tap('^Add another version of Bounsweet'); check(bool(said(f'^{base + 3} scanned')), 'another version is added'); shot('version')
+bs = [b for a, d, c, b in nodes() if a == 'Reverse Holo']; check(len(bs) == 2, 'two rows with their own printing', len(bs))
+if len(bs) == 2:
+    sh('shell', 'input', 'tap', str((bs[1][0] + bs[1][2]) // 2), str((bs[1][1] + bs[1][3]) // 2)); time.sleep(1); b = next(b for a, d, c, b in nodes() if a == 'Normal'); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); shot('version-set')
+tap('^Add [0-9]+ to binder'); time.sleep(5); check(cards() == 0, 'the list is empty after saving')
+rows = sql("SELECT i.variantKey, SUM(l.qty) FROM items i JOIN lots l ON l.itemId = i.id WHERE i.cardId = 'sm1-18' GROUP BY i.variantKey ORDER BY 1"); print('SAVED', rows.split(), flush=True)
+pick('Bounsweet 18/149', '18/149'); time.sleep(4); check(cards() == 1, 'a card in the Binder can be scanned again in Singles', cards())
+sh('shell', 'input', 'keyevent', '3'); sh('shell', 'input', 'swipe', '540', '1900', '540', '500', '300'); time.sleep(3); shot('icons')
 log = sh('logcat', '-d'); open('smoke/log.txt', 'w').write(log)
 bad = [l for l in log.splitlines() if re.search(r'FATAL EXCEPTION|ReactNativeJS.*rror|worklet.*rror', l, re.I)]
 print('CRASH LINES', len(bad)); print('\n'.join(bad[:30])); print('FAILS', fails); sys.exit(1 if fails or bad else 0)
