@@ -60,7 +60,7 @@ export function Scan() {
     buzz(); setRepeat(null); setLast({ card, entry, qty }); settle(card);
     flash.stopAnimation(); pop.stopAnimation(); flash.setValue(0.9); pop.setValue(0);
     Animated.timing(flash, { toValue: 0, duration: 380, useNativeDriver: true }).start();
-    Animated.sequence([Animated.timing(pop, { toValue: 1, duration: 140, useNativeDriver: true }), Animated.delay(mode === 'bulk' ? 3200 : 1700), Animated.timing(pop, { toValue: 0, duration: 260, useNativeDriver: true })]).start(({ finished }) => { if (finished) setLast(null); });
+    Animated.sequence([Animated.timing(pop, { toValue: 1, duration: 140, useNativeDriver: true }), Animated.delay(mode === 'bulk' ? 6000 : 1700), Animated.timing(pop, { toValue: 0, duration: 260, useNativeDriver: true })]).start(({ finished }) => { if (finished) setLast(null); });
     if (st.settings.sound) void player.seekTo(0).then(() => player.play()).catch(() => {});
   }, [flash, pop, player, st.settings.sound, settle, mode]);
 
