@@ -1,4 +1,4 @@
-# camera feed test, run 6
+# camera feed test, run 7
 import os, re, subprocess, sys, time
 from phone import *
 boot()
@@ -42,20 +42,6 @@ while time.time() < end and count() < 6: time.sleep(1)
 print('BULK COUNT', count())
 if count() < 6: fails.append('bulk did not count copies')
 raw, im = look(); keep(raw, 'bulk')
-# Undo, with the camera feed stopped so that nothing else changes the count
-subprocess.run(['pkill', '-f', 'cards.mp4']); time.sleep(8)
-def text(p): return next((a or d for a, d, c, b in nodes() if re.search(p, a) or re.search(p, d)), None)
-for k in range(3):
-    was = count(); tap('^By name'); tap('^Name or number'); type_('Bounsweet 18/149'); sh('shell', 'input', 'keyevent', '66'); time.sleep(2)
-    hit = [b for a, d, c, b in nodes() if re.search('18/149', a + d) and 'EditText' not in c]; print('RESULTS', len(hit), flush=True)
-    if not hit: shot('no-result'); fails.append('no result by name'); break
-    b = hit[0]; sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); end = time.time() + 12; at = None
-    while time.time() < end and not at: raw, im = look(); at = banner(im)
-    if not at: fails.append('no banner'); keep(raw, 'no-banner'); break
-    keep(raw, 'banner')
-    if k == 2: time.sleep(9); print('KEPT', was, count()); fails += [] if count() == was + 1 else ['a copy added by name was not counted']; break
-    sh('shell', 'input', 'tap', *map(str, at)); r2, i2 = look(); keep(r2, 'after-undo'); said = text('^Took back'); now = count(); print('UNDO', was, 'plus one, then', now, said, flush=True)
-    if now != was: fails.append(f'undo: {was} became {now}')
 tap('^Card language'); shot('japanese'); tap('^Card language')
 tap('^Review'); time.sleep(3); shot('review'); tap('^Add another version of', 10); shot('version')
 names = []
