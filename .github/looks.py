@@ -17,6 +17,11 @@ def check(ok, what, *info):
 def edit(): return next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
 def names(): return [d.split(',')[0] for a, d, c, b in nodes() if ' owned' in d]
 def down(): sh('shell', 'input', 'swipe', '540', '900', '540', '1300', '500'); time.sleep(2)
+def seek(p):
+    for _ in range(5):
+        b = find(p, 2)
+        if b and b[3] < 1950: return
+        sh('shell', 'input', 'swipe', '540', '1500', '540', '1000', '500'); time.sleep(1.5)
 def dock_checks():
     """The row of buttons at the bottom of the Binder"""
     down(); words = lambda: [d or a for a, d, c, b in nodes()]
@@ -61,7 +66,7 @@ for name in ['Charizard ex', 'Bounsweet', 'Torracat', 'Psyduck', 'Charizard, 4']
     back(); time.sleep(1)
 tap('^Bounsweet'); time.sleep(3); tap('^Remove from binder$'); time.sleep(2); shot('confirm'); tap('^Cancel$'); tap('^See prices on TCGplayer$'); time.sleep(8); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(4); see('^Did you find a price', 'price question'); shot('price-question'); tap('^Skip$')
 tap('^Card details$'); time.sleep(6); shot('details'); up(); shot('details-down'); down(); tap('^Add to binder$'); time.sleep(3); shot('add'); back(); back(); back()
-tap('^Home$'); time.sleep(2); tap('^Wishlist$'); time.sleep(3); shot('wishlist'); back(); tap('^Settings$'); time.sleep(2); shot('settings'); up(); tap('^Live blur: on$', 8) if API >= 31 else None; back(); tap('^Binder$'); time.sleep(4); shot('no-blur'); tap('^Home$'); time.sleep(1); tap('^Settings$'); time.sleep(2); up(); tap('^Live blur: off$', 8) if API >= 31 else check(not find('^Live blur', 2), 'older phones have no blur switch'); up(); up(); shot('settings-down'); back(); tap('^Trade calculator$'); time.sleep(2); tap('^My binder$'); time.sleep(2); shot('trade-pick'); tap('^Charizard ex$'); time.sleep(2); shot('trade'); back()
+tap('^Home$'); time.sleep(2); tap('^Wishlist$'); time.sleep(3); shot('wishlist'); back(); tap('^Settings$'); time.sleep(2); shot('settings'); seek('^Live blur'); tap('^Live blur: on$', 8) if API >= 31 else None; back(); tap('^Binder$'); time.sleep(4); shot('no-blur'); tap('^Home$'); time.sleep(1); tap('^Settings$'); time.sleep(2); seek('^Live blur'); tap('^Live blur: off$', 8) if API >= 31 else check(not find('^Live blur', 2), 'older phones have no blur switch'); up(); up(); shot('settings-down'); back(); tap('^Trade calculator$'); time.sleep(2); tap('^My binder$'); time.sleep(2); shot('trade-pick'); tap('^Charizard ex$'); time.sleep(2); shot('trade'); back()
 tap('^Browse$'); time.sleep(4); shot('browse'); b = next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
 if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_('charizard'); time.sleep(5); back(); time.sleep(2); shot('browse-search'); up(); shot('browse-under-glass')
 # The optional JustTCG key: nothing extra without one, a wrong one is turned down, prices are shown first and only used when asked
@@ -106,12 +111,13 @@ def undo(name):  # taps first: on a slow test phone a picture takes longer than 
     t0 = time.time()
     for _ in range(4): sh('shell', 'input', 'tap', '923', str(ROW - 194)); print('TAP', round(time.time() - t0, 1), end=' ', flush=True); time.sleep(.6)
     shot(name + '-undone'); print(flush=True)
-for _ in range(8):  # the fake camera scene can look like a card
+AUTO = None
+for _ in range(20):  # the fake camera scene can look like a card, and its question can open again before the switch is found
     ns = nodes(); words = [a or d for a, d, c, b in ns]
     if 'Auto off' in words and 'By name' in words: break
-    if any(w.startswith('Which one') for w in words): back(); time.sleep(.5)
-    b = next((b for a, d, c, b in nodes() if a == 'Auto on'), None)
-    if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1)
+    b = next((b for a, d, c, b in ns if a == 'Auto on'), None); AUTO = b or AUTO; ask = any(w.startswith('Which one') for w in words)
+    if AUTO: sh('shell', ('input keyevent 4; sleep 0.6; ' if ask else '') + f'input tap {(AUTO[0] + AUTO[2]) // 2} {(AUTO[1] + AUTO[3]) // 2}'); time.sleep(1)
+    elif ask: back()
 base = cards(); print('ALREADY ON THE LIST', base, flush=True)
 tap('^Card language: English'); check(bool(said('^Card language: Japanese')), 'the flag switches to Japanese'); shot('scan-japanese'); tap('^Card language: Japanese')
 tap('^Scan mode: Singles'); w = [d or a for a, d, c, b in nodes()]; check('Bulk' in w and 'Singles' in w and not any(x.startswith('Auto o') for x in w), 'the modes slide out over the other buttons'); tap('^Bulk$'); time.sleep(1); check(bool(said('^Scan mode: Bulk')), 'switches to Bulk')
