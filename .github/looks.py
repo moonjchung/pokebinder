@@ -60,8 +60,10 @@ def pick(q, num):
     sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); type_(q); time.sleep(4); hit = [b for a, d, c, b in nodes() if num in a + d and not c.endswith('EditText')]
     if not hit: check(False, 'found by name: ' + q); shot('not-found'); back(); return
     sh('shell', 'input', 'tap', str((hit[0][0] + hit[0][2]) // 2), str((hit[0][1] + hit[0][3]) // 2)); time.sleep(.8)
-def undo(name):
-    shot(name); sh('shell', 'input', 'tap', '923', str(ROW - 194)); time.sleep(.3); shot(name + '-undone')
+def undo(name):  # taps first: on a slow test phone a picture takes longer than the banner stays. Extra taps land on plain text.
+    t0 = time.time()
+    for _ in range(4): sh('shell', 'input', 'tap', '923', str(ROW - 194)); print('TAP', round(time.time() - t0, 1), end=' ', flush=True); time.sleep(.6)
+    shot(name + '-undone'); print(flush=True)
 for _ in range(8):  # the fake camera scene can look like a card
     ns = nodes(); words = [a or d for a, d, c, b in ns]
     if 'Auto off' in words and 'By name' in words: break
