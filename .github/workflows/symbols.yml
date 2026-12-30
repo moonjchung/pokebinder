@@ -1,0 +1,13 @@
+name: Set symbols
+on: { push: { branches: [set-symbols], paths: ['.github/symbols.py', '.github/workflows/symbols.yml'] }, workflow_dispatch: }
+permissions: { contents: write }
+jobs:
+  symbols:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q --break-system-packages pillow && python3 .github/symbols.py 2>&1 | tee log.txt; mkdir -p out; mv log.txt out/
+      - run: |
+          cd out && git init -q -b symbol-results && git add -A
+          git -c user.name=test -c user.email=noreply@github.com commit -qm "Set symbols"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" symbol-results
