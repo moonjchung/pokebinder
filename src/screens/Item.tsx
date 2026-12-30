@@ -14,10 +14,11 @@ import { InspectPicture } from '../ui/Inspect';
 import { CheckHistory, fillFromMarket, JustSheet } from '../ui/checks';
 import { PriceGraph } from '../ui/graph';
 import { foil, FoilEdge, useBar, useGlow } from '../ui/glass';
+import { tucks } from '../ui/dock';
 import { glass, pill } from '../ui/theme';
 import { Pager } from '../ui/pager';
 import { reorder } from '../core/pager';
-import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, IconBtn, Notice, Panel, Row, SetSymbol, Sheet, T, Top } from '../ui/kit';
+import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, Notice, Panel, Row, SetSymbol, Sheet, T, Top } from '../ui/kit';
 import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, PrintingChips, printingsOf, SOURCE, Stepper, useLive } from '../ui/shared';
 
 /** A card in the binder. Opened from the binder, `ids` holds the cards in the order they were showing, to swipe through. */
@@ -38,7 +39,7 @@ export function ItemScreen({ id, ids }: { id: number; ids?: number[] }) {
   useGlow(i);
   if (!i) return null;
   return <View style={{ flex: 1 }}><Top title={i.name} onBack={st.pop} sub={many ? <View accessible accessibilityRole="adjustable" accessibilityLabel={`Card ${row.index + 1} of ${row.ids.length}`} accessibilityActions={[{ name: 'increment', label: 'Next card' }, { name: 'decrement', label: 'Previous card' }]} onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}><Dim>{row.index + 1} of {row.ids.length}</Dim></View> : null}
-    right={<><IconBtn name="information-circle-outline" label="Card details" onPress={() => st.push({ name: 'card', lang: i.lang, id: i.cardId })} /><IconBtn name="trash-outline" color={C.down} label="Remove from binder" onPress={() => setSure(true)} /></>} />
+    dock={[{ id: 'info', icon: 'information-circle-outline', label: 'Card details', text: true, grow: true, onPress: () => st.push({ name: 'card', lang: i.lang, id: i.cardId }) }, { id: 'remove', icon: 'trash-outline', tone: C.down, label: 'Remove from binder', onPress: () => setSure(true) }]} />
     <Pager ids={row.ids} index={row.index} jump={row.jump} onIndex={swiped} render={page} />
     {sure ? <Confirm title={`Remove ${i.name}?`} body={`${i.qty === 1 ? 'This card' : `All ${i.qty} copies`} will be removed, with purchase records and notes.`} yes="Remove" danger onClose={() => setSure(false)} onYes={async () => { await removeItem(st.user, i.id); await st.reload(); st.say(`${i.name} removed.`); }} /> : null}
   </View>;
@@ -59,7 +60,7 @@ const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; 
   // The picture is the main thing here, so it takes a bit over two fifths of the screen
   const picture = Math.min(200, Math.round(width * 0.42)); const manual = i.priceBasis === 'manual';
   return <View style={{ flex: 1 }}>
-    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: room, gap: 14 }}>
+    <ScrollView {...tucks} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: room, gap: 14 }}>
       <View style={{ flexDirection: 'row', gap: 16 }}><InspectPicture card={i} variantKey={i.variantKey} label={i.grader ? `${i.variantLabel}, ${i.grader} ${i.grade}` : i.variantLabel} width={picture} />
         <View style={{ flex: 1, gap: 10 }}>
           <View>{i.lang === 'ja' && i.nameEn ? <T style={fact.dim}>{i.nameEn}</T> : null}<T style={fact.main}>{i.setName}</T><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}><T style={fact.dim}>{cardNo(i)}</T><SetSymbol key={i.setId} serieId={i.serieId} setId={i.setId} name={i.setName} /></View></View>

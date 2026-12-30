@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { ActivityIndicator, Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -8,6 +8,7 @@ import type { Lang } from '../core/types';
 import { setSymbol } from '../core/symbols';
 import { imageUrl } from '../services/tcgdex';
 import { foil, Frost, page } from './glass';
+import { useDock, type Slot } from './dock';
 import { C, glass, pill } from './theme';
 
 export { C };
@@ -28,23 +29,17 @@ export function Btn({ label, onPress, kind = 'plain', icon, disabled, busy, styl
     </Pressable>
   );
 }
-const Ring = createContext(false);
-/** Puts the icon buttons inside it on small glass circles, for page headers. */
-export const Ringed = ({ children }: { children: React.ReactNode }) => <Ring.Provider value={true}>{children}</Ring.Provider>;
 export function IconBtn({ name, label, onPress, color, disabled, tight, on }: { name: IconName; label: string; onPress: () => void; color?: string; disabled?: boolean; tight?: boolean; on?: boolean }) {
-  const ring = useContext(Ring);
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={on === undefined ? undefined : { expanded: on }} disabled={disabled} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.iconBtn, tight && { height: 36 }, ring && s.ring, on && foil, (pressed || disabled) && { opacity: 0.5 }]}><Icon name={name} color={on ? C.onAccent : color} size={ring ? 21 : 22} /></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={on === undefined ? undefined : { expanded: on }} disabled={disabled} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.iconBtn, tight && { height: 36 }, on && foil, (pressed || disabled) && { opacity: 0.5 }]}><Icon name={name} color={on ? C.onAccent : color} size={22} /></Pressable>;
 }
 /** Small flags for the card language. Drawn here, because emoji flags look different on every phone. */
 export const Flag = ({ lang }: { lang: Lang }) => <View style={{ borderRadius: 4, overflow: 'hidden' }}>{lang === 'ja'
   ? <Svg width={30} height={20} viewBox="0 0 30 20"><Rect width={30} height={20} fill="#FFFFFF" /><Circle cx={15} cy={10} r={6} fill="#C8203C" /></Svg>
   : <Svg width={30} height={20} viewBox="0 0 39 26"><Rect width={39} height={26} fill="#FFFFFF" /><Path d="M0 1H39M0 5H39M0 9H39M0 13H39M0 17H39M0 21H39M0 25H39" stroke="#C8203C" strokeWidth={2} /><Rect width={18} height={14} fill="#2B3F78" /><Path d="M3 3h.01M7 3h.01M11 3h.01M15 3h.01M5 7h.01M9 7h.01M13 7h.01M3 11h.01M7 11h.01M11 11h.01M15 11h.01" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" /></Svg>}</View>;
-/** A button that shows the current choice and changes to the other one when tapped. */
-export function SwapChip({ say, on, onPress, children }: { say: string; on?: boolean; onPress: () => void; children: React.ReactNode }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={say} onPress={onPress} hitSlop={4} style={[s.chip, s.tight, { flexDirection: 'row', alignItems: 'center', gap: 5 }, on && foil]}>{typeof children === 'string' ? <Text style={[s.chipT, on && { color: C.onAccent }]}>{children}</Text> : children}<Icon name="swap-horizontal" size={15} color={on ? C.onAccent : C.text} /></Pressable>;
-}
-export function Chip({ label, on, onPress, tone, tight }: { label: string; on?: boolean; onPress: () => void; tone?: string; tight?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress} hitSlop={4} style={[s.chip, tight && s.tight, on && foil, tone && !on ? { borderColor: tone } : null]}><Text style={[s.chipT, on && { color: C.onAccent }, tone && !on ? { color: tone } : null]}>{label}</Text></Pressable>;
+/** The flag of the language in use, with a mark that says it can be switched. */
+export const FlagSwap = ({ lang }: { lang: Lang }) => <><Flag lang={lang} /><Icon name="swap-horizontal" size={15} /></>;
+export function Chip({ label, on, onPress, tone }: { label: string; on?: boolean; onPress: () => void; tone?: string }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ selected: !!on }} onPress={onPress} hitSlop={4} style={[s.chip, on && foil, tone && !on ? { borderColor: tone } : null]}><Text style={[s.chipT, on && { color: C.onAccent }, tone && !on ? { color: tone } : null]}>{label}</Text></Pressable>;
 }
 export const Chips = ({ children }: { children: React.ReactNode }) => <View style={s.chips}>{children}</View>;
 export const ChipRow = ({ children }: { children: React.ReactNode }) => <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>{children}</ScrollView>;
@@ -55,16 +50,24 @@ export function Field({ label, hint, style, ...p }: TextInputProps & { label: st
 
 export function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
   const ins = useSafeAreaInsets();
+  // Pulling down closes it, from anywhere on a short one and from the title on one that scrolls
+  const y = useRef(new Animated.Value(0)).current; const at = useRef(0); const shut = useRef(onClose); shut.current = onClose;
+  const pull = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) => at.current <= 0 && g.dy > 12 && g.dy > 2 * Math.abs(g.dx),
+    onPanResponderMove: (_, g) => y.setValue(Math.max(0, g.dy)),
+    onPanResponderRelease: (_, g) => { if (g.dy > 90 || (g.dy > 30 && g.vy > 0.8)) shut.current(); else Animated.spring(y, { toValue: 0, bounciness: 0, useNativeDriver: true }).start(); },
+    onPanResponderTerminate: () => { Animated.spring(y, { toValue: 0, bounciness: 0, useNativeDriver: true }).start(); },
+  })).current;
   return (
     <Modal transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'} style={s.sheetWrap}>
         <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={onClose} />
-        <View style={[s.sheet, { marginBottom: Math.max(ins.bottom, 10) + 4 }]}><Frost deep target={page} shape={{ borderRadius: 30 }} />
+        <Animated.View {...pull.panHandlers} style={[s.sheet, { marginBottom: Math.max(ins.bottom, 10) + 4, transform: [{ translateY: y }] }]}><Frost deep target={page} shape={{ borderRadius: 30 }} />
           <View style={s.grip} />
           <View style={s.sheetHead}><H style={{ flex: 1 }}>{title}</H><IconBtn name="close" label="Close" onPress={onClose} /></View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingBottom: 12 }}>{children}</ScrollView>
+          <ScrollView onScroll={(e) => { at.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingBottom: 12 }}>{children}</ScrollView>
           {footer ? <View style={{ paddingHorizontal: 16, paddingTop: 10, gap: 10 }}>{footer}</View> : null}
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -108,8 +111,10 @@ export function LineChart({ points, width, height = 120, color = C.up }: { point
 export const Bar = ({ value }: { value: number }) => <View style={s.bar}><View style={{ width: `${Math.min(100, Math.max(0, value * 100))}%`, height: '100%', backgroundColor: value >= 1 ? C.up : C.accent, borderRadius: 3 }} /></View>;
 export const Empty = ({ title, body, children }: { title: string; body: string; children?: React.ReactNode }) => <View style={s.empty}><H>{title}</H><Dim style={{ textAlign: 'center', marginBottom: 6 }}>{body}</Dim>{children}</View>;
 export const Notice = ({ children, tone = C.warn }: { children: React.ReactNode; tone?: string }) => <View style={[s.notice, { borderLeftColor: tone }]}><Text style={s.t}>{children}</Text></View>;
-export function Top({ title, sub, onBack, right }: { title: string; sub?: React.ReactNode; onBack?: () => void; right?: React.ReactNode }) {
-  return <View style={s.top}>{onBack ? <IconBtn name="arrow-back" label="Back" onPress={onBack} /> : null}<View style={{ flex: 1, marginLeft: onBack ? 0 : 8 }}><Text accessibilityRole="header" numberOfLines={1} style={s.topT}>{title}</Text>{sub}</View>{right ? <View style={{ flexDirection: 'row', gap: 8, paddingRight: 8 }}><Ringed>{right}</Ringed></View> : null}</View>;
+/** A page's title. Its buttons, Back included, go in the row above the tabs, where a thumb reaches them. */
+export function Top({ title, sub, onBack, dock = [] }: { title: string; sub?: React.ReactNode; onBack?: () => void; dock?: Slot[] }) {
+  useDock(onBack ? [{ id: 'back', icon: 'arrow-back', label: 'Back', onPress: onBack, ...(dock.length ? {} : { text: true, grow: true }) }, ...dock] : dock);
+  return <View style={s.top}><Text accessibilityRole="header" numberOfLines={1} style={[s.topT, { flex: 1 }]}>{title}</Text>{sub}</View>;
 }
 export const Row = ({ children, onPress, label, style }: { children: React.ReactNode; onPress?: () => void; label?: string; style?: StyleProp<ViewStyle> }) =>
   <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={label} disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.raised }, style]}>{children}</Pressable>;
@@ -121,12 +126,12 @@ export const Panel = ({ title, action, actionLabel, onAction, style, children }:
 export const s = StyleSheet.create({
   t: { color: C.text, fontSize: 16, lineHeight: 22 }, dim: { color: C.dim, fontSize: 14, lineHeight: 19 }, h: { color: C.text, fontSize: 19, fontWeight: '700', lineHeight: 25 },
   btn: { ...pill, minHeight: 50, borderRadius: 25, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 16 }, btnT: { fontSize: 16, fontWeight: '600' },
-  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 }, ring: { ...pill, backgroundColor: 'rgba(20,18,32,0.44)' },
-  tight: { paddingHorizontal: 9 }, chip: { ...pill, minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 20 }, chipT: { color: C.text, fontSize: 14, fontWeight: '600' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  chip: { ...pill, minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 20 }, chipT: { color: C.text, fontSize: 14, fontWeight: '600' }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { minHeight: 50, borderRadius: 18, backgroundColor: 'rgba(6,5,12,0.42)', color: C.text, fontSize: 16, paddingHorizontal: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)' },
   sheetWrap: { flex: 1, backgroundColor: 'rgba(6,5,12,0.42)' }, sheet: { marginHorizontal: 8, borderRadius: 30, paddingBottom: 14, maxHeight: '88%' }, grip: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.38)', marginTop: 10 }, sheetHead: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 8, paddingVertical: 4 },
   noPic: { alignItems: 'center', justifyContent: 'center', padding: 4, borderWidth: 1, borderColor: C.line }, bar: { height: 6, borderRadius: 3, backgroundColor: C.raised, overflow: 'hidden' },
   empty: { alignItems: 'center', padding: 28, gap: 10 }, notice: { backgroundColor: C.raised, borderLeftWidth: 4, borderRadius: 12, padding: 12 },
-  top: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingHorizontal: 8 }, topT: { color: C.text, fontSize: 24, fontWeight: '700' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 16 }, topT: { color: C.text, fontSize: 24, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
 });

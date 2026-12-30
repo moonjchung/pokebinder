@@ -14,12 +14,23 @@ def up(): sh('shell', 'input', 'swipe', '540', '1700', '540', '700', '500'); tim
 def check(ok, what, *info):
     print('OK ' if ok else 'FAIL', what, *info, flush=True)
     if not ok: fails.append(what)
+def edit(): return next((b for a, d, c, b in nodes() if c.endswith('EditText')), None)
+def names(): return [d.split(',')[0] for a, d, c, b in nodes() if ' owned' in d]
+def down(): sh('shell', 'input', 'swipe', '540', '900', '540', '1300', '500'); time.sleep(2)
+def dock_checks():
+    """The row of buttons at the bottom of the Binder"""
+    tap('^Sort$'); time.sleep(1); shot('binder-sort'); check(not find('^Search$', 2), 'the other buttons make room for the choices'); see('^Newest$', 'sort choices slide out'); tap('^Value$'); time.sleep(3); see('^Search$', 'picking one closes the row'); check(names()[:2] == ['Charizard', 'Charizard ex'], 'sorted by value', names()[:3]); tap('^Sort$'); tap('^Newest$'); time.sleep(2)
+    tap('^Sort$'); time.sleep(9); see('^Search$', 'choices left open close by themselves')
+    tap('^Filter: All'); time.sleep(1); shot('binder-filter'); bs = [b for a, d, c, b in nodes() if d in ('All', 'To check', 'No price', 'Graded', 'My prices')]; check(len(bs) == 5 and all(b[2] <= 1080 for b in bs), 'all five filters fit', bs)
+    tap('^Graded$'); time.sleep(2); check(names() == ['Charizard'], 'filters the cards', names()); see('^Filter: Graded', 'the button shows the filter'); shot('binder-graded'); tap('^Filter: Graded'); tap('^All$'); time.sleep(2)
+    tap('^Search$'); time.sleep(3); shot('binder-search'); check(not find('^Browse$', 2), 'the tabs step aside for the keyboard'); type_('torracat'); b = edit(); shot('binder-typed'); check(bool(b) and 1000 < b[1] < 1700, 'the search box sits above the keyboard', b); check(names() == ['Torracat'], 'search finds the card', names()); back(); see('^Browse$', 'and come back'); tap('^Close search$'); time.sleep(2); check(len(names()) > 5, 'closing the search shows every card')
+    up(); shot('binder-tucked'); check(not find('^Sort$', 2) and bool(find('^Browse$', 3)), 'the row tucks away scrolling down, the tabs stay'); down(); see('^Sort$', 'and comes back scrolling up'); start(); tap('^Binder$'); time.sleep(5)
 def version(): return re.findall(r'versionName=(\S+)|versionCode=(\d+)', sh('shell', 'dumpsys', 'package', APP))[:2]
 API = int(sh('shell', 'getprop', 'ro.build.version.sdk') or 0); T = date.today(); day = lambda n: (T - timedelta(days=n)).isoformat()
 boot(); sh('logcat', '-c')
 sh('uninstall', APP); old = sh('install', 'old.apk'); print('OLD', old.strip()[-200:], version(), flush=True); upgraded = 'Success' in old
 # The published version is built for real phones and can't run here, so this only proves Android accepts the update over it
-r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.0.4', version(), r.strip()[-120:])
+r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.0.5', version(), r.strip()[-120:])
 sh('shell', 'pm', 'grant', APP, 'android.permission.CAMERA'); start(); see('Start your binder', 'opens', 90); shot('empty')
 sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip(); stop()
 S = [('sv03-223', 'Obsidian Flames', 'Charizard ex', '223', 197, 'sv03', 'sv', 'holo', 'Holo', 'NM', '', '', 118.4, 'market', 96), ('sm1-25', 'Sun and Moon', 'Torracat', '25', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'LP', '', '', 1.1, 'manual', None), ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 5.64, 'market', 4.5),
@@ -36,16 +47,16 @@ sql("INSERT INTO checks (cardId,lang,variantKey,condition,grader,grade,source,am
 sql("""INSERT OR REPLACE INTO settings VALUES ('settings','{"auto":false}')"""); own()
 before = sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items'); own()
 r = sh('install', '-r', NEW)
-check(any(v == '1.0.5' for v, _ in version()) and any(c == '17' for _, c in version()), 'shows as 1.0.5', version())
+check(any(v == '1.1.0' for v, _ in version()) and any(c == '18' for _, c in version()), 'shows as 1.1.0', version())
 stop(); sh('shell', 'screenrecord --time-limit 7 /sdcard/l.mp4 & sleep 1; am start -n ' + APP + '/.MainActivity; wait'); sh('pull', '/sdcard/l.mp4', 'smoke/launch.mp4'); time.sleep(4)
 check(sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items') == before, 'every card, purchase and price is still there', before); own()
 start(); see('^Update prices$', 'Home'); time.sleep(3); shot('home'); up(); shot('home-down')
-tap('^Binder$'); time.sleep(6); shot('binder'); sh('shell', 'input', 'swipe', '540', '1500', '540', '1240', '600'); time.sleep(3); shot('binder-under-glass'); tap('^Sort$'); time.sleep(2); shot('binder-sort'); tap('^Search$'); time.sleep(2); shot('binder-search'); check(not find('^Browse$', 2), 'the tabs step aside for the keyboard'); back(); see('^Browse$', 'and come back'); tap('^Close search$'); tap('^Sort$'); tap('^Show as list$'); time.sleep(3); shot('binder-list'); tap('^Show as grid$')
+tap('^Binder$'); time.sleep(6); shot('binder'); sh('shell', 'input', 'swipe', '540', '1500', '540', '1240', '600'); time.sleep(3); shot('binder-under-glass'); dock_checks();  tap('^Show as list$'); time.sleep(3); shot('binder-list'); tap('^Show as grid$')
 time.sleep(3)
 for name in ['Charizard ex', 'Bounsweet', 'Torracat', 'Psyduck', 'Charizard, 4']:
     tap(f'^{name}'); time.sleep(5); s = name.split(',')[0].replace(' ', '-').lower() + ('-graded' if '4' in name else ''); shot('card-' + s)
     if name in ('Charizard ex', 'Bounsweet'): w = [a or d for a, d, c, b in nodes()]; check(any(x.endswith('set symbol') for x in w), 'set symbol: ' + name); check(('AKIRA EGAWA' if name != 'Bounsweet' else 'Akira Komayama') in w, 'artist: ' + name)
-    if name == 'Bounsweet': up(); shot('card-down'); tap('^Edit card$|^Add a purchase$'); time.sleep(3); shot('sheet'); back(); time.sleep(1)
+    if name == 'Bounsweet': up(); shot('card-down'); tap('^Edit card$|^Add a purchase$'); time.sleep(3); shot('sheet'); g = find('^How many$|^Condition$'); sh('shell', 'input', 'swipe', '540', str(g[1] - 90), '540', str(g[1] + 600), '300'); time.sleep(2); check(not find('^How many$|^Condition$', 2), 'pulling a pop-up down closes it'); time.sleep(1)
     back(); time.sleep(1)
 tap('^Bounsweet'); time.sleep(3); tap('^Remove from binder$'); time.sleep(2); shot('confirm'); tap('^Cancel$'); tap('^See prices on TCGplayer$'); time.sleep(8); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(4); see('^Did you find a price', 'price question'); shot('price-question'); tap('^Skip$')
 tap('^Card details$'); time.sleep(6); shot('details'); up(); shot('details-down'); tap('^Add to binder$'); time.sleep(3); shot('add'); back(); back(); back()
@@ -58,10 +69,11 @@ def look(name): start(); tap('^Binder$'); time.sleep(4); tap(f'^{name}'); time.s
 def settings_key():
     start(); tap('^Settings$'); time.sleep(2)
     for _ in range(5):
-        if find('^JustTCG key$|^Key saved', 2): break
+        b = find('^Save key$|^Remove key$', 2)
+        if b and b[3] < 1850: break
         sh('shell', 'input', 'swipe', '540', '1500', '540', '1000', '500'); time.sleep(1.5)
 def paste(k):
-    b = next(b for a, d, c, b in nodes() if c.endswith('EditText')); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1.5); type_(k); back(); tap('^Save key$'); time.sleep(6)
+    b = next(b for a, d, c, b in nodes() if c.endswith('EditText')); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1.5); type_(k); back(); time.sleep(1); tap('^Save key$'); time.sleep(6)
 look('Bounsweet'); check(not find('^Get .* price$', 3), 'no extra button without a key')
 settings_key(); shot('key-empty'); paste('tcg_wrongkey000000'); see('did not accept this key', 'JustTCG itself turns down a wrong key'); shot('key-wrong'); check(('real', '/v1/games', 401) in fake_just.seen or ('real', '/v1/games', 403) in fake_just.seen, 'real answer to a wrong key', fake_just.seen)
 settings_key(); paste(fake_just.KEY); see('^Key saved, ending in 7890', 'the key is saved'); see('^It works', 'and works'); shot('key-saved')
@@ -78,7 +90,7 @@ settings_key(); tap('^Remove key$'); time.sleep(1); tap('^Remove$'); time.sleep(
 # The most text a card page can hold, at the normal size and with large text turned on in Android
 stop(); sql("UPDATE items SET setName='Unseen Forces Unown Collection', location='the blue binder', condition='LP' WHERE cardId='sm1-25'; UPDATE lots SET qty=2 WHERE itemId IN (SELECT id FROM items WHERE cardId='sm1-25')"); own()
 start(); tap('^Binder$'); time.sleep(4); tap('^Torracat'); time.sleep(5); shot('card-long'); see('^Edit card$', 'Edit card is still there')
-sh('shell', 'settings', 'put', 'system', 'font_scale', '1.3'); start(); tap('^Binder$'); time.sleep(4); tap('^Torracat'); time.sleep(5); shot('card-large-text'); sh('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
+sh('shell', 'settings', 'put', 'system', 'font_scale', '1.3'); start(); tap('^Binder$'); time.sleep(4); tap('^Torracat'); time.sleep(5); shot('card-large-text'); back(); time.sleep(1); shot('binder-large-text'); tap('^Filter: All'); time.sleep(1); shot('filter-large-text'); sh('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
 start(); tap('^Browse$'); time.sleep(3); tap('^Sun .*Moon, '); time.sleep(6); shot('set')
 tap('^Scan$'); time.sleep(6); shot('scan')
 # Singles and Bulk without the camera: cards are picked by name, so the counts are exact
@@ -101,12 +113,12 @@ for _ in range(8):  # the fake camera scene can look like a card
     if b: sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1)
 base = cards(); print('ALREADY ON THE LIST', base, flush=True)
 tap('^Card language: English'); check(bool(said('^Card language: Japanese')), 'the flag switches to Japanese'); shot('scan-japanese'); tap('^Card language: Japanese')
-tap('^Scan mode: Singles'); check(bool(said('^Scan mode: Bulk')), 'switches to Bulk')
+shot('scan'); tap('^Scan mode: Singles'); time.sleep(1); shot('scan-modes'); check(not find('^Auto o', 2), 'the modes slide out over the other buttons'); tap('^Bulk$'); time.sleep(1); check(bool(said('^Scan mode: Bulk')), 'switches to Bulk')
 pick('Bounsweet 18/149', '18/149'); time.sleep(8); ROW = next(b[1] for a, d, c, b in nodes() if d.startswith('Scan mode')); check(cards() == base + 1, 'first copy', cards())
 pick('Bounsweet 18/149', '18/149'); undo('bulk-two'); check(cards() == base + 1, 'Undo takes back the second copy', cards())
 pick('Bounsweet 18/149', '18/149'); time.sleep(8); check(cards() == base + 2, 'Bulk counts a second copy', cards())
 pick('Torracat 25/149', '25/149'); undo('bulk-new'); check(cards() == base + 2, 'Undo takes back a new card', cards())
-tap('^Scan mode: Bulk'); pick('Bounsweet 18/149', '18/149'); shot('singles-again'); time.sleep(4); check(cards() == base + 2, 'Singles leaves the count alone', cards())
+tap('^Scan mode: Bulk'); tap('^Singles$'); pick('Bounsweet 18/149', '18/149'); shot('singles-again'); time.sleep(4); check(cards() == base + 2, 'Singles leaves the count alone', cards())
 tap('^Review [0-9]'); time.sleep(3); tap('^Add another version of Bounsweet'); check(bool(said(f'^{base + 3} scanned')), 'another version is added'); shot('version')
 bs = [b for a, d, c, b in nodes() if a == 'Reverse Holo']; check(len(bs) == 2, 'two rows with their own printing', len(bs))
 if len(bs) == 2:
@@ -114,6 +126,10 @@ if len(bs) == 2:
 tap('^Add [0-9]+ to binder'); time.sleep(5); check(cards() == 0, 'the list is empty after saving')
 rows = sql("SELECT i.variantKey, SUM(l.qty) FROM items i JOIN lots l ON l.itemId = i.id WHERE i.cardId = 'sm1-18' GROUP BY i.variantKey ORDER BY 1"); print('SAVED', rows.split(), flush=True)
 pick('Bounsweet 18/149', '18/149'); time.sleep(4); check(cards() == 1, 'a card in the Binder can be scanned again in Singles', cards())
+# Moving pictures of the slides, with Android's animations on
+for k in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh('shell', 'settings', 'put', 'global', k, '1')
+start(); tap('^Settings$'); up(); up(); b = find('^Scan sound: on$', 6); shot('settings-scanning'); check(bool(b), 'the sound switch is in Settings'); start(); tap('^Binder$'); time.sleep(5); F, S = find('^Filter: All'), find('^Sort$'); mid = lambda b: f'{(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}'
+sh('shell', f'screenrecord --time-limit 14 /sdcard/s.mp4 & sleep 2; input tap {mid(F)}; sleep 2; input tap 120 {(F[1] + F[3]) // 2}; sleep 2; input tap {mid(S)}; sleep 2; input tap {mid(S)[:0]}110 {(S[1] + S[3]) // 2}; sleep 2; input swipe 540 1500 540 900 400; wait'); sh('pull', '/sdcard/s.mp4', 'smoke/slides.mp4')
 sh('shell', 'input', 'keyevent', '3'); sh('shell', 'input', 'swipe', '540', '1900', '540', '500', '300'); time.sleep(3); shot('icons')
 log = sh('logcat', '-d'); open('smoke/log.txt', 'w').write(log)
 bad = [l for l in log.splitlines() if re.search(r'FATAL EXCEPTION|ReactNativeJS.*rror|worklet.*rror', l, re.I)]

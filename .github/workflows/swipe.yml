@@ -1,5 +1,5 @@
 name: Card swipe test
-on: { push: { branches: [set-symbols, clearer-glass, holo-glass, swipe-cards] }, workflow_dispatch: }
+on: { push: { branches: [one-handed, set-symbols, clearer-glass, holo-glass, swipe-cards] }, workflow_dispatch: }
 permissions: { contents: write }
 # The usual software graphics (swiftshader_indirect) shuts the emulator down when a 1.0 card page is swiped,
 # with or without blur, glow or shadows. The same build survives on ANGLE, which is slower, so this test waits longer.

@@ -3,8 +3,9 @@ import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { movers, valueHistory } from '../db/binder';
 import { money, signed } from '../core/money';
 import { useStore } from '../store';
-import { Btn, C, CardImage, Dim, H, Icon, IconBtn, LineChart, Panel, Row, T, Top } from '../ui/kit';
+import { Btn, C, CardImage, Dim, H, Icon, LineChart, Panel, Row, T, Top } from '../ui/kit';
 import { FoilEdge, useBar } from '../ui/glass';
+import { tucks, type Slot } from '../ui/dock';
 import { glass } from '../ui/theme';
 import { cardNo, niceDate } from '../ui/shared';
 
@@ -20,14 +21,15 @@ export function Home() {
   const top = useMemo(() => items.filter((i) => i.price !== null && i.currency === main?.currency).sort((a, b) => b.price! - a.price!).slice(0, 10), [items, main?.currency]);
   const go = (f: 'review' | 'unpriced') => { st.setFilter(f); st.setTab('binder'); };
 
+  const dock: Slot[] = [{ id: 'wishlist', icon: 'heart-outline', label: 'Wishlist', text: true, grow: true, onPress: () => st.push({ name: 'wishlist' }) }, { id: 'settings', icon: 'settings-outline', label: 'Settings', text: true, grow: true, onPress: () => st.push({ name: 'settings' }) }];
   if (!items.length) return (
-    <ScrollView contentContainerStyle={{ paddingBottom: room }}><Top title="PokéBinder" right={<IconBtn name="settings-outline" label="Settings" onPress={() => st.push({ name: 'settings' })} />} />
+    <ScrollView {...tucks} contentContainerStyle={{ paddingBottom: room }}><Top title="PokéBinder" dock={dock.slice(1)} />
       <View style={{ padding: 16, gap: 14 }}><H style={{ fontSize: 26, lineHeight: 32 }}>Start your binder</H><T style={{ color: C.dim }}>Every card stays on this phone. There is no account, no ads and no limit.</T>
         <Btn kind="main" icon="scan" label="Scan cards" onPress={() => st.setTab('scan')} /><Btn icon="search" label="Find a card by name or number" onPress={() => st.setTab('browse')} /><Btn icon="download-outline" label="Import from another app" onPress={() => st.push({ name: 'settings' })} /><Btn icon="swap-horizontal" label="Trade calculator" onPress={() => st.push({ name: 'trade' })} /></View></ScrollView>);
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: room }}>
-      <Top title="PokéBinder" right={<><IconBtn name="heart-outline" label="Wishlist" onPress={() => st.push({ name: 'wishlist' })} /><IconBtn name="settings-outline" label="Settings" onPress={() => st.push({ name: 'settings' })} /></>} />
+    <ScrollView {...tucks} contentContainerStyle={{ paddingBottom: room }}>
+      <Top title="PokéBinder" dock={dock} />
       <View style={[glass, { marginHorizontal: 16, marginTop: 4, borderRadius: 26, paddingVertical: 16, paddingHorizontal: 16, gap: 3 }]}><FoilEdge />
         <T style={{ fontSize: 42, lineHeight: 50, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{main ? money(main.value, main.currency) : 'No prices yet'}</T>
         <Dim>{p.cards} {p.cards === 1 ? 'card' : 'cards'}{main?.manual ? `, ${money(main.manual, main.currency)} from your own prices` : ''}</Dim>

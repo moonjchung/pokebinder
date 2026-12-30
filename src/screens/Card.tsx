@@ -10,6 +10,7 @@ import { useStore } from '../store';
 import { InspectPicture } from '../ui/Inspect';
 import { CheckHistory } from '../ui/checks';
 import { Btn, C, CardImage, Chip, Chips, Dim, Empty, Field, H, Icon, IconBtn, LineChart, Notice, Panel, Row, Sheet, T, Top } from '../ui/kit';
+import { tucks } from '../ui/dock';
 import { useBar, useGlow } from '../ui/glass';
 import { glass } from '../ui/theme';
 import { cardNo, CurrencyChips, niceDate, printingsOf, QuoteText, SOURCE, useLive } from '../ui/shared';
@@ -28,8 +29,8 @@ export function CardScreen({ lang, id }: { lang: Lang; id: string }) {
   // Nothing here says which copy the user means, so the pop-up asks for the condition, and for the printing unless one was picked
   const look = (source: CheckSource, url: string) => st.startCheck({ source, cardId: card.id, lang, name: card.name, printings: options.map((o) => ({ key: o.key, label: o.label })), variantKey: options.length === 1 ? options[0].key : sel, condition: null, grader: '', grade: '' }, url);
   const big = Math.min(width * 0.62, 280);
-  return <View style={{ flex: 1 }}><Top title={card.name} onBack={st.pop} right={<IconBtn name={wish ? 'heart' : 'heart-outline'} color={wish ? C.down : C.text} label={wish ? 'Remove from wishlist' : 'Add to wishlist'} onPress={async () => { if (wish) { await removeWish(st.user, wish); setWishes(await listWishes(st.user)); st.say('Removed from wishlist.'); } else setWishing(true); }} />} />
-    <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
+  return <View style={{ flex: 1 }}><Top title={card.name} onBack={st.pop} dock={[{ id: 'add', icon: 'add', label: 'Add to binder', text: true, main: true, grow: true, onPress: () => st.setAdding(card) }, { id: 'wish', icon: wish ? 'heart' : 'heart-outline', tone: wish ? C.down : undefined, label: wish ? 'Remove from wishlist' : 'Add to wishlist', onPress: async () => { if (wish) { await removeWish(st.user, wish); setWishes(await listWishes(st.user)); st.say('Removed from wishlist.'); } else setWishing(true); } }]} />
+    <ScrollView {...tucks} contentContainerStyle={{ paddingBottom: room }}>
       <View style={{ alignItems: 'center', paddingVertical: 8 }}><InspectPicture style={{ alignSelf: 'center' }} card={card} variantKey={v?.key ?? ''} label={v?.label ?? card.setName} width={big} /></View>
       <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 2 }}>{card.nameEn && lang === 'ja' ? <T>{card.nameEn}</T> : null}<T>{card.setName}, {cardNo(card)}</T><Dim>{[card.rarity, card.ill ? `Art by ${card.ill}` : null].filter(Boolean).join('. ')}</Dim></View>
       <View style={[glass, { marginHorizontal: 16, marginTop: 18, borderRadius: 22, paddingVertical: 14 }]}><H style={{ marginHorizontal: 16 }}>Printings and prices</H>
@@ -43,7 +44,6 @@ export function CardScreen({ lang, id }: { lang: Lang; id: string }) {
       {v ? <CheckHistory style={{ marginHorizontal: 16, marginBottom: 16 }} cardId={id} lang={lang} variantKey={v.key} /> : null}
       {mine.length ? <Panel title="In your binder" style={{ marginHorizontal: 16 }}>{mine.map((i) => <Row key={i.id} label={`${i.variantLabel}, ${i.qty}`} onPress={() => st.push({ name: 'item', id: i.id })}><View style={{ flex: 1 }}><T>{i.variantLabel}</T><Dim>{i.grader ? `${i.grader} ${i.grade}` : i.condition}</Dim></View><T style={{ fontWeight: '700' }}>×{i.qty}</T><Icon name="chevron-forward" size={18} color={C.dim} /></Row>)}</Panel> : null}
     </ScrollView>
-    <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: room - 6 }}><Btn kind="main" icon="add" label="Add to binder" onPress={() => st.setAdding(card)} /></View>
     {wishing && v ? <WishSheet card={card} vKey={v.key} vLabel={v.label} currency={best?.currency ?? 'USD'} price={best?.amount ?? null} onClose={() => setWishing(false)} onSaved={async () => { setWishes(await listWishes(st.user)); setWishing(false); st.say('Added to wishlist.'); }} /> : null}
   </View>;
 }
@@ -57,6 +57,6 @@ function WishSheet({ card, vKey, vLabel, currency, price, onClose, onSaved }: { 
 export function Wishlist() {
   const st = useStore(); const { room } = useBar(); const [list, setList] = useState<Wish[] | null>(null); const load = () => listWishes(st.user).then(setList);
   useEffect(() => { void load(); }, [st.items]);
-  return <View style={{ flex: 1 }}><Top title="Wishlist" onBack={st.pop} /><ScrollView contentContainerStyle={{ paddingBottom: room }}>{list && !list.length ? <Empty title="Nothing here yet" body="Open a card and tap the heart. You can set the price you're waiting for." /> : null}
+  return <View style={{ flex: 1 }}><Top title="Wishlist" onBack={st.pop} /><ScrollView {...tucks} contentContainerStyle={{ paddingBottom: room }}>{list && !list.length ? <Empty title="Nothing here yet" body="Open a card and tap the heart. You can set the price you're waiting for." /> : null}
     {list?.map((w) => { const hit = w.target !== null && w.price !== null && w.priceCurrency === w.currency && w.price <= w.target; return <Row key={w.lang + w.cardId + w.variantKey} label={w.name} onPress={() => st.push({ name: 'card', lang: w.lang, id: w.cardId })}><CardImage card={w} width={46} /><View style={{ flex: 1 }}><T lines={1}>{w.name}</T><Dim lines={1}>{w.setName}, {w.num}, {w.variantLabel}</Dim>{w.target !== null ? <Dim style={hit ? { color: C.up } : undefined}>{hit ? 'At your price of' : 'Waiting for'} {money(w.target, w.currency)}</Dim> : null}</View><T style={{ fontWeight: '700' }}>{money(w.price, w.priceCurrency)}</T><IconBtn name="close" label={`Remove ${w.name}`} onPress={async () => { await removeWish(st.user, w); await load(); }} /></Row>; })}</ScrollView></View>;
 }
