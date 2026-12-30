@@ -36,7 +36,7 @@ API = int(sh('shell', 'getprop', 'ro.build.version.sdk') or 0); T = date.today()
 boot(); sh('logcat', '-c')
 sh('uninstall', APP); old = sh('install', 'old.apk'); print('OLD', old.strip()[-200:], version(), flush=True); upgraded = 'Success' in old
 # The published version is built for real phones and can't run here, so this only proves Android accepts the update over it
-r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.0.5', version(), r.strip()[-120:])
+r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.1.0', version(), r.strip()[-120:])
 sh('shell', 'pm', 'grant', APP, 'android.permission.CAMERA'); start(); see('Start your binder', 'opens', 90); shot('empty')
 sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip(); stop()
 S = [('sv03-223', 'Obsidian Flames', 'Charizard ex', '223', 197, 'sv03', 'sv', 'holo', 'Holo', 'NM', '', '', 118.4, 'market', 96), ('sm1-25', 'Sun and Moon', 'Torracat', '25', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'LP', '', '', 1.1, 'manual', None), ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 5.64, 'market', 4.5),
@@ -53,7 +53,7 @@ sql("INSERT INTO checks (cardId,lang,variantKey,condition,grader,grade,source,am
 sql("""INSERT OR REPLACE INTO settings VALUES ('settings','{"auto":false}')"""); own()
 before = sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items'); own()
 r = sh('install', '-r', NEW)
-check(any(v == '1.1.0' for v, _ in version()) and any(c == '18' for _, c in version()), 'shows as 1.1.0', version())
+check(any(v == '1.2.0' for v, _ in version()) and any(c == '19' for _, c in version()), 'shows as 1.2.0', version())
 stop(); sh('shell', 'screenrecord --time-limit 7 /sdcard/l.mp4 & sleep 1; am start -n ' + APP + '/.MainActivity; wait'); sh('pull', '/sdcard/l.mp4', 'smoke/launch.mp4'); time.sleep(4)
 check(sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items') == before, 'every card, purchase and price is still there', before); own()
 start(); see('^Update prices$', 'Home'); time.sleep(3); shot('home'); up(); shot('home-down')
@@ -139,6 +139,43 @@ if len(bs) == 2:
 tap('^Add [0-9]+ to binder'); time.sleep(5); check(cards() == 0, 'the list is empty after saving')
 rows = sql("SELECT i.variantKey, SUM(l.qty) FROM items i JOIN lots l ON l.itemId = i.id WHERE i.cardId = 'sm1-18' GROUP BY i.variantKey ORDER BY 1"); print('SAVED', rows.split(), flush=True)
 pick('Bounsweet 18/149', '18/149'); time.sleep(4); check(cards() == 1, 'a card in the Binder can be scanned again in Singles', cards())
+# Lookup: prices without adding anything, one request a card, and a list that outlives the app
+def lookups(): return [x for x in fake_just.seen if x[0] == 'fake' and x[1] == '/v1/cards']
+def mode_to(name):
+    m = find('^Scan mode: '); y = (m[1] + m[3]) // 2; order = {'Singles': 0, 'Bulk': 1, 'Lookup': 2}; cur = next((d or a).split(': ')[1] for a, d, c, b in nodes() if (d or a).startswith('Scan mode: ')); row = [cur] + [k for k in order if k != cur]
+    sh('shell', f'input tap {(m[0] + m[2]) // 2} {y}; sleep 1; input tap {42 + (2 * row.index(name) + 1) * 996 // 6} {y}'); time.sleep(2)
+def rows_now(): r = sql('SELECT count(*), (SELECT count(*) FROM lots) FROM items'); own(); return r
+def give(p):
+    b = edit(); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1.5); type_(p); shot('lookup-typing'); back()
+stop(); start(); tap('^Scan$'); time.sleep(6)
+for _ in range(20):
+    ns = nodes(); words = [a or d for a, d, c, b in ns]
+    if 'Auto off' in words and 'By name' in words: break
+    b = next((b for a, d, c, b in ns if a == 'Auto on'), None); AUTO = b or AUTO; ask = any(w.startswith('Which one') for w in words)
+    sh('shell', ('input keyevent 4; sleep 0.6; ' if ask else '') + f'input tap {(AUTO[0] + AUTO[2]) // 2} {(AUTO[1] + AUTO[3]) // 2}'); time.sleep(1)
+mode_to('Lookup'); check(bool(said('^Scan mode: Lookup')), 'switches to Lookup'); shot('lookup-mode'); had = rows_now(); tray0 = cards()
+pick('Bounsweet 18/149', '18/149'); time.sleep(5); shot('lookup-no-key'); see('need a JustTCG key', 'works without a key'); tap('^Normal$'); see('^Market, any condition$', 'with the market price'); back(); time.sleep(1)
+settings_key(); paste(fake_just.KEY); see('^Key saved', 'key saved again')
+start(); tap('^Scan$'); time.sleep(5); check(bool(said('^Scan mode: Lookup')), 'the app opens in Lookup again'); n0 = len(lookups())
+for _ in range(20):
+    ns = nodes(); words = [a or d for a, d, c, b in ns]
+    if 'Auto off' in words and 'By name' in words: break
+    b = next((b for a, d, c, b in ns if a == 'Auto on'), None); AUTO = b or AUTO; ask = any(w.startswith('Which one') or w.startswith('I bought it') for w in words)
+    sh('shell', ('input keyevent 4; sleep 0.6; ' if ask else '') + f'input tap {(AUTO[0] + AUTO[2]) // 2} {(AUTO[1] + AUTO[3]) // 2}'); time.sleep(1)
+n0 = len(lookups()); pick('Bounsweet 18/149', '18/149'); time.sleep(6); see('^Pick the printing first', 'asks for the printing'); shot('lookup-open'); tap('^Normal$'); time.sleep(2)
+w = [d or a for a, d, c, b in nodes()]; check(all(x in w for x in ('Near Mint, $4.31', 'Lightly Played, $3.45', 'Moderately Played, $2.59', 'Heavily Played, $1.72', 'Damaged, $0.86')), 'all five prices at once', [x for x in w if '$' in x]); check(len(lookups()) == n0 + 1, 'for one lookup', lookups()[n0:])
+tap('^Lightly Played, '); time.sleep(1); give('3.00'); see('^87% of the LP price, [$]0[.]45 under$', 'compares the asking price'); shot('lookup-price'); tap('^Reverse Holo$'); see('no current LP price', 'says when a price ran out'); shot('lookup-old'); tap('^Normal$'); time.sleep(1); check(rows_now() == had, 'looking adds nothing', had)
+tap('^eBay sold$'); time.sleep(8); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(4); see('^Did you find a price', 'the eBay question comes on top'); shot('lookup-ebay'); tap('^Skip$'); see('^I bought it for [$]3[.]00$', 'and the panel is still there')
+tap('^Wishlist$'); see('^On wishlist$', 'saved to the wishlist'); back(); time.sleep(1)
+pick('Torracat 25/149', '25/149'); time.sleep(5); tap('^Reverse Holo$'); tap('^Near Mint, '); time.sleep(2); back(); time.sleep(1); see('^Looked at: [0-9]+ cards$', 'the list counts them')
+pick('Bounsweet 18/149', '18/149'); time.sleep(4); check(len([x for x in lookups()[n0:]]) == 2, 'seeing a card again uses no lookup', len(lookups()) - n0); back(); time.sleep(1)
+stop(); had2 = sql("SELECT length(value) FROM settings WHERE key='looked'"); own(); print('LIST SIZE', had2); start(); tap('^Scan$'); time.sleep(4); 
+for _ in range(6):
+    if find('^Looked at: ', 2): break
+    back(); tap('^Scan$', 5)
+tap('^Looked at: '); time.sleep(2); shot('looked-at'); w = [a or d for a, d, c, b in nodes()]; check('Asking $3.00' in w and '87%' in w and any(x.startswith('Clears in 24') for x in w), 'the list outlives the app', w[-30:])
+tap('^Bounsweet, '); time.sleep(3); see('^87% of the LP price', 'and opens with what was picked'); tap('^I bought it for'); time.sleep(4); r = sql("SELECT i.variantKey, i.condition, l.unitCost, l.currency, i.priceSource FROM items i JOIN lots l ON l.itemId=i.id WHERE i.cardId='sm1-18' AND i.condition='LP'"); own(); check(r.startswith('normal|LP|3.0|USD|'), 'I bought it adds the card with what was paid', r)
+stop(); sql("UPDATE settings SET value=replace(value, '\"at\":17', '\"at\":16') WHERE key='looked'"); print(sql("SELECT substr(value,1,300) FROM settings WHERE key='looked'")); own(); start(); time.sleep(3); g = sql("SELECT value FROM settings WHERE key='looked'"); own(); check(g == '[]', 'cards older than a day are deleted when the app opens', g[:80])
 # Moving pictures of the slides, with Android's animations on
 for k in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh('shell', 'settings', 'put', 'global', k, '1')
 start(); tap('^Settings$'); up(); up(); b = find('^Scan sound: on$', 6); shot('settings-scanning'); check(bool(b), 'the sound switch is in Settings'); start(); tap('^Binder$'); time.sleep(5); F, S = find('^Filter: All'), find('^Sort$'); mid = lambda b: f'{(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}'

@@ -5,7 +5,8 @@ KEY = 'tcg_testkey1234567890'; seen = []; used = [6]
 V = lambda c, p, price, **k: dict(condition=c, printing=p, language='English', price=price, lastUpdated=1798500000, priceStatus='current' if price else 'expired', lastKnownPrice=price or 1.25, **k)
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
-    def do_GET(self):
+    def do_POST(self): self.do_GET(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+    def do_GET(self, items=None):
         key = self.headers.get('x-api-key') or ''; u = urllib.parse.urlparse(self.path); q = dict(urllib.parse.parse_qsl(u.query))
         if key != KEY:
             r = urllib.request.Request('https://api.justtcg.com' + self.path, headers={'x-api-key': key, 'Accept': 'application/json', 'User-Agent': 'okhttp/4.12.0'})
@@ -16,7 +17,9 @@ class H(BaseHTTPRequestHandler):
         else:
             used[0] += 1; data = []; code = 200
             if u.path == '/v1/cards':
-                c = q.get('condition'); data = [dict(name='Test', tcgplayerId=q['tcgplayerId'], variants=[V(c, 'Normal', 4.31), V(c, 'Holofoil', 101.5), V(c, 'Reverse Holofoil', None if c == 'Lightly Played' else 2.2)])]
-            body = json.dumps(dict(data=data, _metadata=dict(apiPlan='Free', apiDailyRequestsRemaining=100 - used[0], apiRequestsRemaining=1000 - used[0]))).encode(); seen.append(('fake', u.path, q)); print('FAKE', u.path, q, flush=True)
+                only = q.get('condition'); all_ = {'Near Mint': 1, 'Lightly Played': .8, 'Moderately Played': .6, 'Heavily Played': .4, 'Damaged': .2}
+                ids = [i['tcgplayerId'] for i in items] if items is not None else [q['tcgplayerId']]
+                data = [dict(name='Test', tcgplayerId=i, variants=[v for c, m in all_.items() if only in (None, c) for v in (V(c, 'Normal', round(4.31 * m, 2)), V(c, 'Holofoil', round(101.5 * m, 2)), V(c, 'Reverse Holofoil', None if c == 'Lightly Played' else round(2.2 * m, 2)))]) for i in ids]
+            body = json.dumps(dict(data=data, _metadata=dict(apiPlan='Free', apiDailyRequestsRemaining=100 - used[0], apiRequestsRemaining=1000 - used[0]))).encode(); seen.append(('fake', u.path, q)); print('FAKE', u.path, q, items or '', flush=True)
         self.send_response(code); self.send_header('Content-Type', 'application/json'); self.end_headers(); self.wfile.write(body)
 def serve(): s = ThreadingHTTPServer(('0.0.0.0', 8099), H); threading.Thread(target=s.serve_forever, daemon=True).start()
