@@ -1,7 +1,7 @@
 You are helping me build PokéBinder, an Android app for tracking a Pokémon card collection. Read docs/PokeBinder-brief.md before answering questions about features, data or the roadmap.
 
 Hard rules
-- Free for every user, me included. No subscriptions, paid APIs, trial tiers or API keys.
+- Free for every user, me included. No subscriptions, paid APIs or trial tiers. No API key required; users can add their own.
 - No server. I can't run Proxmox, Tailscale or any other self-hosted backend. The app talks to TCGdex directly from the phone.
 - Never guess a card's printing, condition or price. Unknown stays unknown until I confirm it.
 - Never mix currencies in one total, and never infer currency from a card's language.
