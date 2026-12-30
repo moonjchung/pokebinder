@@ -5,6 +5,8 @@ import { summarize, type Portfolio } from './core/money';
 import { openAll } from './db/open';
 import * as B from './db/binder';
 import { Client } from './services/tcgdex';
+import type { Left } from './services/justtcg';
+import { dropKey, readKey, writeKey } from './services/secret';
 import type { Inspected } from './ui/Inspect';
 import { refreshAll, type Prefer, type RefreshReport } from './services/pricing';
 
@@ -38,6 +40,8 @@ type Store = {
   toast: string | null; say: (m: string) => void;
   adding: CatalogCard | null; setAdding: (c: CatalogCard | null) => void;
   inspecting: Inspected | null; setInspecting: (c: Inspected | null) => void;
+  /** The user's own JustTCG key, if they added one, and how many lookups it had left when last used. */
+  justKey: string | null; setJustKey: (k: string | null) => Promise<void>; justLeft: Left | null; setJustLeft: (l: Left | null) => void;
   checking: PendingCheck | null; startCheck: (p: Omit<PendingCheck, 'at'>, url: string) => Promise<void>; endCheck: () => void;
 };
 const Ctx = createContext<Store | null>(null);
@@ -58,7 +62,10 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
   const [adding, setAdding] = useState<CatalogCard | null>(null);
   const [inspecting, setInspecting] = useState<Inspected | null>(null);
   const [checking, setChecking] = useState<PendingCheck | null>(null);
+  const [justKey, putKey] = useState<string | null>(null); const [justLeft, setJustLeft] = useState<Left | null>(null);
   const waiting = useRef<PendingCheck | null>(null);
+  useEffect(() => { void readKey().then(putKey); }, []);
+  const setJustKey = useCallback(async (k: string | null) => { if (k) await writeKey(k); else await dropKey(); putKey(k); if (!k) setJustLeft(null); }, []);
   const [launching, setLaunching] = useState(true); const opened = useRef(Date.now());
   const client = useRef(new Client()).current;
   const busy = useRef(false);
@@ -135,6 +142,6 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
   const push = useCallback((r: Route) => setStack((s) => [...s, r]), []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const portfolio = useMemo(() => summarize(items, lots), [items, lots]);
-  const page = dbs ? <Ctx.Provider value={{ ...dbs, client, items, lots, portfolio, reload, tab, setTab, stack, push, pop, viewed, filter, setFilter, settings, set, refreshing, refresh, lastRefresh, launching, toast, say, adding, setAdding, inspecting, setInspecting, checking, startCheck, endCheck }}>{children}</Ctx.Provider> : null;
+  const page = dbs ? <Ctx.Provider value={{ ...dbs, client, items, lots, portfolio, reload, tab, setTab, stack, push, pop, viewed, filter, setFilter, settings, set, refreshing, refresh, lastRefresh, launching, toast, say, adding, setAdding, inspecting, setInspecting, checking, startCheck, endCheck, justKey, setJustKey, justLeft, setJustLeft }}>{children}</Ctx.Provider> : null;
   return <>{page}{cover({ error, ready: !!dbs, leaving: !!dbs && !launching, progress: refreshing, skip: () => setLaunching(false) })}</>;
 }

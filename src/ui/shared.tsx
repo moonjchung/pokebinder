@@ -13,7 +13,7 @@ import { Btn, C, CardImage, Chip, Chips, Dim, Field, H, Icon, IconBtn, Notice, R
 
 export const buzz = () => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); };
 export const cardNo = (c: { num: string; official: number | null }) => (c.official ? `${c.num}/${c.official}` : c.num);
-export const SOURCE: Record<string, string> = { tcgplayer: 'TCGplayer', cardmarket: 'Cardmarket', manual: 'Your price', 'checked-tcgplayer': 'You found this on TCGplayer', 'checked-ebay': 'You found this on eBay sold' };
+export const SOURCE: Record<string, string> = { tcgplayer: 'TCGplayer', cardmarket: 'Cardmarket', manual: 'Your price', 'checked-tcgplayer': 'You found this on TCGplayer', 'checked-ebay': 'You found this on eBay sold', 'checked-justtcg': 'JustTCG' };
 export const niceDate = (iso: string | null) => { if (!iso) return ''; const d = new Date(iso.length === 10 ? iso + 'T12:00:00' : iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
 export const openUrl = (url: string, fail: (m: string) => void) => Linking.openURL(url).catch(() => fail('No browser could open that link.'));
 

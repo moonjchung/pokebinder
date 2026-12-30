@@ -57,12 +57,17 @@ export function ebaySoldUrl(c: { name: string; nameEn?: string | null; setName: 
 }
 
 const TCG_PRINTING: Record<string, string> = { normal: 'Normal', holo: 'Holofoil', reverse: 'Reverse Holofoil' };
-/** The card's own TCGplayer page, set to its printing and condition. Falls back to a search when the product isn't known. */
-export function tcgplayerUrl(card: Pick<CatalogCard, 'name' | 'nameEn' | 'num' | 'official' | 'lang' | 'variants' | 'tp'>, variantKey: string, condition?: Condition | null) {
+/** TCGplayer's number for the product that holds one printing, or null when it isn't known. */
+export function productFor(card: Pick<CatalogCard, 'variants' | 'tp'>, variantKey: string): number | null {
   const own = card.variants.find((v) => v.key === variantKey);
   // An ordinary printing can share the page of another ordinary one. A special foil or stamp has a page of its own.
   const plain = own ? oddity(own) === 0 : /^(normal|holo|reverse)(\|{3}1st-edition)?$/.test(variantKey);
-  const tp = own?.tp ?? (plain ? card.variants.find((v) => v.tp && oddity(v) === 0)?.tp ?? card.tp : null);
+  return own?.tp ?? (plain ? card.variants.find((v) => v.tp && oddity(v) === 0)?.tp ?? card.tp : null);
+}
+
+/** The card's own TCGplayer page, set to its printing and condition. Falls back to a search when the product isn't known. */
+export function tcgplayerUrl(card: Pick<CatalogCard, 'name' | 'nameEn' | 'num' | 'official' | 'lang' | 'variants' | 'tp'>, variantKey: string, condition?: Condition | null) {
+  const tp = productFor(card, variantKey);
   const q = (o: Record<string, string | undefined | null>) => Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v!)}`).join('&');
   const filters = { Language: card.lang === 'ja' ? 'Japanese' : 'English', Printing: TCG_PRINTING[variantKey], Condition: condition && CONDITION_NAMES[condition] };
   if (tp) return `https://www.tcgplayer.com/product/${tp}?${q(filters)}`;

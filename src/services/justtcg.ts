@@ -1,0 +1,75 @@
+import { CONDITION_NAMES, type CatalogCard, type Condition } from '../core/types';
+import { GENERIC_VARIANTS, isFirstEdition, oddity } from '../core/variants';
+import { productFor } from './tcgdex';
+
+/** Prices by condition from JustTCG, looked up one card at a time with the user's own key. The app works fully without one. */
+const BASE = 'https://api.justtcg.com/v1';
+export type Left = { day: number; month: number };
+export type Found =
+  | { ok: true; amount: number; updated: string | null; left: Left | null }
+  | { ok: false; why: 'none' | 'unclear' | 'old'; last: number | null; left: Left | null };
+export class JustError extends Error { constructor(readonly kind: 'key' | 'limit' | 'offline' | 'other', message: string) { super(message); } }
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const left = (b: any): Left | null => { const m = b?._metadata; const d = num(m?.apiDailyRequestsRemaining), n = num(m?.apiRequestsRemaining); return d === null || n === null ? null : { day: d, month: n }; };
+
+async function ask(key: string, path: string, fetcher: typeof fetch): Promise<any> {
+  let res: Response; const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15_000);
+  try { res = await fetcher(BASE + path, { headers: { Accept: 'application/json', 'x-api-key': key }, signal: ctl.signal }); }
+  catch { throw new JustError('offline', 'Could not reach JustTCG. Check your connection.'); }
+  finally { clearTimeout(t); }
+  const body = await res.json().catch(() => null);
+  if (res.ok) return body;
+  if (res.status === 401 || res.status === 403) throw new JustError('key', 'JustTCG did not accept this key. Copy it again from your JustTCG dashboard.');
+  if (res.status === 429) throw new JustError('limit', /minute|rate/i.test(`${body?.code} ${body?.error}`) && !/daily|month/i.test(`${body?.code} ${body?.error}`) ? 'Too many lookups in a minute. Wait a moment and try again.' : 'You have used up your JustTCG lookups for now. They come back tomorrow or next month.');
+  throw new JustError('other', 'JustTCG had a problem. Try again later.');
+}
+
+/** A pasted key often brings spaces or line breaks along. Returns null when it can't be a key. */
+export const cleanKey = (s: string): string | null => { const k = s.replace(/\s+/g, ''); return /^[\x21-\x7e]{10,200}$/.test(k) ? k : null; };
+/** Throws when the key doesn't work. */
+export const testKey = async (key: string, fetcher: typeof fetch = (...a) => fetch(...a)) => left(await ask(key, '/games', fetcher));
+
+type Printing = { t: string; st?: string[] };
+/** The names JustTCG, like TCGplayer, can give to an ordinary printing. */
+const names = (v: Printing): string[] => {
+  const first = isFirstEdition(v);
+  if (v.t === 'normal') return first ? ['1st edition', '1st edition normal'] : ['normal', 'unlimited', 'unlimited normal'];
+  if (v.t === 'holo') return first ? ['1st edition holofoil'] : ['holofoil', 'unlimited holofoil'];
+  return v.t === 'reverse' && !first ? ['reverse holofoil'] : [];
+};
+
+/**
+ * Picks the price for exactly one printing and condition out of a JustTCG answer.
+ * Anything that could belong to more than one printing is reported as unclear, never guessed.
+ */
+export function pick(body: any, card: Pick<CatalogCard, 'variants' | 'tp' | 'lang'>, variantKey: string, condition: Condition): Found {
+  const l = left(body); const no = (why: 'none' | 'unclear' | 'old', last: number | null = null): Found => ({ ok: false, why, last, left: l });
+  const tp = productFor(card, variantKey); const own = card.variants.find((v) => v.key === variantKey) ?? GENERIC_VARIANTS.find((v) => v.key === variantKey);
+  if (!tp || !own) return no('none');
+  const cards = (Array.isArray(body?.data) ? body.data : []).filter((c: any) => String(c?.tcgplayerId ?? tp) === String(tp));
+  if (cards.length !== 1) return no(cards.length ? 'unclear' : 'none');
+  // Japanese cards have their own product, so only English ones need their language checked
+  const all = (Array.isArray(cards[0].variants) ? cards[0].variants : []).filter((v: any) => v?.condition === CONDITION_NAMES[condition] && (card.lang !== 'en' || !v.language || v.language === 'English'));
+  const called = (v: any) => String(v.printing ?? '').replace(/ - .*$/, '').trim().toLowerCase();
+  const others = card.variants.filter((v) => v.key !== variantKey && productFor(card, v.key) === tp);
+  let fit: any[];
+  if (oddity(own) === 0) {
+    const mine = names(own); if (others.some((o) => names(o).some((n) => mine.includes(n)))) return no('unclear');
+    fit = all.filter((v: any) => mine.includes(called(v)));
+  } else { if (others.length) return no('unclear'); fit = all; }
+  if (!fit.length) return no('none');
+  if (new Set(fit.map(called)).size > 1 || fit.length > 1) return no('unclear');
+  const v = fit[0]; const price = num(v.price);
+  if (price === null || price <= 0) return no(v.priceStatus === 'expired' ? 'old' : 'none', num(v.lastKnownPrice));
+  const at = num(v.lastUpdated);
+  return { ok: true, amount: price, updated: at ? new Date(at * 1000).toISOString() : null, left: l };
+}
+
+export async function conditionPrice(key: string, card: CatalogCard, variantKey: string, condition: Condition, fetcher: typeof fetch = (...a) => fetch(...a)): Promise<Found> {
+  const tp = productFor(card, variantKey);
+  if (!tp) return { ok: false, why: 'none', last: null, left: null };
+  // Prices that ran out are asked for too, to be able to say so
+  const q = { tcgplayerId: String(tp), condition: CONDITION_NAMES[condition], include_price_history: 'false', include_null_prices: 'true' };
+  return pick(await ask(key, `/cards?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`, fetcher), card, variantKey, condition);
+}

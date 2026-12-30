@@ -2,7 +2,7 @@
   "expo": {
     "name": "PokéBinder",
     "slug": "poke-binder",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -12,7 +12,7 @@
     ],
     "android": {
       "package": "app.pokebinder.local",
-      "versionCode": 16,
+      "versionCode": 17,
       "adaptiveIcon": {
         "backgroundColor": "#15112A",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -31,6 +31,14 @@
     "plugins": [
       "expo-asset",
       "expo-sqlite",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false,
+          "configureAndroidBackup": false
+        }
+      ],
+      "./plugins/keep-collection-in-backup.js",
       "expo-sharing",
       [
         "expo-camera",

@@ -1,6 +1,6 @@
 # PokéBinder
 
-A free Android app for tracking a Pokémon card collection. No account, ads, subscription, server or API key. The collection stays on the phone.
+A free Android app for tracking a Pokémon card collection. No account, ads, subscription or server, and no API key needed. The collection stays on the phone.
 
 ## Get the app on a phone
 
