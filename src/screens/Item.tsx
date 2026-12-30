@@ -14,7 +14,7 @@ import { InspectPicture } from '../ui/Inspect';
 import { CheckHistory, fillFromMarket, JustSheet } from '../ui/checks';
 import { PriceGraph } from '../ui/graph';
 import { foil, FoilEdge, useBar, useGlow } from '../ui/glass';
-import { tucks } from '../ui/dock';
+import { showDock, tucks } from '../ui/dock';
 import { glass, pill } from '../ui/theme';
 import { Pager } from '../ui/pager';
 import { reorder } from '../core/pager';
@@ -27,7 +27,7 @@ export function ItemScreen({ id, ids }: { id: number; ids?: number[] }) {
   // The order is fixed on opening, so a new price doesn't move a card somewhere else mid-swipe
   const [row, setRow] = useState(() => (ids?.includes(id) ? { ids, index: ids.indexOf(id), jump: 0 } : { ids: [id], index: 0, jump: 0 })); const [sure, setSure] = useState(false);
   const now = row.ids[row.index]; const i = st.items.find((x) => x.id === now); const many = row.ids.length > 1;
-  useEffect(() => { if (ids) viewed.current = now; }, [now]);
+  useEffect(() => { if (ids) viewed.current = now; showDock(); }, [now]);
   useEffect(() => {
     const alive = new Set(st.items.map((x) => x.id)); if (row.ids.every((x) => alive.has(x))) return;
     const next = reorder(row.ids, row.index, alive); if (next) setRow({ ...next, jump: row.jump + 1 }); else st.pop();

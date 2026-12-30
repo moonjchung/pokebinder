@@ -20,13 +20,13 @@ const rows = new Map<number, { key: string; slots: Slot[] }>(); const heard = ne
 let state: Tuck = { turn: 0, hidden: false }, dragged = false, held = false, typingHere = false;
 const tell = () => { version++; heard.forEach((f) => f()); };
 const useDockState = () => useSyncExternalStore((f) => { heard.add(f); return () => heard.delete(f); }, () => version);
-const show = () => { dragged = false; if (state.hidden) { state = { turn: 0, hidden: false }; tell(); } else state = { turn: 0, hidden: false }; };
+export const showDock = () => { dragged = false; if (state.hidden) { state = { turn: 0, hidden: false }; tell(); } else state = { turn: 0, hidden: false }; };
 
 /** Puts a page's buttons above the tabs for as long as the page is open. */
 export function useDock(slots: Slot[]) {
   const depth = useContext(Depth), key = useId();
   useEffect(() => { if (slots.length) rows.set(depth, { key, slots }); else if (rows.get(depth)?.key === key) rows.delete(depth); tell(); });
-  useEffect(() => { show(); return () => { if (rows.get(depth)?.key === key) { rows.delete(depth); show(); tell(); } }; }, [depth, key]);
+  useEffect(() => { showDock(); return () => { if (rows.get(depth)?.key === key) { rows.delete(depth); showDock(); tell(); } }; }, [depth, key]);
 }
 /** Hand these to a page's list, and the row tucks away while scrolling down. Only a finger counts, not a list that is put back in place. */
 export function onTuck(e: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -42,7 +42,7 @@ const FULL = BAR + ROW + 6;
 export function DockBar({ depth, gap, typing, lift, tabs }: { depth: number; gap: number; typing: boolean; lift: number; tabs: React.ReactNode }) {
   useDockState(); const { width } = useWindowDimensions(); const [reader, setReader] = useState(false);
   useEffect(() => { void AccessibilityInfo.isScreenReaderEnabled().then(setReader); const s = AccessibilityInfo.addEventListener('screenReaderChanged', setReader); return () => s.remove(); }, []);
-  useEffect(show, [depth]);
+  useEffect(showDock, [depth]);
   const row = rows.get(depth); const alone = typing && typingHere && !!row; const tucked = state.hidden && !reader && !typing; const open = !!row && !tucked;
   const h = alone ? ROW + 12 : open ? FULL : BAR;
   const size = useAnimatedStyle(() => ({ height: withTiming(h, EASE) }), [h]); const fade = useAnimatedStyle(() => ({ opacity: withTiming(open ? 1 : 0, { duration: 180 }) }), [open]);
