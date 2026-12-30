@@ -27,9 +27,10 @@ export function Frost({ target, shape, deep, still }: { target: Ref; shape: View
     <View style={[StyleSheet.absoluteFill, live ? frost : frostSolid, deep && live ? { backgroundColor: 'rgba(16,14,27,0.46)' } : null, shape]} /></View>;
 }
 
-export const BAR = 62;
-/** Room to leave at the bottom of a page so that its last line can scroll clear of the floating tab bar. */
-export function useBar() { const { bottom } = useSafeAreaInsets(); const gap = Math.max(bottom, 10) + 6; return { gap, room: gap + BAR + 18 }; }
+/** The tabs, and the row of buttons a page puts above them. */
+export const BAR = 62, ROW = 48, BAR_SIDE = 10;
+/** Room to leave at the bottom of a page so that its last line can scroll clear of the floating bar. */
+export function useBar(row = true) { const { bottom } = useSafeAreaInsets(); const gap = Math.max(bottom, 10) + 4; return { gap, room: gap + BAR + (row ? ROW + 6 : 0) + 18 }; }
 
 const light = (x: number, y: number, size: number, rgb: string, a: number) => `radial-gradient(circle ${Math.round(size)}px at ${x}% ${y}%, rgba(${rgb},${a}) 0%, rgba(${rgb},${(a * 0.45).toFixed(3)}) 45%, rgba(${rgb},0) 100%)`;
 /** The soft violet, pink and blue light behind pages that have no card of their own. */
@@ -40,7 +41,7 @@ export const Aura = React.memo(function Aura({ top = 0 }: { top?: number }) {
 });
 
 type Pic = { lang: Lang; serieId: string | null; setId: string; num: string };
-const Depth = createContext(0); const SetGlow = createContext<(depth: number, card: Pic | null) => void>(() => {});
+export const Depth = createContext(0); const SetGlow = createContext<(depth: number, card: Pic | null) => void>(() => {});
 export const PageDepth = Depth.Provider;
 /** Lights the page with this card's own picture. */
 export function useGlow(card: Pic | null | undefined) {
@@ -67,12 +68,12 @@ function Glow({ uri }: { uri: string }) {
 export const FoilEdge = () => <View pointerEvents="none" style={{ position: 'absolute', left: 22, right: 22, top: -1, height: 1.5, backgroundImage: 'linear-gradient(90deg, rgba(255,158,207,0) 0%, #FF9ECF 22%, #B9A4FF 50%, #7FE3F5 78%, rgba(127,227,245,0) 100%)' }} />;
 export const foil: ViewStyle = { backgroundColor: C.accent, backgroundImage: FOIL, borderColor: 'transparent' };
 
-/** A glass header that a list slides under. The list goes inside `children` and leaves `head` of room at its top. */
-export function UnderGlass({ title, right, head, setHead, bar, children }: { title: string; right?: React.ReactNode; head: number; setHead: (h: number) => void; bar?: React.ReactNode; children: React.ReactNode }) {
+/** A glass title that a list slides under. The page's buttons are at the bottom. The list goes inside `children` and leaves `head` of room at its top. */
+export function UnderGlass({ title, right, head, setHead, children }: { title: string; right?: React.ReactNode; head: number; setHead: (h: number) => void; children: React.ReactNode }) {
   const ins = useSafeAreaInsets(); const [target] = useState<Ref>(() => createRef());
   return <View style={{ flex: 1 }}>
     <BlurTargetView ref={target} style={{ flex: 1 }}><Aura top={ins.top} />{children}</BlurTargetView>
-    <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h && h !== head) setHead(h); }} style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingBottom: 14 }}>
+    <View onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h && h !== head) setHead(h); }} style={{ position: 'absolute', left: 0, right: 0, top: 0, paddingBottom: 6 }}>
       <View pointerEvents="none" style={{ position: 'absolute', left: -1, right: -1, top: -ins.top - 1, bottom: 0 }}><Frost target={target} shape={{ borderBottomLeftRadius: 26, borderBottomRightRadius: 26 }} /></View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingLeft: 16, paddingRight: 16, gap: 8 }}><Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, color: C.text, fontSize: 24, fontWeight: '700' }}>{title}</Text>{right}</View>{bar}</View></View>;
+      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 54, paddingLeft: 16, paddingRight: 16, gap: 8 }}><Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, color: C.text, fontSize: 24, fontWeight: '700' }}>{title}</Text>{right}</View></View></View>;
 }

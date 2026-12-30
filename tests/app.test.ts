@@ -16,6 +16,7 @@ import { isGeneralPrice, summarize, money, parseAmount } from '../src/core/money
 import { parseCsv, readImport, toCsv } from '../src/core/csv';
 import { Client, tcgplayerUrl } from '../src/services/tcgdex';
 import { freshSince, getLive, refreshAll, returnToMarket, checkNewSets } from '../src/services/pricing';
+import { spread, tuck } from '../src/core/dock';
 import * as J from '../src/services/justtcg';
 import { buildBackup, buildCsv, matchPrinting, planImport, readBackup, restoreBackup, runImport } from '../src/services/transfer';
 
@@ -489,4 +490,22 @@ test('justtcg: only the latest price is kept, and it stays out of backups and ex
   assert.deepEqual([(await B.getItem(db, id))!].map((i) => [i.price, i.priceSource]), [[5, 'checked-justtcg']]);
   const text = await buildBackup(db); assert.ok(!text.includes('justtcg')); const b = readBackup(text); assert.equal(b.items[0].price, null); assert.equal(b.items.length, 1); assert.equal(b.checks.length, 1);
   assert.ok(!(await buildCsv(db)).includes('justtcg')); const other = await fresh(); await restoreBackup(other, b); assert.equal((await B.listLots(other))[0].unitCost, 2);
+});
+
+test('bottom row: every button fits, choices fan out, and the picked one stays by the edge', () => {
+  const slots = (value: number) => [{ id: 'filter', w: 110, grow: true, options: [20, 60, 56, 49, 62], value }, { id: 'search', w: 48, icon: true, field: true }, { id: 'sort', w: 48, icon: true, options: [54, 40, 42, 24], value: 0 }, { id: 'grid', w: 48, icon: true }];
+  const inOrder = (b: { x: number; w: number }[], room: number) => { const s = [...b].sort((a, c) => a.x - c.x); s.forEach((o, i) => { if (i) assert.ok(o.x >= s[i - 1].x + s[i - 1].w + 4.99, `overlap ${i}`); }); assert.ok(s.at(-1)!.x + s.at(-1)!.w <= room + 0.01); };
+  for (const room of [328, 359, 379, 420]) {
+    const shut = spread(slots(0), room, null); inOrder(Object.values(shut.slots), room); assert.equal(shut.width, room); assert.ok(Object.values(shut.slots).every((s) => s.seen));
+    assert.deepEqual(shut.options.filter[0], shut.slots.filter); assert.ok(shut.options.filter.slice(1).every((o) => !o.seen));
+    const sort = spread(slots(0), room, 'sort'); assert.deepEqual(sort.slots.sort, { x: 0, w: 48, seen: true }); inOrder([sort.slots.sort, ...sort.options.sort], room); assert.ok(!sort.slots.search.seen && !sort.options.filter[0].seen);
+    const find = spread(slots(0), room, 'search'); assert.deepEqual(find.field.search, { x: 56, w: room - 56, seen: true });
+    const filter = spread(slots(2), room, 'filter'); assert.equal(filter.options.filter[2].x, 0); inOrder(filter.options.filter, filter.width); assert.ok(filter.options.filter.every((o) => o.seen));
+  }
+  assert.equal(spread(slots(0), 379, 'filter').width, 379); assert.ok(spread(slots(0).map((s) => ({ ...s, options: s.options?.map((n) => n * 1.3) })), 340, 'filter').width > 340);
+});
+test('bottom row: tucks away scrolling down, comes back scrolling up, and never on a short page', () => {
+  const run = (ys: number[], max = 3000) => ys.reduce((s, y) => tuck(s, y, max), { turn: 0, hidden: false }).hidden;
+  assert.equal(run([10, 20, 30]), false); assert.equal(run([20, 60, 120]), true); assert.equal(run([200, 400, 395, 390]), true); assert.equal(run([200, 400, 370]), false); assert.equal(run([200, 400, 370, 380, 390]), false); assert.equal(run([200, 400, 370, 420]), true);
+  assert.equal(run([200, 400, 20]), false); assert.equal(run([40, 80, 110], 110), false); assert.equal(run([2900, 3000, 3040, 3000]), true); assert.equal(run([200, -30]), false);
 });

@@ -9,6 +9,7 @@ import { cleanKey, testKey } from '../services/justtcg';
 import { useStore } from '../store';
 import { Btn, C, Chip, Chips, Confirm, Dim, Field, H, Notice, Sheet, T, Top } from '../ui/kit';
 import { CAN_BLUR, useBar } from '../ui/glass';
+import { tucks } from '../ui/dock';
 import { glass } from '../ui/theme';
 import { ConditionChips, niceDate, openUrl } from '../ui/shared';
 
@@ -30,10 +31,11 @@ export function Settings() {
   useEffect(() => { builtOn(st.catalog).then(setBuilt); }, []);
   const run = (k: string, f: () => Promise<void>) => async () => { setErr(null); setBusy(k); try { await f(); } catch (e: any) { setErr(e?.message ?? 'That did not work. Nothing was changed.'); } finally { setBusy(null); } };
   const Sec = ({ title, children }: { title: string; children: React.ReactNode }) => <View style={[glass, { gap: 12, marginHorizontal: 16, marginBottom: 14, borderRadius: 22, padding: 16 }]}><H>{title}</H>{children}</View>;
-  return <View style={{ flex: 1 }}><Top title="Settings" onBack={st.pop} /><ScrollView contentContainerStyle={{ paddingTop: 4, paddingBottom: room }}>
+  return <View style={{ flex: 1 }}><Top title="Settings" onBack={st.pop} /><ScrollView {...tucks} contentContainerStyle={{ paddingTop: 4, paddingBottom: room }}>
     {err ? <View style={{ padding: 16 }}><Notice tone={C.down}>{err}</Notice></View> : null}
     {Sec({ title: 'Prices', children: <><Dim>Use first</Dim><Chips><Chip label="TCGplayer (USD)" on={st.settings.prefer === 'tcgplayer'} onPress={() => st.set('prefer', 'tcgplayer')} /><Chip label="Cardmarket (EUR)" on={st.settings.prefer === 'cardmarket'} onPress={() => st.set('prefer', 'cardmarket')} /></Chips><Dim>If a card has no price there, the other one is used in its own currency. Takes effect at the next update.</Dim><Chips><Chip label={st.settings.auto ? 'Update when the app opens: on' : 'Update when the app opens: off'} on={st.settings.auto} onPress={() => st.set('auto', !st.settings.auto)} /></Chips><Dim>Every card is checked the first time you open the app each day. After that, cards checked in the last 12 hours are skipped. Update prices on Home checks every card.</Dim></> })}
     {Sec({ title: 'Condition prices', children: <JustKey /> })}
+    {Sec({ title: 'Scanning', children: <><Chips><Chip label={`Scan sound: ${st.settings.sound ? 'on' : 'off'}`} on={st.settings.sound} onPress={() => st.set('sound', !st.settings.sound)} /></Chips><Dim>Plays a shutter sound when a card is added.</Dim></> })}
     {Sec({ title: 'New cards start as', children: <ConditionChips value={st.settings.condition} onChange={(c) => st.set('condition', c)} /> })}
     {CAN_BLUR ? Sec({ title: 'Look', children: <><Chips><Chip label={st.settings.blur ? 'Live blur: on' : 'Live blur: off'} on={st.settings.blur} onPress={() => st.set('blur', !st.settings.blur)} /></Chips><Dim>Blurs what slides behind the glass. Turn it off if scrolling feels slow on this phone.</Dim></> }) : null}
     {Sec({ title: 'Move cards in or out', children: <><Btn icon="download-outline" label="Import a CSV" busy={busy === 'in'} onPress={run('in', async () => { const t = await pickText(); if (t) setPlan(await planImport(st.catalog, t)); })} /><Dim>Reads exports from this app and most others that list name, set, number and quantity. You see the result before anything is saved.</Dim><Btn icon="grid-outline" label="Export a CSV" disabled={!st.items.length} busy={busy === 'csv'} onPress={run('csv', async () => shareText(`pokebinder-${today()}.csv`, await buildCsv(st.user), 'text/csv'))} /></> })}

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Animated, AppState, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, AppState, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Asset } from 'expo-asset';
 import { useCameraPermissions } from 'expo-camera';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
@@ -15,7 +15,8 @@ import { addCopies } from '../db/binder';
 import { getCard, identify } from '../db/catalog';
 import { getLive, type LiveResult } from '../services/pricing';
 import { useStore } from '../store';
-import { Btn, C, CardImage, Chip, ChipRow, Chips, Confirm, Dim, Empty, Field, Flag, H, Icon, IconBtn, Notice, Row, Sheet, SwapChip, T, Top } from '../ui/kit';
+import { Btn, C, CardImage, Chip, ChipRow, Chips, Confirm, Dim, Empty, Field, FlagSwap, H, Icon, IconBtn, Notice, Row, Sheet, T, Top } from '../ui/kit';
+import { Slides } from '../ui/dock';
 import { useBar } from '../ui/glass';
 import { buzz, CardLine, cardNo, ConditionChips, CurrencyChips, PickCard, PrintingChips, printingsOf, Stepper } from '../ui/shared';
 
@@ -74,7 +75,7 @@ export function Scan() {
     void getLive(st.user, st.catalog, st.client, card.lang, card.id).catch(() => ({ live: null, fetchedAt: null, state: 'offline' as const })).then((live) => setTray((l) => l.map((e) => (sameCard(e.card, card) ? { ...e, live, key: e.auto ? onlyPrinting(e.card, live) : e.key } : e))));
   }, [cue, hide, settle, mode, st.user, st.catalog, st.client, st.settings.condition]);
   const undo = () => { if (!last) return; setTray((l) => takeBack(l, last.entry)); setRepeat(`Took back ${last.card.name}${last.qty > 1 ? `, ${last.qty - 1} left` : ''}`); setStatus(HINT); hide(); };
-  const swapMode = () => { const m = mode === 'bulk' ? 'singles' : 'bulk'; lastMode = m; setMode(m); hide(); setRepeat(m === 'bulk' ? 'Bulk: repeats are counted' : 'Singles: each card counts once'); };
+  const pickMode = (m: ScanMode) => { lastMode = m; setMode(m); hide(); setRepeat(m === 'bulk' ? 'Bulk: repeats are counted' : 'Singles: each card counts once'); };
   const swapLang = () => { const l = lang === 'ja' ? 'en' : 'ja'; setLang(l); st.set('lang', l); seen.current = { last: null, added: null }; decider.reset(); hits.current.list = []; setRepeat(l === 'ja' ? 'Scanning Japanese cards' : 'Scanning English cards'); };
 
   const card = useCallback(async (id: string) => { const k = lang + id; const c = cards.current.get(k) ?? (await getCard(st.catalog, lang, id)); if (c) cards.current.set(k, c); return c; }, [lang, st.catalog]);
@@ -116,10 +117,10 @@ export function Scan() {
     const res = now - lines.current.at < 4000 ? await identify(st.catalog, readClues(lines.current.list), lang) : null;
     if (res?.matches.length) setChoices(res.matches.map((m) => m.card)); else setStatus('No match yet. Avoid glare, or search by name.');
   };
-  const count = list.reduce((n, e) => n + e.qty, 0); const { room } = useBar();
+  const count = list.reduce((n, e) => n + e.qty, 0); const { room } = useBar(false); const { width } = useWindowDimensions();
 
   return <View style={{ flex: 1 }}>
-    <Top title="Scan" right={<IconBtn name={torch ? 'flash' : 'flash-off'} label={torch ? 'Light off' : 'Light on'} onPress={() => setTorch(!torch)} />} />
+    <Top title="Scan" />
     <View style={{ flex: 1 }}>
       {!perm ? null : !perm.granted ? <Empty title="Use the camera to scan" body="Cards are read on this phone. The video is never saved or sent anywhere."><Btn kind="main" label={perm.canAskAgain ? 'Allow camera' : 'Turn on Camera in phone settings'} disabled={!perm.canAskAgain} onPress={ask} /><Btn label="Search by name instead" onPress={() => setManual(true)} /></Empty>
         : !CardCamera ? <Empty title="Scanning needs the installed app" body="You can still find cards by name."><Btn label="Search by name" onPress={() => setManual(true)} /></Empty>
@@ -129,7 +130,10 @@ export function Scan() {
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: flash }]} />
     </View>
     <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: room - 6, gap: 10 }}>
-      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', justifyContent: 'space-between' }}><SwapChip say={lang === 'ja' ? 'Card language: Japanese. Switch to English' : 'Card language: English. Switch to Japanese'} onPress={swapLang}><Flag lang={lang} /></SwapChip><SwapChip say={mode === 'bulk' ? 'Scan mode: Bulk. Switch to Singles' : 'Scan mode: Singles. Switch to Bulk'} on={mode === 'bulk'} onPress={swapMode}>{mode === 'bulk' ? 'Bulk' : 'Singles'}</SwapChip><Chip tight label={auto ? 'Auto on' : 'Auto off'} on={auto} onPress={() => { setAuto(!auto); setStatus(HINT); }} /><Chip tight label={st.settings.sound ? 'Sound on' : 'Sound off'} on={st.settings.sound} onPress={() => st.set('sound', !st.settings.sound)} /></View>
+      <Slides room={width - 32} slots={[{ id: 'lang', w: 76, label: lang === 'ja' ? 'Card language: Japanese. Switch to English' : 'Card language: English. Switch to Japanese', onPress: swapLang, node: <FlagSwap lang={lang} /> },
+        { id: 'mode', label: 'Scan mode', grow: true, choice: { value: mode, options: [['singles', 'Singles'], ['bulk', 'Bulk']], pick: (m) => pickMode(m as ScanMode) } },
+        { id: 'auto', label: auto ? 'Auto on' : 'Auto off', text: true, on: auto, onPress: () => { setAuto(!auto); setStatus(HINT); } },
+        { id: 'light', icon: torch ? 'flash' : 'flash-off', label: torch ? 'Light off' : 'Light on', on: torch, onPress: () => setTorch(!torch) }]} />
       <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} icon="search" label="By name" onPress={() => setManual(true)} /><Btn style={{ flex: 1 }} icon="scan" label="Pick match" disabled={!perm?.granted || !ready} onPress={() => void pickNow()} /></View>
       {count ? <Btn kind="main" icon="albums" label={`Review ${count} ${count === 1 ? 'card' : 'cards'}`} onPress={() => setReview(true)} /> : null}
     </View>
