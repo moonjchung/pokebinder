@@ -2,6 +2,7 @@ import type { CatalogCard, Db, Lang, Quote } from '../core/types';
 import { bestQuote, parseLiveCard, quotesFor, type LiveCard } from '../core/prices';
 import { applyLive, addSet, getCard } from '../db/catalog';
 import { getSetting, listItems, listWishes, recordQuotes, replaceManualWithQuote, setSetting, snapshot } from '../db/binder';
+import { dailyDate, dailyFor } from './daily';
 import type { Client } from './tcgdex';
 
 export type Prefer = 'tcgplayer' | 'cardmarket';
@@ -10,17 +11,32 @@ export const freshSince = (now = new Date()) => Math.max(now.getTime() - 12 * 3_
 
 export type LiveResult = { live: LiveCard | null; fetchedAt: number | null; state: 'fresh' | 'saved' | 'missing' | 'offline' };
 
+const products = (card: CatalogCard | null, raw?: any) => [card?.tp, ...(card?.variants ?? []).map((v) => v.tp), Number(raw?.thirdParty?.tcgplayer) || null, ...(Array.isArray(raw?.variants_detailed) ? raw.variants_detailed : []).map((v: any) => Number(v?.thirdParty?.tcgplayer) || null)];
+/** A card priced from the phone alone, or null when the day's prices don't have it. */
+async function dailyLive(catalog: Db, card: CatalogCard): Promise<LiveCard | null> {
+  const day = await dailyFor(catalog, products(card)); if (!day) return null;
+  const live = parseLiveCard({ id: card.id, name: card.name, rarity: card.rarity }, card.variants, day, card.tp); return live.variants.some((v) => quotesFor(v.key, live).length) ? live : null;
+}
+/** For a page full of price tags: the day's prices when they have the card, without asking anyone. Otherwise like getLive. */
+export async function getTag(user: Db, catalog: Db, client: Client, lang: Lang, cardId: string, prefer: Prefer): Promise<LiveResult> {
+  const card = prefer === 'tcgplayer' ? await getCard(catalog, lang, cardId) : null; const live = card && (await dailyLive(catalog, card));
+  return live ? { live, fetchedAt: null, state: 'fresh' } : getLive(user, catalog, client, lang, cardId);
+}
+
 /** Prices for a card: from the phone if recent, otherwise from TCGdex, falling back to the saved copy when offline. */
 export async function getLive(user: Db, catalog: Db, client: Client, lang: Lang, cardId: string, force = false): Promise<LiveResult> {
-  const known = (await getCard(catalog, lang, cardId))?.variants ?? [];
+  const card = await getCard(catalog, lang, cardId); const known = card?.variants ?? [];
+  const read = async (raw: any) => parseLiveCard(raw, known, await dailyFor(catalog, products(card, raw)), card?.tp ?? null);
   const saved = await user.getFirstAsync<{ json: string; fetchedAt: number }>('SELECT json, fetchedAt FROM card_cache WHERE cardId=? AND lang=?', [cardId, lang]);
-  if (saved && !force && saved.fetchedAt >= freshSince()) return { live: parseLiveCard(JSON.parse(saved.json), known), fetchedAt: saved.fetchedAt, state: 'fresh' };
+  if (saved && !force && saved.fetchedAt >= freshSince()) return { live: await read(JSON.parse(saved.json)), fetchedAt: saved.fetchedAt, state: 'fresh' };
   let raw: any;
   try { raw = await client.card(lang, cardId); } catch {
-    return saved ? { live: parseLiveCard(JSON.parse(saved.json), known), fetchedAt: saved.fetchedAt, state: 'saved' } : { live: null, fetchedAt: null, state: 'offline' };
+    if (saved) return { live: await read(JSON.parse(saved.json)), fetchedAt: saved.fetchedAt, state: 'saved' };
+    // Without a connection, the day's prices on the phone still know most cards
+    const live = card && (await dailyLive(catalog, card)); return live ? { live, fetchedAt: Date.parse((await dailyDate(catalog))!), state: 'saved' } : { live: null, fetchedAt: null, state: 'offline' };
   }
   if (!raw) return { live: null, fetchedAt: null, state: 'missing' };
-  const live = parseLiveCard(raw, known);
+  const live = await read(raw);
   const slim = { id: raw.id, name: raw.name, rarity: raw.rarity, thirdParty: raw.thirdParty, pricing: raw.pricing, variants_detailed: raw.variants_detailed };
   const now = Date.now();
   await user.runAsync('INSERT INTO card_cache VALUES (?,?,?,?) ON CONFLICT DO UPDATE SET json=excluded.json, fetchedAt=excluded.fetchedAt', [cardId, lang, JSON.stringify(slim), now]);
@@ -47,7 +63,9 @@ export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: 
   const pricedWith = await getSetting(user, 'pricedWith');
   // Still set if the last update was cut off, when prices may be on the phone without having reached the binder
   const cutOff = (await getSetting(user, 'updating')) === '1';
-  if (!all && !cutOff && (pricedWith ?? prefer) === prefer) {
+  // New daily prices reach every card, also the ones TCGdex was already asked about today. That asks nobody again
+  const day = await dailyDate(catalog).catch(() => null); const newDay = !!day && day !== (await getSetting(user, 'pricedDay'));
+  if (!all && !cutOff && (pricedWith ?? prefer) === prefer && !newDay) {
     const recent = new Map((await user.getAllAsync<{ k: string; at: number }>("SELECT lang || ':' || cardId AS k, fetchedAt AS at FROM card_cache WHERE fetchedAt >= ?", [freshSince()])).map((c) => [c.k, c.at]));
     // A card also needs a look if it was never priced, or if newer prices were saved while looking at its details
     const behind = new Set(items.filter((i) => !i.grader && i.priceBasis !== 'manual' && (!i.priceCheckedAt || Date.parse(i.priceCheckedAt) < (recent.get(`${i.lang}:${i.cardId}`) ?? 0))).map((i) => `${i.lang}:${i.cardId}`));
@@ -94,7 +112,9 @@ export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: 
     }
   });
   await setSetting(user, 'updating', '');
-  if (!r.failed) await setSetting(user, 'pricedWith', prefer);
+  // The price graph gets the new prices too
+  if (newDay) for (const [k, res] of results) if (res.state === 'fresh' && res.live) { const c = todo.get(k)!; await recordQuotes(user, c, res.live.variants.flatMap((v) => quotesFor(v.key, res.live!).map((quote) => ({ variantKey: v.key, quote })))); }
+  if (!r.failed) { await setSetting(user, 'pricedWith', prefer); if (day) await setSetting(user, 'pricedDay', day); }
   await snapshot(user);
   return r;
 }

@@ -24,6 +24,7 @@ import { toVariants as asVariants } from '../src/core/variants';
 import { productFor as listingOf } from '../src/services/tcgdex';
 import listings from '../assets/listings.json';
 import { addListings } from '../src/db/listings';
+import * as D from '../src/services/daily'; import { getTag } from '../src/services/pricing';
 import { oneMatch, searchName, setSlug } from '../src/core/justname';
 import { buildBackup, buildCsv, matchPrinting, planImport, readBackup, restoreBackup, runImport } from '../src/services/transfer';
 
@@ -586,6 +587,44 @@ test('listing numbers: fill the gaps once, and never replace one', async () => {
   assert.equal(await tp('ex11-1'), 83775); assert.equal(await tp('ex13-24'), 1); assert.equal(await tp('ex16-20'), same); assert.equal(await count(), before + n + 1); assert.equal(await addListings(db), 0);
   for (const l of [listings.en, listings.ja]) assert.equal(new Set(Object.values(l)).size, Object.values(l).length);
   const bee = (await C.getCard(db, 'en', 'ex11-1'))!; assert.deepEqual(J.productsOf(bee), [83775]); const b = jb('83775', [jv('Near Mint', 'Holofoil', 45), jv('Near Mint', 'Reverse Holofoil', 80)]); assert.deepEqual(['holo', 'holo|||set-logo'].map((k) => (J.pick(b, bee, k, 'NM') as any).amount), [45, 80]);
+});
+const dayFile = (p: Record<string, any>, at = '2026-12-30T20:05:56Z', fill = 30_000) => JSON.stringify({ v: 1, at, p: { ...Object.fromEntries(Array.from({ length: fill }, (_, i) => [String(9_000_000 + i), { Normal: 100 }])), ...p } });
+const dayNet = (files: { date?: string; body?: string }, log: string[] = []) => (async (u: any) => { log.push(String(u).split('/').pop()!); const b = String(u).endsWith('date.txt') ? files.date : files.body; if (b === undefined) throw new TypeError('offline'); return new Response(b, { status: 200 }); }) as any;
+const FLAAFFY = { '85487': { Normal: 1219, 'Reverse Holofoil': 3679 } };
+test('daily prices: downloaded once a day, all or nothing', async () => {
+  const db = await catalog(); await D.openDaily(db); const at = '2026-12-30T20:05:56Z', t0 = Date.parse('2026-12-31T12:00:00Z'), H = 3_600_000; let log: string[] = [];
+  assert.equal(await D.dailyFor(db, [85487]), null); await assert.rejects(D.updateDaily(db, dayNet({}), t0));
+  assert.equal(await D.updateDaily(db, dayNet({ date: at, body: dayFile(FLAAFFY) }, log), t0), true); assert.deepEqual(log, ['date.txt', 'prices.json']); assert.equal(await D.dailyDate(db), at); assert.deepEqual((await D.dailyFor(db, [85487, null, 5]))!.of.get(85487), FLAAFFY['85487']);
+  log = []; assert.equal(await D.updateDaily(db, dayNet({ date: at, body: '' }, log), t0 + H / 2), false); assert.deepEqual(log, []); assert.equal(await D.updateDaily(db, dayNet({ date: at, body: '' }, log), t0 + 2 * H), false); assert.deepEqual(log, ['date.txt']);
+  const next = '2026-12-31T20:05:56Z', full = dayFile({ '85487': { Normal: 1300 } }, next);
+  for (const body of [full.slice(0, 200_000), dayFile({}, next, 10), '<html>', '{"v":2}', undefined]) { await assert.rejects(D.updateDaily(db, dayNet({ date: next, body }), t0 + 9 * H)); assert.equal((await D.dailyFor(db, [85487]))!.of.get(85487)!.Normal, 1219); assert.equal(await D.dailyDate(db), at); }
+  assert.equal(await D.updateDaily(db, dayNet({ date: next, body: dayFile(FLAAFFY) }), t0 + 9 * H), false); assert.equal(await D.updateDaily(db, dayNet({ date: next, body: full }), t0 + 9 * H), true); assert.equal((await D.dailyFor(db, [85487]))!.of.get(85487)!.Normal, 1300);
+});
+test('daily prices: dollars where TCGdex only has euros, for the right printing', async () => {
+  const day = { at: '2026-12-30T20:05:56Z', of: new Map(Object.entries(FLAAFFY).map(([k, v]) => [Number(k), v as any])) }; const vs = [{ t: 'normal', tp: 85487, cm: 277235 }, { t: 'normal', st: ['set-logo'] }, { t: 'reverse', tp: 85487, cm: 277235 }];
+  const raw = (tcg: any, ids = true) => ({ id: 'ex15-30', name: 'Flaaffy δ', pricing: { tcgplayer: tcg, cardmarket: eur({ trend: 2.39 }) }, thirdParty: ids ? { tcgplayer: 85487, cardmarket: 277235 } : undefined, variants_detailed: vs.map((v) => ({ type: v.t, stamp: v.st, variantId: 'a', thirdParty: ids ? { tcgplayer: v.tp, cardmarket: v.cm } : undefined, pricing: ids && v.tp ? { tcgplayer: tcg, cardmarket: eur({ trend: 2.39 }) } : undefined })) });
+  const best = (live: any, k: string) => { const q = bestQuote(quotesFor(k, live), 'tcgplayer'); return q && [q.amount, q.currency]; };
+  assert.deepEqual(best(parseLiveCard(raw(null), vs), 'normal'), [2.39, 'EUR']);
+  for (const ids of [true, false]) { const l = parseLiveCard(raw(null, ids), vs, day); assert.deepEqual(['normal', 'reverse', 'normal|||set-logo'].map((k) => best(l, k)), [[12.19, 'USD'], [36.79, 'USD'], [36.79, 'USD']]); assert.equal(l.variants.length, 3); }
+  // The newer of the two wins, and gaps are filled either way
+  const old = { ...usd({ normal: 9 }), updated: '2026-12-26T20:00:00.000Z' }, newer = { ...usd({ normal: 9 }), updated: '2026-12-31T20:00:00.000Z' };
+  assert.deepEqual(best(parseLiveCard(raw(old), vs, day), 'normal'), [12.19, 'USD']); assert.deepEqual(best(parseLiveCard(raw(newer), vs, day), 'normal'), [9, 'USD']); assert.deepEqual(best(parseLiveCard(raw(newer), vs, day), 'reverse'), [36.79, 'USD']);
+  // A set where the card itself has the number, and one with a stamp that is not a reverse holo
+  const bee = parseLiveCard({ id: 'ex11-1', name: 'x' }, [{ t: 'holo' }, { t: 'holo', st: ['set-logo'] }], { at: day.at, of: new Map([[83775, { Holofoil: 5176, 'Reverse Holofoil': 8196 }]]) }, 83775); assert.deepEqual([bee.variants.length, best(bee, 'holo'), best(bee, 'holo|||set-logo')], [2, [51.76, 'USD'], [81.96, 'USD']]);
+  const promo = parseLiveCard({ id: 'sv08.5-1', name: 'x' }, [{ t: 'holo', tp: 7 }, { t: 'holo', st: ['set-logo'] }], { at: day.at, of: new Map([[7, { Holofoil: 100 }]]) }); assert.equal(best(promo, 'holo|||set-logo'), null);
+  const ja = parseLiveCard({ id: 'E1-20', name: 'x' }, [{ t: 'normal', st: ['1st edition'] }, { t: 'normal', sub: 'unlimited' }], { at: day.at, of: new Map([[7, { '1st Edition': 300, Unlimited: 100 }]]) }, 7); assert.deepEqual(ja.variants.map((v) => [v.key, best(ja, v.key)]), [['normal|||1st edition', [3, 'USD']], ['normal|unlimited', [1, 'USD']]]);
+  const both = parseLiveCard({ id: 'base1-4', name: 'x' }, [{ t: 'reverse', tp: 7 }, { t: 'reverse', f: 'pokeball', tp: 7 }], { at: day.at, of: new Map([[7, { 'Reverse Holofoil': 100 }]]) }); assert.equal(best(both, 'reverse||||pokeball'), null);
+});
+test('daily prices: reach the binder the same day, leave typed prices alone, and work offline', async () => {
+  const cat = await catalog(); await D.openDaily(cat); const user = await fresh(); const log: string[] = []; const euro = { id: 'ex15-30', name: 'Flaaffy δ', thirdParty: { cardmarket: 277235 }, pricing: { cardmarket: eur({ trend: 2.39 }) } };
+  const client = new Client(fakeFetch({ 'ex15-30': euro }, log), 0, 4, 1000, 1); const card = (await C.getCard(cat, 'en', 'ex15-30'))!; const line = (condition: any) => ({ card, variantKey: 'normal', variantLabel: 'Normal', condition, qty: 1, unitCost: null, costCurrency: 'USD', quote: null });
+  await B.addCopies(user, [line('NM'), line('LP')] as any); const items = await B.listItems(user); const typed = items.find((i) => i.condition === 'LP')!;
+  await B.saveCheck(user, { cardId: 'ex15-30', lang: 'en', variantKey: 'normal', condition: 'LP', grader: '', grade: '' }, { source: 'ebay', amount: 7, currency: 'USD', use: true });
+  const now = async () => (await B.listItems(user)).map((i) => [i.condition, i.price, i.currency]).sort(); await refreshAll(user, cat, client, 'tcgplayer', undefined, false); assert.deepEqual(await now(), [['LP', 7, 'USD'], ['NM', 2.39, 'EUR']]); const asked = log.length;
+  await D.updateDaily(cat, dayNet({ date: '2026-12-30T20:05:56Z', body: dayFile(FLAAFFY) })); await refreshAll(user, cat, client, 'tcgplayer', undefined, false); assert.deepEqual(await now(), [['LP', 7, 'USD'], ['NM', 12.19, 'USD']]); assert.equal(log.length, asked, 'TCGdex is not asked again'); assert.ok(typed);
+  assert.deepEqual((await B.priceHistory(user, 'ex15-30', 'en', 'normal', 'tcgplayer')).map((h) => h.amount), [12.19]); await refreshAll(user, cat, client, 'cardmarket', undefined, true); assert.deepEqual((await now())[1], ['NM', 2.39, 'EUR']);
+  const down = new Client(fakeFetch({ 'ex15-31': 'down', 'ex15-30': 'down' }), 0, 4, 1000, 1), empty = await fresh(); const off = await getLive(empty, cat, down, 'en', 'ex15-30'); assert.equal(off.state, 'saved'); assert.equal(off.fetchedAt, Date.parse('2026-12-30T20:05:56Z')); assert.equal(quotesFor('normal', off.live!)[0].amount, 12.19); assert.equal((await getLive(empty, cat, down, 'en', 'ex15-31')).state, 'offline');
+  const tag = await getTag(empty, cat, down, 'en', 'ex15-30', 'tcgplayer'); assert.equal(tag.state, 'fresh'); assert.equal(cheapest(tag.live!, 'tcgplayer')!.amount, 12.19); assert.equal((await getTag(empty, cat, down, 'en', 'ex15-30', 'cardmarket')).state, 'saved');
 });
 test('looked at: stays out of backups', async () => {
   const db = await fresh(); await B.setSetting(db, 'looked', JSON.stringify([seenCard('a', 1)])); await B.setSetting(db, 'offer', '80'); const t = await buildBackup(db); assert.ok(!t.includes('looked')); assert.ok(t.includes('offer'));

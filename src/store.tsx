@@ -9,6 +9,7 @@ import { openLooked } from './ui/looked';
 import type { Left } from './services/justtcg';
 import { dropKey, readKey, writeKey } from './services/secret';
 import type { Inspected } from './ui/Inspect';
+import { updateDaily } from './services/daily';
 import { refreshAll, type Prefer, type RefreshReport } from './services/pricing';
 
 export type Tab = 'home' | 'scan' | 'browse' | 'binder';
@@ -122,6 +123,7 @@ export function StoreProvider({ children, cover }: { children: React.ReactNode; 
     if (!dbs || busy.current) return null;
     busy.current = true; setRefreshing({ done: 0, total: 0 }); let shown = 0;
     try {
+      await updateDaily(dbs.catalog).catch(() => {});
       const r = await refreshAll(dbs.user, dbs.catalog, client, settings.prefer, (done, total) => { const now = Date.now(); if (done < total && now - shown < 100) return; shown = now; setRefreshing({ done, total }); }, all, onLost);
       if (r.fetched) { const now = new Date().toISOString(); setLastRefresh(now); await B.setSetting(dbs.user, 'lastRefresh', now); }
       await load(dbs.user);

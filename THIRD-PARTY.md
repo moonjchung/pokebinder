@@ -15,3 +15,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 # Listing numbers
 
 assets/listings.json holds only product numbers, matched by scripts/find-listings.ts to the cards above. The product list came from TCGplayer's catalog as republished by https://tcgcsv.com and https://github.com/jordankmiller/tcgledgr-prices. No prices, names or pictures were taken from it, and the app never contacts either.
+
+# Daily dollar prices
+
+The `prices` branch holds one file of TCGplayer market prices, made every night by .github/workflows/daily-prices.yml from https://tcgcsv.com, a free daily copy. Thank you to TCGCSV. The app downloads that file and never contacts TCGCSV itself.

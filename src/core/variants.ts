@@ -38,10 +38,12 @@ export type Foil = 'holo' | 'reverse' | null;
 /** Which parts of a printing shine. An unknown printing gets none, because that would be a guess. */
 export const foilOf = (key: string): Foil => { const t = key.split('|')[0]; return t === 'holo' || t === 'reverse' ? t : null; };
 
-export const isFirstEdition = (v: RawVariant) => (v.st ?? []).some((s) => s.toLowerCase() === '1st-edition');
+/** TCGdex writes this one with a space on some Japanese cards. Saved keys keep whatever spelling they had. */
+const first = (s: string) => /^1st[- ]edition$/i.test(s);
+export const isFirstEdition = (v: RawVariant) => (v.st ?? []).some(first);
 /** How many unusual traits a printing has. 0 is the ordinary version. */
 export const oddity = (v: RawVariant) =>
-  (v.f ? 1 : 0) + (v.size && v.size !== 'standard' ? 1 : 0) + (v.sub && v.sub !== 'unlimited' ? 1 : 0) + (v.st ?? []).filter((s) => s.toLowerCase() !== '1st-edition').length;
+  (v.f ? 1 : 0) + (v.size && v.size !== 'standard' ? 1 : 0) + (v.sub && v.sub !== 'unlimited' ? 1 : 0) + (v.st ?? []).filter((s) => !first(s)).length;
 
 /** Team Rocket Returns to Power Keepers: every reverse holo carries the set's logo, and the catalog lists some of them as normal or holo with a stamp. */
 const LOGO_REVERSES = /^ex(7|8|9|1[0-6])$/;
