@@ -2,6 +2,7 @@
 # The data comes from https://tcgcsv.com, a free daily copy. It asks for one sync a day, a pause between requests, a named
 # User-Agent, and no requests from people's phones. So this runs once a night and every phone downloads the result.
 import json, sys, time, urllib.error, urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 BASE = 'https://tcgcsv.com'; AGENT = 'PokeBinder-DailyPrices/1.0 (+https://github.com/moonjchung/pokebinder)'
 CATEGORIES = (3, 85)  # Pokémon, Pokémon Japan
@@ -16,7 +17,8 @@ def get(url, tries=4):
             time.sleep(5 * (i + 1))
 
 def main(out, before):
-    at = get(f'{BASE}/last-updated.txt').decode().strip(); print('TCGCSV updated', at, '| published', before or 'nothing')
+    # Written the way every phone can read it
+    at = datetime.strptime(get(f'{BASE}/last-updated.txt').decode().strip().replace('Z', '+0000'), '%Y-%m-%dT%H:%M:%S%z').astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'); print('TCGCSV updated', at, '| published', before or 'nothing')
     if at == before: return print('Nothing new')
     prices, sets, failed = {}, 0, []
     for cat in CATEGORIES:
