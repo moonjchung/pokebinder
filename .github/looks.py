@@ -36,7 +36,7 @@ API = int(sh('shell', 'getprop', 'ro.build.version.sdk') or 0); T = date.today()
 boot(); sh('logcat', '-c')
 sh('uninstall', APP); old = sh('install', 'old.apk'); print('OLD', old.strip()[-200:], version(), flush=True); upgraded = 'Success' in old
 # The published version is built for real phones and can't run here, so this only proves Android accepts the update over it
-r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.2.0', version(), r.strip()[-120:])
+r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.3.0', version(), r.strip()[-120:])
 sh('shell', 'pm', 'grant', APP, 'android.permission.CAMERA'); start(); see('Start your binder', 'opens', 90); shot('empty')
 sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip(); stop()
 S = [('sv03-223', 'Obsidian Flames', 'Charizard ex', '223', 197, 'sv03', 'sv', 'holo', 'Holo', 'NM', '', '', 118.4, 'market', 96), ('sm1-25', 'Sun and Moon', 'Torracat', '25', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'LP', '', '', 1.1, 'manual', None), ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 5.64, 'market', 4.5),
@@ -53,7 +53,7 @@ sql("INSERT INTO checks (cardId,lang,variantKey,condition,grader,grade,source,am
 sql("""INSERT OR REPLACE INTO settings VALUES ('settings','{"auto":false}')"""); own()
 before = sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items'); own()
 r = sh('install', '-r', NEW)
-check(any(v == '1.3.0' for v, _ in version()) and any(c == '20' for _, c in version()), 'shows as 1.3.0', version())
+check(any(v == '1.3.1' for v, _ in version()) and any(c == '21' for _, c in version()), 'shows as 1.3.1', version())
 stop(); sh('shell', 'screenrecord --time-limit 7 /sdcard/l.mp4 & sleep 1; am start -n ' + APP + '/.MainActivity; wait'); sh('pull', '/sdcard/l.mp4', 'smoke/launch.mp4'); time.sleep(4)
 check(sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items') == before, 'every card, purchase and price is still there', before); own()
 start(); see('^Update prices$', 'Home'); time.sleep(3); shot('home'); up(); shot('home-down')
@@ -181,6 +181,15 @@ start(); tap('^Browse$'); time.sleep(3); b = edit(); sh('shell', 'input', 'tap',
 check('Near Mint, $4.31' in w and 'Damaged, $0.86' in w and "They're asking" not in w, 'the panel shows every condition, without a seller'); check(len(lookups()) == n1 + 1, 'one lookup', len(lookups()) - n1); tap('^Lightly Played, '); time.sleep(1); see('^TCGplayer$', 'the market price beside it'); shot('browse-panel-lp')
 back(); time.sleep(1); tap('^Prices for Bounsweet 18'); time.sleep(4); check(len(lookups()) == n1 + 1, 'opening it again uses none'); tap('^Reverse Holo$'); tap('^Moderately Played, '); tap('^Add to binder$'); time.sleep(3); shot('browse-add'); had = rows_now(); tap('^Add to binder$'); time.sleep(4); r = sql("SELECT count(*) FROM items WHERE cardId='sm1-18' AND variantKey='reverse' AND condition='MP'"); own(); check(r == '1', 'adds what was picked on the panel', r)
 g = sql("SELECT value FROM settings WHERE key='looked'"); own(); check('"quiet":true' in g, 'kept for the day'); start(); tap('^Scan$'); time.sleep(4); auto_off(); check(not find('^Looked at', 2), 'but not on the Lookup list')
+# Cards without a listing number are searched for by name, number and set. Logo-stamped reverse holos get the reverse holo price
+def browse_to(parts, tag):
+    start(); tap('^Browse$'); time.sleep(3); b = edit(); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); [type_(p) for p in parts]; time.sleep(4); n = len(lookups()); tap(tag); time.sleep(7); return n
+def panel(): return [d or a for a, d, c, b in nodes()]
+n = browse_to(('Beed', 'rill', ' 1/', '113'), '^Prices for Beedrill . 1'); tap('^Holo$'); time.sleep(2); shot('delta-holo'); w = panel(); check('Near Mint, $101.50' in w and 'Damaged, $20.30' in w, 'a delta card is found and priced', [x for x in w if '$' in x]); check(len(lookups()) == n + 1, 'with one lookup', lookups()[n:])
+tap('^Set Logo Holo$'); time.sleep(2); shot('delta-stamped'); w = panel(); check('Near Mint, $2.20' in w, 'and its stamped version gets the reverse holo price', [x for x in w if '$' in x]); back(); time.sleep(1); tap('^Prices for Beedrill . 1'); time.sleep(4); check(len(lookups()) == n + 1, 'opening it again uses none')
+n = browse_to(('Mew', 'two', ' 24/', '110'), '^Prices for Mewtwo . 24'); tap('^Normal$'); time.sleep(2); w = panel(); check('Near Mint, $4.31' in w and len(lookups()) == n + 2, 'a set with another name there takes two lookups', lookups()[n:]); shot('delta-second')
+n = browse_to(('Drag', 'onite', ' 3/', '113'), '^Prices for Dragonite . 3'); w = panel(); check(len(lookups()) == n + 1 and any('no card that matches this name, number and set exactly' in x for x in w), 'two cards that could fit are never guessed between', w[-8:]); shot('delta-unsure')
+n = browse_to(('Oma', 'star', ' 20/', '108'), '^Prices for Omastar 20'); tap('^Set Logo Normal$'); time.sleep(2); shot('stamped'); w = panel(); check('Near Mint, $2.20' in w and len(lookups()) == n + 1, 'a logo-stamped card gets the reverse holo price', [x for x in w if '$' in x])
 # Moving pictures of the slides, with Android's animations on
 for k in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh('shell', 'settings', 'put', 'global', k, '1')
 start(); tap('^Settings$'); up(); up(); b = find('^Scan sound: on$', 6); shot('settings-scanning'); check(bool(b), 'the sound switch is in Settings'); start(); tap('^Binder$'); time.sleep(5); F, S = find('^Filter: All'), find('^Sort$'); mid = lambda b: f'{(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}'

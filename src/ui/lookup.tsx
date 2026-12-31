@@ -5,7 +5,7 @@ import { money, parseAmount } from '../core/money';
 import { bestQuote, quotesFor } from '../core/prices';
 import { CONDITION_NAMES, type CatalogCard, type CheckSource, type Condition } from '../core/types';
 import { addCopies, addWish, listWishes } from '../db/binder';
-import { allPrices, pick, productsOf } from '../services/justtcg';
+import { allPrices, canSearch, pick, productsOf, searchPrices } from '../services/justtcg';
 import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
 import { foil } from './glass';
@@ -27,12 +27,13 @@ export function LookupSheet({ card, from = null, browse, onClose }: { card: Cata
   useEffect(() => {
     if (body || !st.justKey || asked.current === turn) return;
     let ids = productsOf(card); if (!ids.length) { if (!res) return; ids = productsOf(full); }
-    if (!ids.length) return setNone(true);
+    if (!ids.length && !canSearch(card)) return setNone(true);
     asked.current = turn; setErr(null);
     // The answer is kept even if the panel is closed first, because the lookup is already used up
-    allPrices(st.justKey, ids).then((a) => { note(card, { body: a.body, at: Date.now() }); st.setJustLeft(a.left); setBody(a.body); }).catch((e) => setErr(e?.message ?? 'The prices could not be loaded.'));
+    (ids.length ? allPrices(st.justKey, ids) : searchPrices(st.justKey, card)).then((a) => { note(card, { body: a.body, at: Date.now() }); st.setJustLeft(a.left); setBody(a.body); }).catch((e) => setErr(e?.message ?? 'The prices could not be loaded.'));
   }, [body, st.justKey, res, turn]);
 
+  const lost = !!body && (body as { found?: string | null }).found === null;
   const found = (c: Condition) => (body && vk ? pick(body, full, vk, c) : null);
   const now = cond ? found(cond) : null; const market = vk && live ? bestQuote(quotesFor(vk, live), st.settings.prefer) : null;
   const exact = now?.ok ? { amount: now.amount, currency: 'USD' } : null; const price = exact ?? (market ? { amount: market.amount, currency: market.currency } : null);
@@ -51,7 +52,7 @@ export function LookupSheet({ card, from = null, browse, onClose }: { card: Cata
   const visit = (source: CheckSource, url: string) => st.startCheck({ source, cardId: card.id, lang: card.lang, name: card.name, printings: options.map((o) => ({ key: o.key, label: o.label })), variantKey: vk, condition: cond, grader: '', grade: '' }, url);
 
   const waiting = !!st.justKey && !body && !err && !none;
-  const hint = !vk ? 'Pick the printing first.' : !cond ? (browse ? (waiting ? 'Asking JustTCG…' : null) : 'Tap the condition the seller says it is.') : waiting ? 'Asking JustTCG…'
+  const hint = !vk ? 'Pick the printing first.' : !cond ? (browse ? (waiting ? 'Asking JustTCG…' : null) : 'Tap the condition the seller says it is.') : waiting ? 'Asking JustTCG…' : lost ? null
     : now && !now.ok ? (now.why === 'unclear' ? `JustTCG has more than one ${cond} price that could fit, so none is shown.` : now.why === 'old' ? `JustTCG has no current ${cond} price.${now.last ? ` The last one was ${money(now.last, 'USD')}.` : ''}` : `JustTCG has no ${cond} price for this printing.`) : null;
   const verdict = !vs ? null : vs.gap === 0 ? `Same as the ${name} price` : `${vs.pct}% of the ${name} price, ${money(Math.abs(vs.gap), 'USD')} ${vs.gap < 0 ? 'under' : 'over'}`;
   return <Sheet title={card.name} onClose={onClose} footer={browse ? <Btn kind="main" icon="add" label="Add to binder" onPress={() => { onClose(); st.setAdding({ ...card, picked: { key: vk, condition: cond } }); }} /> : <Btn kind="main" label={want ? `I bought it for ${money(want, 'USD')}` : 'I bought it'} disabled={!v || !cond} busy={busy} onPress={buy} />}>
@@ -68,7 +69,7 @@ export function LookupSheet({ card, from = null, browse, onClose }: { card: Cata
     {hint ? <Dim>{hint}</Dim> : null}
     {err ? <Notice tone={C.down}>{err}</Notice> : null}{err && !body && st.justKey ? <Btn icon="refresh" label="Try again" onPress={() => { setErr(null); setTurn(turn + 1); }} /> : null}
     <View style={{ flexDirection: 'row', gap: 8 }}><Btn style={x.small} label={wished ? 'On wishlist' : 'Wishlist'} disabled={!v || wished} onPress={wish} /><Btn style={x.small} label="eBay sold" onPress={() => visit('ebay', ebaySoldUrl({ ...card, variantLabel: v?.label, conditionName: cond ? CONDITION_NAMES[cond] : undefined }))} /><Btn style={x.small} label="TCGplayer" disabled={!v} onPress={() => visit('tcgplayer', tcgplayerUrl(full, vk!, cond))} /></View>
-    <Dim style={{ textAlign: 'center' }}>{!st.justKey ? 'Prices by condition need a JustTCG key, in Settings.' : none ? "JustTCG can't be asked about this card, because its listing isn't known." : `${now?.ok && now.updated ? `JustTCG, updated ${niceDate(now.updated)}. ` : ''}${st.justLeft ? `${st.justLeft.day} lookups left today.` : ''}`}</Dim>
+    <Dim style={{ textAlign: 'center' }}>{!st.justKey ? 'Prices by condition need a JustTCG key, in Settings.' : none ? "JustTCG can't be asked about this card, because its listing isn't known." : lost ? `JustTCG has no card that matches this name, number and set exactly.${st.justLeft ? ` ${st.justLeft.day} lookups left today.` : ''}` : `${now?.ok && now.updated ? `JustTCG, updated ${niceDate(now.updated)}. ` : ''}${st.justLeft ? `${st.justLeft.day} lookups left today.` : ''}`}</Dim>
   </Sheet>;
 }
 const mine = (n: number) => (n ? `You own ${n}` : 'Not in your binder');

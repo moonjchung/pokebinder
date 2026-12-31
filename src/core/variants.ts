@@ -43,6 +43,12 @@ export const isFirstEdition = (v: RawVariant) => (v.st ?? []).some((s) => s.toLo
 export const oddity = (v: RawVariant) =>
   (v.f ? 1 : 0) + (v.size && v.size !== 'standard' ? 1 : 0) + (v.sub && v.sub !== 'unlimited' ? 1 : 0) + (v.st ?? []).filter((s) => s.toLowerCase() !== '1st-edition').length;
 
+/** Team Rocket Returns to Power Keepers: every reverse holo carries the set's logo, and the catalog lists some of them as normal or holo with a stamp. */
+const LOGO_REVERSES = /^ex(7|8|9|1[0-6])$/;
+/** What shops call a printing. In those sets the logo-stamped card is simply the reverse holo. Everywhere else a stamp stays a stamp. */
+export const asSold = <V extends RawVariant>(setId: string | undefined, v: V): RawVariant =>
+  LOGO_REVERSES.test(setId ?? '') && v.st?.length === 1 && v.st[0] === 'set-logo' && !v.f && !v.sub && (!v.size || v.size === 'standard') ? { t: 'reverse' } : v;
+
 /** Maps IDs saved by the earlier prototypes (TCGplayer keys and card-level names) to current keys. */
 export function legacyVariantKey(old: string): string | null {
   const map: Record<string, string> = {
