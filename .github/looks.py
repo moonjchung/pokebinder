@@ -182,7 +182,9 @@ back(); time.sleep(1); tap('^Prices for Bounsweet 18'); time.sleep(4); check(len
 g = sql("SELECT value FROM settings WHERE key='looked'"); own(); check('"quiet":true' in g, 'kept for the day'); start(); tap('^Scan$'); time.sleep(4); auto_off(); check(not find('^Looked at', 2), 'but not on the Lookup list')
 # Cards without a listing number are searched for by name, number and set. Logo-stamped reverse holos get the reverse holo price
 def browse_to(parts, tag):
-    start(); tap('^Browse$'); time.sleep(3); b = edit(); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); [type_(p) for p in parts]; time.sleep(4); n = len(lookups()); tap(tag); time.sleep(7); return n
+    start(); 
+    if find('^Skip$', 2): tap('^Skip$'); time.sleep(2)  # the fake camera scene can be taken for a card, and a stray tap then opens a shop
+    tap('^Browse$'); time.sleep(3); b = edit(); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); [type_(p) for p in parts]; time.sleep(4); n = len(lookups()); tap(tag); time.sleep(7); return n
 def panel(): return [d or a for a, d, c, b in nodes()]
 # A phone where 1.3.1 looked for Beedrill today and found nothing still has that answer saved
 stop(); old = json.loads(sql("SELECT value FROM settings WHERE key='looked'") or '[]'); old.insert(0, dict(id='ex11-1', lang='en', name='Beedrill \u03b4', setName='Delta Species', num='1', official=113, setId='ex11', serieId='ex', at=int(time.time() * 1000) - 60000, variantKey='holo', variantLabel='Holo', condition=None, ask='', body=dict(data=[], found=None), price=None, general=False, quiet=True))
