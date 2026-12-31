@@ -4,8 +4,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 KEY = 'tcg_testkey1234567890'; seen = []; used = [6]
 V = lambda c, p, price, **k: dict(condition=c, printing=p, language='English', price=price, lastUpdated=1798500000, priceStatus='current' if price else 'expired', lastKnownPrice=price or 1.25, **k)
 # Name, number, set, the set's ID and the listing. Some don't fit on purpose
-LISTED = [('Beedrill', '17/102', 'Base Set', 'base-set-pokemon', '1'), ('Beedrill (Delta Species)', '1/113', 'Delta Species', 'delta-species-pokemon', '83775'), ('Beedrill (Prerelease)', '1/113', 'Delta Species', 'delta-species-pokemon', '2'),
-    ('Mewtwo (Delta Species)', '024/110', 'EX Holon Phantoms', 'ex-holon-phantoms-pokemon', '3'), ('Mewtwo', '10/102', 'Base Set', 'base-set-pokemon', '4'), ('Dragonite (Delta Species)', '3/113', 'Delta Species', 'delta-species-pokemon', '5'), ('Dragonite (Delta Species)', '3/113', 'Delta Species', 'delta-species-pokemon', '6')]
+LISTED = [('Machamp', 'XY13', 'XY Promos', 'xy-promos-pokemon', '1'), ('Machamp (Staff)', 'XY13', 'XY Promos', 'xy-promos-pokemon', '2'), ('Machamp', '46/108', 'XY - Evolutions', 'xy-evolutions-pokemon', '3'),
+    ('Chesnaught', 'XY68', 'XY Promos', 'xy-black-star-promos-pokemon', '4'), ('Trevenant', 'XY94', 'XY Promos', 'xy-promos-pokemon', '5'), ('Trevenant', 'XY94', 'XY Promos', 'xy-promos-pokemon', '6')]
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_POST(self): self.do_GET(json.loads(self.rfile.read(int(self.headers['Content-Length']))))

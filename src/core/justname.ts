@@ -8,8 +8,11 @@ type Card = Pick<CatalogCard, 'lang' | 'setId' | 'num' | 'name' | 'nameEn' | 'se
 
 /** Sets whose name on JustTCG and TCGplayer differs from TCGdex's. Only sets with cards that have no TCGplayer number. */
 const EN: Record<string, string> = {
-  xyp: 'XY Promos', bwp: 'Black and White Promos', dpp: 'Diamond and Pearl Promos', sma: 'Hidden Fates: Shiny Vault', mep: 'ME: Mega Evolution Promo', sm1: 'SM Base Set', xy1: 'XY Base Set', xy0: 'Kalos Starter Set',
+  xyp: 'XY Promos', bwp: 'Black and White Promos', dpp: 'Diamond and Pearl Promos', sma: 'Hidden Fates: Shiny Vault', mep: 'ME: Mega Evolution Promo', sm1: 'SM Base Set', xy1: 'XY Base Set', bw1: 'Black and White', dp1: 'Diamond and Pearl', ru1: 'Rumble',
+  'tk-xy-n': 'XY Trainer Kit: Sylveon & Noivern', 'tk-xy-sy': 'XY Trainer Kit: Sylveon & Noivern', 'tk-hs-g': 'HGSS Trainer Kit: Gyarados & Raichu',
 };
+/** TCGplayer puts the era in front of these: "EX Delta Species", "XY - Flashfire", "SM - Team Up". */
+const eraName = (id: string, name: string) => (/^ex\d+$/.test(id) ? `EX ${name}` : /^xy([2-9]|1[0-2])$/.test(id) ? `XY - ${name}` : /^sm([2-9]|1[0-2]|7\.5)$/.test(id) ? `SM - ${name}` : name);
 const JA: Record<string, string> = {
   CP1: "CP1: Magma Gang vs Aqua Gang: Double Crisis",
   E1: "Base Expansion Pack",
@@ -91,16 +94,19 @@ const DELTA = /\s*(\(delta species\)|\uff08\u30c7\u30eb\u30bf\u7a2e\uff09|\u03b4
 /** One spelling for both sides. A mark in brackets that isn't understood stays, so that a special version never passes for the ordinary card. */
 const cardWords = (s: string) => words(s.replace(DELTA, '').replace(/\s*-\s*[a-z]*\d+[a-z]?(\/\S+)?(?=\s*(\(|$))/i, '').replace(/\s*\(\d+\)/, '')
   .replace(/\s*[\u2605\u2606]/g, ' star').replace(/\s*\u25c7/g, ' prism star').replace(/\(gold star\)/i, 'star').replace(/\u2640/g, ' f').replace(/\u2642/g, ' m').replace(/\(/g, ' (').replace(/\(([^)]*)\)/g, ' + $1'));
-const digits = (s: string) => plain(s).trim().replace(/^([a-z]*)0+(?=\d)/, '$1');
+export const digits = (s: string) => plain(s).trim().replace(/^([a-z]*)0+(?=\d)/, '$1');
+
+/** The name without any mark in brackets, for a product that is already known to be the only one with its set and number. */
+export const bareName = (s: string) => cardWords(s.replace(/[\u2605\u2606]/g, ' star ').replace(/\((gold )?star\)/i, ' star ').replace(DELTA, '').replace(/\([^)]*\)|\[[^\]]*\]/g, '').replace(/\blv\.? ?x\b/i, '').replace(/\s+/g, ' ').trim());
 
 /** What to type into JustTCG's search, or null when the card has no English name to search for. */
 export const searchName = (c: Card): string | null => { const n = (c.lang === 'ja' ? c.nameEn : c.name)?.replace(DELTA, '').replace(/\s*[\u2605\u2606\u25c7]/g, '').replace(/[\u2640\u2642]/g, '').replace(/\u2019/g, "'").trim(); return n || null; };
 // The Radiant Collection cards of two sets are listed as a set of their own
-const known = (c: Card) => (c.lang === 'ja' ? JA[c.setId] : EN[c.setId] ?? (/^RC\d/.test(c.num) ? `${c.setName}: Radiant Collection` : c.setName));
+const known = (c: Pick<Card, 'lang' | 'setId' | 'num' | 'setName'>) => (c.lang === 'ja' ? JA[c.setId] : EN[c.setId] ?? (/^RC\d/.test(c.num) ? `${c.setName}: Radiant Collection` : eraName(c.setId, c.setName)));
 /** JustTCG's own ID for the set, where its name is known. */
 export const setSlug = (c: Card): string | null => { const n = known(c); return n ? `${slug(n)}-${c.lang === 'ja' ? 'pokemon-japan' : 'pokemon'}` : null; };
 
-const sameSet = (c: Card, name: string) => {
+export const sameSet = (c: Pick<Card, 'lang' | 'setId' | 'num' | 'setName'>, name: string) => {
   const n = known(c); if (n && (setWords(name) === setWords(n) || words(name) === words(n))) return true;
   // Newer Japanese sets start with their code, like "SM8b: GX Ultra Shiny"
   return c.lang === 'ja' && plain(name).split(':')[0].trim().replace('+', 'p') === c.setId.toLowerCase() && name.includes(':');
