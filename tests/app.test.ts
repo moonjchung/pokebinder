@@ -22,6 +22,8 @@ import * as K from '../src/core/looked';
 import * as J from '../src/services/justtcg';
 import { toVariants as asVariants } from '../src/core/variants';
 import { productFor as listingOf } from '../src/services/tcgdex';
+import listings from '../assets/listings.json';
+import { addListings } from '../src/db/listings';
 import { oneMatch, searchName, setSlug } from '../src/core/justname';
 import { buildBackup, buildCsv, matchPrinting, planImport, readBackup, restoreBackup, runImport } from '../src/services/transfer';
 
@@ -547,7 +549,7 @@ test('justtcg search: only a card with the same name, number and set counts, and
   for (const [n, no, set] of [['Beedrill (Delta Species)', '1/113', 'Delta Species'], ['Beedrill (Delta Species) - 001/113', '001/113', 'EX Delta Species'], ['Beedrill (Delta Species)', '1', 'delta species']]) assert.equal(yes(bee, entry(n, no, set)), '83775', `${n} ${no} ${set}`);
   for (const [n, no, set] of [['Kakuna (Delta Species)', '1/113', 'Delta Species'], ['Beedrill (Delta Species)', '2/113', 'Delta Species'], ['Beedrill (Delta Species)', '1/110', 'Delta Species'], ['Beedrill', '1/113', 'Holon Phantoms'], ['Dark Beedrill', '1/113', 'Delta Species'], ['Beedrill ex', '1/113', 'Delta Species'], ['Beedrill (Prerelease)', '1/113', 'Delta Species'], ['Beedrill', null, 'Delta Species']] as any[]) assert.equal(yes(bee, entry(n, no, set)), null, `${n} ${no} ${set}`);
   assert.equal(yes(bee, entry('Beedrill (Delta Species)', '1/113', 'Delta Species', '1'), entry('Beedrill (Delta Species)', '1/113', 'Delta Species', '2')), null); assert.equal(yes(bee), null); assert.equal(oneMatch(bee, [null, {}]), null);
-  assert.deepEqual([searchName(bee), setSlug(bee)], ['Beedrill', 'delta-species-pokemon']);
+  assert.deepEqual([searchName(bee), setSlug(bee)], ['Beedrill', 'ex-delta-species-pokemon']);
   const en = (o: any, h: any[]) => yes(cc(o), entry(h[0], h[1], h[2]));
   assert.ok(en({ setId: 'sm9', setName: 'Team Up', official: 181, num: '10', name: 'Shaymin ◇' }, ['Shaymin Prism Star', '10/181', 'SM - Team Up'])); assert.ok(en({ setId: 'sma', setName: 'Hidden Fates Shiny Vault', official: 94, num: 'SV72', name: 'Scizor-GX' }, ['Scizor GX', 'SV72/SV94', 'Hidden Fates: Shiny Vault']));
   assert.ok(en({ setId: 'xyp', setName: 'XY Black Star Promos', official: 211, num: 'XY01', name: 'Chespin' }, ['Chespin', 'XY01', 'XY Promos'])); assert.ok(en({ setId: 'g1', setName: 'Generations', official: 83, num: 'RC29', name: 'Pikachu' }, ['Pikachu', 'RC29/RC32', 'Generations: Radiant Collection'])); assert.ok(en({ setId: 'sm9', setName: 'Team Up', official: 181, num: '172', name: 'Brock’s Grit' }, ["Brock's Grit", '172/181', 'SM - Team Up']));
@@ -558,7 +560,7 @@ test('justtcg search: only a card with the same name, number and set counts, and
 test('justtcg search: one lookup when the set is found, two at most, and never a guess', async () => {
   const calls: string[] = []; const f = (...bodies: any[]) => (async (u: any) => { calls.push(String(u)); const b = bodies.shift(); if (b === undefined) throw new Error('too many'); return { ok: b !== 400, status: b === 400 ? 400 : 200, json: async () => (b === 400 ? {} : { ...b, _metadata: { apiDailyRequestsRemaining: 90, apiRequestsRemaining: 800 } }) }; }) as any;
   const v = [jv('Near Mint', 'Normal', 12), jv('Near Mint', 'Reverse Holofoil', 40)], right = entry('Beedrill (Delta Species)', '1/113', 'Delta Species', '83775', v), other = entry('Beedrill', '17/102', 'Base Set', '5', v), bee = cc({});
-  const a = await J.searchPrices('k', bee, f({ data: [other, right] })); assert.equal(calls.length, 1); assert.match(calls[0], /cards\?q=Beedrill&game=pokemon&set=delta-species-pokemon&limit=20/); assert.equal(a.body.found, '83775'); assert.deepEqual(a.left, { day: 90, month: 800 });
+  const a = await J.searchPrices('k', bee, f({ data: [other, right] })); assert.equal(calls.length, 1); assert.match(calls[0], /cards\?q=Beedrill&game=pokemon&set=ex-delta-species-pokemon&limit=20/); assert.equal(a.body.found, '83775'); assert.deepEqual(a.left, { day: 90, month: 800 });
   assert.deepEqual(['normal', 'normal|||set-logo', 'normal|||tom-roos'].map((k) => (J.pick(a.body, bee, k, 'NM') as any).amount), [12, 40, undefined]);
   for (const first of [{ data: [] }, 400]) { calls.length = 0; const b = await J.searchPrices('k', bee, f(first, { data: [other, right] })); assert.equal(calls.length, 2); assert.ok(!calls[1].includes('set=')); assert.equal(b.body.found, '83775'); }
   calls.length = 0; const c = await J.searchPrices('k', bee, f({ data: [other] })); assert.equal(calls.length, 1); assert.equal(c.body.found, null); assert.equal((J.pick(c.body, bee, 'normal', 'NM') as any).why, 'none');
@@ -576,6 +578,14 @@ test('justtcg: the logo-stamped reverse holo of the ex sets gets the reverse hol
   const db = await catalog(); const rows = await db.getAllAsync<any>("SELECT setId, tp, vs FROM cards WHERE lang='en' AND setId IN ('ex7','ex8','ex9','ex10','ex11','ex12','ex13','ex14','ex15','ex16') AND vs LIKE '%set-logo%'");
   let priced = 0, unlisted = 0; for (const r of rows) { const c = cc({ setId: r.setId, tp: r.tp, variants: asVariants(JSON.parse(r.vs)) }); for (const x of c.variants.filter((y: any) => String(y.st) === 'set-logo')) { const p = listingOf(c, x.key); if (!p) { unlisted++; continue; } const f: any = J.pick(jb(String(p), [jv('Near Mint', 'Reverse Holofoil', 15)]), c, x.key, 'NM'); if (f.amount === 15) priced++; } }
   assert.ok(priced > 800 && priced + unlisted === 934, `${priced} priced, ${unlisted} without a listing`); console.log(`logo reverses: ${priced} priced, ${unlisted} searched for`);
+});
+test('listing numbers: fill the gaps once, and never replace one', async () => {
+  const db = await catalog(); const tp = async (id: string, lang = 'en') => (await db.getFirstAsync<any>('SELECT tp FROM cards WHERE lang=? AND id=?', [lang, id]))?.tp ?? null; const count = async () => (await db.getFirstAsync<any>("SELECT count(*) n FROM cards WHERE tp IS NOT NULL")).n;
+  const before = await count(); const same = await tp('ex16-20'); assert.equal(await tp('ex11-1'), null);
+  await db.runAsync('UPDATE cards SET tp=1 WHERE lang=? AND id=?', ['en', 'ex13-24']); const n = await addListings(db); assert.equal(n, Object.keys(listings.en).length + Object.keys(listings.ja).length - 1);
+  assert.equal(await tp('ex11-1'), 83775); assert.equal(await tp('ex13-24'), 1); assert.equal(await tp('ex16-20'), same); assert.equal(await count(), before + n + 1); assert.equal(await addListings(db), 0);
+  for (const l of [listings.en, listings.ja]) assert.equal(new Set(Object.values(l)).size, Object.values(l).length);
+  const bee = (await C.getCard(db, 'en', 'ex11-1'))!; assert.deepEqual(J.productsOf(bee), [83775]); const b = jb('83775', [jv('Near Mint', 'Holofoil', 45), jv('Near Mint', 'Reverse Holofoil', 80)]); assert.deepEqual(['holo', 'holo|||set-logo'].map((k) => (J.pick(b, bee, k, 'NM') as any).amount), [45, 80]);
 });
 test('looked at: stays out of backups', async () => {
   const db = await fresh(); await B.setSetting(db, 'looked', JSON.stringify([seenCard('a', 1)])); await B.setSetting(db, 'offer', '80'); const t = await buildBackup(db); assert.ok(!t.includes('looked')); assert.ok(t.includes('offer'));

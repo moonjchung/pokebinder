@@ -30,6 +30,7 @@ Builds made one way may not install over builds made another way, because they a
 - `src/services` TCGdex, price updates, backup and import
 - `src/screens`, `src/ui` what you see
 - `modules/card-ocr` live camera, card finder, picture matcher and text reader, all on the phone
+- `assets/listings.json` TCGplayer numbers for 5,660 cards TCGdex has none for, made by `scripts/find-listings.ts`
 - `assets/fingerprints.bin` picture fingerprints, no pictures
 - `vision` tests and tools for the picture matcher
 - `assets/catalog.db` 35,160 cards, built from the TCGdex database
