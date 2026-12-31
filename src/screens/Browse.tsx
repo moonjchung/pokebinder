@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, Keyboard, Pressable, useWindowDimensions, View } from 'react-native';
 import type { CatalogCard, CatalogSet, Lang } from '../core/types';
 import { cardsInSet, getSet, listSets } from '../db/catalog';
-import { getLive } from '../services/pricing';
+import { getTag } from '../services/pricing';
 import { useStore } from '../store';
 import { look } from '../ui/looked';
 import { LookupSheet } from '../ui/lookup';
@@ -48,7 +48,7 @@ export function SetScreen({ lang, id }: { lang: Lang; id: string }) {
   const list = cards.filter((c) => (show === 'all' ? true : show === 'owned' ? mine.has(c.id) : !mine.has(c.id)));
   const mainHave = set?.official ? cards.filter((c) => mine.has(c.id) && /^\d+$/.test(c.num) && Number(c.num) <= set.official!).length : 0;
   // Prices start off on a new set only if they were on for the last one
-  const [market] = useState(() => new Market(lang, (l, c) => getLive(st.user, st.catalog, st.client, l, c), st.settings.prefer)); const [prices, setPrices] = useState(lastPrices); const [pricing, setPricing] = useState<CatalogCard | null>(null);
+  const [market] = useState(() => new Market(lang, (l, c) => getTag(st.user, st.catalog, st.client, l, c, st.settings.prefer), st.settings.prefer)); const [prices, setPrices] = useState(lastPrices); const [pricing, setPricing] = useState<CatalogCard | null>(null);
   const seen = useRef<string[]>([]); const all = useRef(list); all.current = list; const open = useCallback((c: CatalogCard) => { look(c, true); setPricing(c); }, []);
   // The next two rows are asked for as well, so scrolling slowly never shows a gap
   const ask = useCallback(() => { const l = all.current, at = l.findIndex((c) => c.id === seen.current.at(-1)); market.want([...seen.current, ...(at < 0 ? [] : l.slice(at + 1, at + 1 + cols * 2).map((c) => c.id))]); }, [market, cols]);

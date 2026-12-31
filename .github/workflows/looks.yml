@@ -1,5 +1,5 @@
 name: Look at every screen
-on: { push: { branches: [listing-numbers, lookup-search, browse-prices, lookup, one-handed, condition-prices, set-symbols, singles-bulk, steady-outline, clearer-glass, holo-glass] }, workflow_dispatch: }
+on: { push: { branches: [daily-prices, listing-numbers, lookup-search, browse-prices, lookup, one-handed, condition-prices, set-symbols, singles-bulk, steady-outline, clearer-glass, holo-glass] }, workflow_dispatch: }
 permissions: { contents: write }
 jobs:
   looks:
@@ -16,13 +16,14 @@ jobs:
       - name: Point the test build, and only the test build, at a stand-in for JustTCG
         run: |
           sed -i "s#https://api.justtcg.com/v1#http://10.0.2.2:8099/v1#" src/services/justtcg.ts && grep -q 10.0.2.2 src/services/justtcg.ts
-          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          # Hermes can crash under Android 14's memory sampling on this kind of machine, not on phones (facebook/hermes#1873)
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" android:gwpAsanMode="never" /' android/app/src/main/AndroidManifest.xml
       - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
         working-directory: android
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - run: gh release download build-21 -p PokeBinder.apk -O old.apk
+      - run: gh release download build-22 -p PokeBinder.apk -O old.apk
         env: { GH_TOKEN: "${{ github.token }}" }
       - uses: reactivecircus/android-emulator-runner@v2
         with:

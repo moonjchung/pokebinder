@@ -8,7 +8,7 @@ def sql(q):
     open('/tmp/q.sql', 'w').write(q + '\n'); sh('push', '/tmp/q.sql', '/data/local/tmp/q.sql'); return sh('shell', f'sqlite3 {DB} < /data/local/tmp/q.sql 2>&1').strip()
 def own(): sh('shell', f'chown {OWN} {DB}*; restorecon {DB}*')
 def stop(): sh('shell', 'am', 'force-stop', APP); time.sleep(1)
-def start(): stop(); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(11)
+def start(): stop(); sh('shell', 'am', 'force-stop', 'com.android.chrome'); sh('shell', 'am', 'start', '-n', f'{APP}/.MainActivity'); time.sleep(11)
 def back(): sh('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
 def up(): sh('shell', 'input', 'swipe', '540', '1700', '540', '700', '500'); time.sleep(2)
 def check(ok, what, *info):
@@ -36,7 +36,7 @@ API = int(sh('shell', 'getprop', 'ro.build.version.sdk') or 0); T = date.today()
 boot(); sh('logcat', '-c')
 sh('uninstall', APP); old = sh('install', 'old.apk'); print('OLD', old.strip()[-200:], version(), flush=True); upgraded = 'Success' in old
 # The published version is built for real phones and can't run here, so this only proves Android accepts the update over it
-r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.3.1', version(), r.strip()[-120:])
+r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.3.2', version(), r.strip()[-120:])
 sh('shell', 'pm', 'grant', APP, 'android.permission.CAMERA'); start(); see('Start your binder', 'opens', 90); shot('empty')
 sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip(); stop()
 S = [('sv03-223', 'Obsidian Flames', 'Charizard ex', '223', 197, 'sv03', 'sv', 'holo', 'Holo', 'NM', '', '', 118.4, 'market', 96), ('sm1-25', 'Sun and Moon', 'Torracat', '25', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'LP', '', '', 1.1, 'manual', None), ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 5.64, 'market', 4.5),
@@ -53,7 +53,7 @@ sql("INSERT INTO checks (cardId,lang,variantKey,condition,grader,grade,source,am
 sql("""INSERT OR REPLACE INTO settings VALUES ('settings','{"auto":false}')"""); own()
 before = sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items'); own()
 r = sh('install', '-r', NEW)
-check(any(v == '1.3.2' for v, _ in version()) and any(c == '22' for _, c in version()), 'shows as 1.3.2', version())
+check(any(v == '1.4.0' for v, _ in version()) and any(c == '23' for _, c in version()), 'shows as 1.4.0', version())
 stop(); sh('shell', 'screenrecord --time-limit 7 /sdcard/l.mp4 & sleep 1; am start -n ' + APP + '/.MainActivity; wait'); sh('pull', '/sdcard/l.mp4', 'smoke/launch.mp4'); time.sleep(4)
 check(sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items') == before, 'every card, purchase and price is still there', before); own()
 start(); see('^Update prices$', 'Home'); time.sleep(3); shot('home'); up(); shot('home-down')
@@ -174,8 +174,8 @@ stop(); sql("UPDATE settings SET value=replace(value, '\"at\":17', '\"at\":16') 
 # Prices while browsing: a tag on every card, market prices for a whole set, and the same panel without a seller
 fetched = lambda: int(sql("SELECT count(*) FROM card_cache WHERE cardId LIKE 'sm1-%'") or 0)
 start(); tap('^Browse$'); time.sleep(3); tap('^Sun .*Moon, '); time.sleep(6); tags = [d for a, d, c, b in nodes() if d.startswith('Prices for ')]; check(len(tags) >= 9, 'a tag on every card', tags[:4]); shot('set-tags'); f0 = fetched(); own()
-tap('^Show prices$'); time.sleep(14); shot('set-prices'); tags = [d for a, d, c, b in nodes() if d.startswith('Prices for ')]; check(sum('$' in d for d in tags) >= 6, 'market prices fill in', tags); f1 = fetched(); own(); check(f0 < f1 <= f0 + 30, 'only for the cards on screen and the next rows', (f0, f1))
-up(); time.sleep(10); shot('set-prices-down'); f2 = fetched(); own(); check(f2 > f1 and f2 < 90, 'and more while scrolling', f2); down(); tap('^Hide prices$'); time.sleep(1); check(not any('$' in d for a, d, c, b in nodes() if d.startswith('Prices for ')), 'and they can be hidden')
+tap('^Show prices$'); time.sleep(14); shot('set-prices'); tags = [d for a, d, c, b in nodes() if d.startswith('Prices for ')]; check(sum('$' in d for d in tags) >= 6, 'market prices fill in', tags); f1 = fetched(); own(); check(f0 <= f1 <= f0 + 30, 'at most the cards on screen are asked about', (f0, f1))
+up(); time.sleep(10); shot('set-prices-down'); f2 = fetched(); own(); tags = [d for a, d, c, b in nodes() if d.startswith('Prices for ')]; check(sum('$' in d for d in tags) >= 6 and f2 < 90, 'and more while scrolling', f2); down(); tap('^Hide prices$'); time.sleep(1); check(not any('$' in d for a, d, c, b in nodes() if d.startswith('Prices for ')), 'and they can be hidden')
 start(); tap('^Browse$'); time.sleep(3); b = edit(); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); [type_(p) for p in ('Boun', 'sweet', ' 18/', '149')]; time.sleep(4); shot('search-tags'); n1 = len(lookups()); tap('^Prices for Bounsweet 18'); time.sleep(6); tap('^Normal$'); time.sleep(3); shot('browse-panel'); w = [d or a for a, d, c, b in nodes()]
 check('Near Mint, $4.31' in w and 'Damaged, $0.86' in w and "They're asking" not in w, 'the panel shows every condition, without a seller'); check(len(lookups()) == n1 + 1, 'one lookup', len(lookups()) - n1); tap('^Lightly Played, '); time.sleep(1); see('^TCGplayer$', 'the market price beside it'); shot('browse-panel-lp')
 back(); time.sleep(1); tap('^Prices for Bounsweet 18'); time.sleep(4); check(len(lookups()) == n1 + 1, 'opening it again uses none'); tap('^Reverse Holo$'); tap('^Moderately Played, '); tap('^Add to binder$'); time.sleep(3); shot('browse-add'); had = rows_now(); tap('^Add to binder$'); time.sleep(4); r = sql("SELECT count(*) FROM items WHERE cardId='sm1-18' AND variantKey='reverse' AND condition='MP'"); own(); check(r == '1', 'adds what was picked on the panel', r)
@@ -197,6 +197,22 @@ n = browse_to(('Mach', 'amp', ' XY', '13'), '^Prices for Machamp XY13'); w = pan
 n = browse_to(('Ches', 'naught', ' XY', '68'), '^Prices for Chesnaught XY68'); w = panel(); check(len(lookups()) == n + 2 and not any('no single card' in x for x in w), 'or two when the set has another name there', lookups()[n:])
 n = browse_to(('Trev', 'enant', ' XY', '94'), '^Prices for Trevenant XY94'); w = panel(); check(len(lookups()) == n + 1 and any('no single card that matches this name, number and set' in x for x in w), 'two cards that could fit are never guessed between', w[-8:]); shot('delta-unsure')
 n = browse_to(('Oma', 'star', ' 20/', '108'), '^Prices for Omastar 20'); tap('^Set Logo Normal$'); time.sleep(2); shot('stamped'); w = panel(); check('Near Mint, $2.20' in w and len(lookups()) == n + 1, 'a logo-stamped card gets the reverse holo price', [x for x in w if '$' in x])
+# Daily dollar prices, from the real file. Two cards that only have euros, and one of them typed in by hand
+stop()
+for i, name, num, price, cur, basis, src in (('ex15-30', 'Flaaffy \u03b4', '30', 2.39, 'EUR', 'market', 'cardmarket'), ('ex15-41', 'Togepi \u03b4', '41', 1.98, 'EUR', 'market', 'cardmarket'), ('ex15-31', 'Horsea \u03b4', '31', 5, 'EUR', 'manual', 'manual')):
+    e = sql(f"INSERT INTO items (cardId,lang,setName,name,num,official,setId,serieId,variantKey,variantLabel,condition,grader,grade,price,currency,priceBasis,priceSource,priceUpdatedAt,needsReview,createdAt) VALUES ('{i}','en','Dragon Frontiers','{name}','{num}',101,'ex15','ex','normal','Normal','NM','','',{price},'{cur}','{basis}','{src}','{day(1)}T00:00:00.000Z',0,'2027-01-01T00:00:00.000Z'); INSERT INTO lots (itemId, qty) SELECT max(id), 1 FROM items")
+    if e: print('SQL', e)
+sql("UPDATE settings SET value=replace(value, '\"auto\":false', '\"auto\":true') WHERE key='settings'"); print('SETTINGS', sql("SELECT value FROM settings WHERE key='settings'")); own(); torr = ITEM('sm1-25')
+start(); time.sleep(50); shot('daily-home'); rows = {i: sql(f"SELECT currency, priceBasis, priceSource, price FROM items WHERE cardId='{i}'") for i in ('ex15-30', 'ex15-41', 'ex15-31')}; own(); print('DAILY', rows)
+check(rows['ex15-30'].startswith('USD|market|tcgplayer') and rows['ex15-41'].startswith('USD|market|tcgplayer'), 'cards that only had euros get dollars', rows); check(rows['ex15-31'].startswith('EUR|manual|manual|5'), 'a typed price stays', rows['ex15-31']); check(ITEM('sm1-25') == torr, 'and so does another', torr); own()
+tap('^Binder$'); time.sleep(5); shot('daily-binder')
+got = lambda: int(sql('SELECT count(*) FROM card_cache') or 0)
+stop(); sql("DELETE FROM card_cache WHERE cardId LIKE 'sm1-%'"); own(); start(); time.sleep(30); g0 = got(); own(); tap('^Browse$'); time.sleep(3); tap('^Sun .*Moon, '); time.sleep(6)
+if find('^Show prices$', 3): tap('^Show prices$')
+time.sleep(3); tags = [d for a, d, c, b in nodes() if d.startswith('Prices for ')]; shot('daily-set'); check(sum('$' in d for d in tags) >= 9, 'a page of prices is there at once', tags); up(); up(); time.sleep(2); tags = [d for a, d, c, b in nodes() if d.startswith('Prices for ')]; check(sum('$' in d for d in tags) >= 6, 'also after scrolling', tags); g1 = got(); own(); check(g1 == g0, 'without asking TCGdex', (g0, g1))
+sh('shell', 'svc', 'wifi', 'disable'); sh('shell', 'svc', 'data', 'disable'); time.sleep(3); start(); time.sleep(6); tap('^Browse$'); time.sleep(3); b = edit(); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); [type_(p) for p in ('Cele', 'bi', ' 100/', '113')]; time.sleep(4); shot('daily-offline')
+tag = find('^Prices for ', 4); tap('^Prices for '); time.sleep(12); ch = next((a for a, d, c, b in nodes() if a in ('Holo', 'Normal')), None); tap(f'^{ch}$') if ch else None; time.sleep(3); shot('daily-offline-panel'); w = panel(); check(any(re.match(r'^[$][0-9]', x) for x in w), 'a card never opened before has a price offline', w[:30]); sh('shell', 'svc', 'wifi', 'enable'); sh('shell', 'svc', 'data', 'enable'); time.sleep(15)
+sql("UPDATE settings SET value=replace(value, '\"auto\":true', '\"auto\":false') WHERE key='settings'"); own()
 # Moving pictures of the slides, with Android's animations on
 for k in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'): sh('shell', 'settings', 'put', 'global', k, '1')
 start(); tap('^Settings$'); up(); up(); b = find('^Scan sound: on$', 6); shot('settings-scanning'); check(bool(b), 'the sound switch is in Settings'); start(); tap('^Binder$'); time.sleep(5); F, S = find('^Filter: All'), find('^Sort$'); mid = lambda b: f'{(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}'

@@ -1,0 +1,25 @@
+name: Daily dollar prices
+on:
+  # TCGCSV updates at about 20:00 UTC. The second time only does something if the first found nothing new or failed
+  schedule: [{ cron: '37 21 * * *' }, { cron: '23 2 * * *' }]
+  push: { branches: [daily-prices], paths: ['.github/daily_prices.py', '.github/workflows/daily-prices.yml'] }
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+concurrency: daily-prices
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/daily_prices.py out "$(git ls-remote -q --exit-code origin prices >/dev/null && git fetch -q --depth 1 origin prices && git show FETCH_HEAD:date.txt || true)"
+      # Always one commit, so old prices don't pile up in the project
+      - run: |
+          [ -f out/prices.json ] || exit 0
+          cd out && git init -q -b prices && git add prices.json date.txt
+          git -c user.name=daily-prices -c user.email=noreply@github.com commit -qm "Prices of $(cat date.txt)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" prices
+      # GitHub switches a timer off after 60 days without changes to a project. This keeps it on
+      - if: github.event_name == 'schedule'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/daily-prices.yml/enable"
+        env: { GH_TOKEN: "${{ github.token }}" }
