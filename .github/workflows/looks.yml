@@ -16,7 +16,8 @@ jobs:
       - name: Point the test build, and only the test build, at a stand-in for JustTCG
         run: |
           sed -i "s#https://api.justtcg.com/v1#http://10.0.2.2:8099/v1#" src/services/justtcg.ts && grep -q 10.0.2.2 src/services/justtcg.ts
-          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          # Hermes can crash under Android 14's memory sampling on this kind of machine, not on phones (facebook/hermes#1873)
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" android:gwpAsanMode="never" /' android/app/src/main/AndroidManifest.xml
       - run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
         working-directory: android
       - run: |
