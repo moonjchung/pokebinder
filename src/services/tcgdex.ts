@@ -1,5 +1,5 @@
 import { CONDITION_NAMES, type CatalogCard, type Condition, type Lang } from '../core/types';
-import { oddity } from '../core/variants';
+import { asSold, oddity } from '../core/variants';
 
 const BASE = 'https://api.tcgdex.net/v2';
 export class HttpError extends Error { constructor(readonly status: number, readonly retryAfter: number | null) { super(`TCGdex answered ${status}`); } }
@@ -58,10 +58,10 @@ export function ebaySoldUrl(c: { name: string; nameEn?: string | null; setName: 
 
 const TCG_PRINTING: Record<string, string> = { normal: 'Normal', holo: 'Holofoil', reverse: 'Reverse Holofoil' };
 /** TCGplayer's number for the product that holds one printing, or null when it isn't known. */
-export function productFor(card: Pick<CatalogCard, 'variants' | 'tp'>, variantKey: string): number | null {
+export function productFor(card: Pick<CatalogCard, 'variants' | 'tp'> & { setId?: string }, variantKey: string): number | null {
   const own = card.variants.find((v) => v.key === variantKey);
   // An ordinary printing can share the page of another ordinary one. A special foil or stamp has a page of its own.
-  const plain = own ? oddity(own) === 0 : /^(normal|holo|reverse)(\|{3}1st-edition)?$/.test(variantKey);
+  const plain = own ? oddity(asSold(card.setId, own)) === 0 : /^(normal|holo|reverse)(\|{3}1st-edition)?$/.test(variantKey);
   return own?.tp ?? (plain ? card.variants.find((v) => v.tp && oddity(v) === 0)?.tp ?? card.tp : null);
 }
 
