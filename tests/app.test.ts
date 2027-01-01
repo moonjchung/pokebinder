@@ -658,7 +658,8 @@ test('bottom row: a button can sit at the far edge, unless another one fills the
 test('search box: a late answer never undoes newer letters, and a cleared search still clears', () => {
   let e = echo(['C', 'Ce', 'Cel'], 'C'); assert.deepEqual(e, { waiting: ['Ce', 'Cel'], outside: false });
   e = echo(e.waiting, 'Cel'); assert.deepEqual(e, { waiting: [], outside: false });
-  assert.equal(echo(e.waiting, '').outside, true); assert.equal(echo(['x'], 'Pikachu').outside, true);
+  e = echo(['a', 'ab', 'a'], 'a'); e = echo(e.waiting, 'ab'); assert.equal(e.outside, false, 'a letter typed and taken back'); assert.deepEqual(echo(e.waiting, 'a'), { waiting: [], outside: false });
+  assert.equal(echo([], '').outside, true); assert.equal(echo(['x'], 'Pikachu').outside, true);
 });
 test('wishlist: a target is reached at or under it, and only in the same currency', () => {
   const w = (price: number | null, target: number | null, priceCurrency = 'USD') => reached({ price, target, priceCurrency, currency: 'USD' });

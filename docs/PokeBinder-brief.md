@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated December 31, 2026, for version 1.4.1 (Android build 24). This replaces the earlier brief and its v4 fix list.
+Updated January 1, 2027, for version 1.5.0 (Android build 25). This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -13,6 +13,8 @@ A free Android app that scans or finds Pokémon cards, shows prices by printing,
 - **Browse:** 35,160 English and Japanese cards offline. Japanese cards can be found by English Pokémon name. Set pages show what is owned and missing.
 - **Prices:** TCGplayer (USD) and Cardmarket (EUR) through TCGdex, for the exact printing. Price history builds up on the phone from the first day of use.
 - **Lookup:** a third scan mode, for card shows. A scanned card opens a price panel and nothing is added. With a JustTCG key it shows all five conditions at once, for one lookup. The asking price is compared with the condition's price, or with the market price when there is none. "I bought it" adds the card with that printing, condition and cost. Cards looked at stay on a list for 24 hours, even if the app closes, and seeing one again in that time uses no lookup. The list is never in a backup. Unlike Bulk, Lookup is still on when the app opens again.
+- **Grids:** the Binder, search results and the wishlist each show as a grid or a list, grid first, and each remembers its own choice. A search tile has an add button and the price. A wishlist tile has a heart that takes the card off, and its price turns green at or under the target. Settings, "Cards in a grid", chooses between the price alone (the default) and the name, number and price over the picture. The code is in `src/ui/tiles.tsx`.
+- **Prices for every condition on a card's page:** a price tag button, beside the set and artist on a card page and beside "Edit card" on a Binder card. It opens the Lookup panel on that card's printing (and, in the Binder, its condition), for one JustTCG lookup, or none within 24 hours.
 - **Prices in Browse:** every card in a set and every search result has a price tag. Tapping it opens the Lookup panel without the asking price, with "Add to binder" carrying over the printing and condition. That is one JustTCG lookup, or none within 24 hours. A Prices button in a set shows each card's lowest market price ("from" when it has several printings). Those come from TCGdex, need no key, and load only for the cards on screen and the next two rows.
 - **One-handed layout:** every page's buttons, Back included, are in a row right above the tabs. Only the title stays at the top. The Binder's filters, sorting and search box slide out sideways in that row, and so do the scan modes. A choice left open closes by itself after 8 seconds. The row tucks away while scrolling down and comes back while scrolling up. While typing, it sits right above the keyboard. Pop-ups can be pulled down to close.
 - **Card page:** a large picture with the card's details, a price panel with eBay and TCGplayer blocks, then purchases and prices found. Card details and the trash can are in the bottom row, and removing always asks first.
