@@ -1,0 +1,168 @@
+Performing Streamed Install
+Success
+
+OLD Performing Streamed Install
+Success [('', '25'), ('1.5.0', '')]
+OK  installs over 1.5.0 [('', '26'), ('1.5.1', '')] Performing Streamed Install
+Success
+OK  opens
+OK  shows as 1.5.1 [('', '26'), ('1.5.1', '')]
+OK  every card, purchase and price is still there 47|2686.24|47|390|1
+OK  Home
+OK  sort choices slide out over the other buttons ['Home', '\uf383', 'Home', 'Browse', '\uf563', 'Browse', 'Scan', '\uf55a', 'Scan', 'Binder', '\uf10f', 'Binder']
+OK  picking one closes the row
+OK  sorted by value ['Charizard', 'Charizard ex', 'Bounsweet']
+OK  choices left open close by themselves
+OK  all five filters fit [[806, 1975, 1038, 2101], [159, 1975, 376, 2101], [388, 1975, 594, 2101], [608, 1975, 793, 2101], [42, 1975, 146, 2101]]
+OK  filters the cards ['Charizard']
+OK  the button shows the filter
+OK  the tabs step aside for the keyboard
+OK  the search box sits above the keyboard [189, 1371, 1038, 1497]
+OK  search finds the card ['Torracat']
+OK  and come back
+OK  closing the search shows every card
+OK  the row tucks away scrolling down, the tabs stay
+OK  and comes back scrolling up
+OK  set symbol: Charizard ex
+OK  artist: Charizard ex
+OK  set symbol: Bounsweet
+OK  artist: Bounsweet
+OK  pulling a pop-up down closes it
+OK  price question
+OK  older phones have no blur switch
+OK  no extra button without a key
+REAL JUSTTCG /v1/games 401 b'{"error":"Invalid API key","code":"INVALID_API_KEY"}'
+OK  JustTCG itself turns down a wrong key
+OK  real answer to a wrong key [('real', '/v1/games', 401)]
+FAKE /v1/games {} 
+OK  the key is saved
+OK  and works
+FAKE /v1/cards {'tcgplayerId': '126889', 'condition': 'Near Mint', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  finds the price
+OK  looking changes nothing 5.64|market|tcgplayer
+FAKE /v1/cards {'tcgplayerId': '126889', 'condition': 'Near Mint', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  the price is used 4.31|manual|checked-justtcg
+FAKE /v1/cards {'tcgplayerId': '126896', 'condition': 'Lightly Played', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  says when a price ran out
+OK  a typed price is untouched 1.1|manual|manual
+FAKE /v1/cards {'tcgplayerId': '126896', 'condition': 'Near Mint', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  warns before replacing a typed price
+OK  graded cards have no button
+OK  the key is not in the database
+OK  the key is encrypted 422
+OK  says when offline
+OK  the key can be removed
+OK  and the button goes away
+OK  Edit card is still there
+ALREADY ON THE LIST 1
+OK  the flag switches to Japanese
+OK  the modes slide out over the other buttons
+OK  switches to Bulk
+OK  first copy 2
+TAP 2.8 TAP 7.3 TAP 11.3 TAP 16.3 
+OK  Undo takes back the second copy 2
+OK  Bulk counts a second copy 3
+TAP 1.6 TAP 6.3 TAP 10.9 TAP 13.9 
+OK  Undo takes back a new card 3
+OK  and back to Singles
+OK  Singles leaves the count alone 3
+OK  another version is added
+OK  two rows with their own printing 2
+OK  the list is empty after saving
+SAVED ['normal|3', 'reverse|1']
+OK  a card in the Binder can be scanned again in Singles 1
+OK  switches to Lookup
+OK  works without a key
+OK  with the market price
+FAKE /v1/games {} 
+OK  key saved again
+OK  the app opens in Lookup again
+FAKE /v1/cards {'tcgplayerId': '126889', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  asks for the printing
+OK  all five prices at once ['Near Mint, $4.31', '$4.31', 'Lightly Played, $3.45', '$3.45', 'Moderately Played, $2.59', '$2.59', 'Heavily Played, $1.72', '$1.72', 'Damaged, $0.86', '$0.86', '$0.15', '$']
+OK  for one lookup [('fake', '/v1/cards', {'tcgplayerId': '126889', 'include_price_history': 'false', 'include_null_prices': 'true'})]
+OK  compares the asking price
+OK  says when a price ran out
+OK  looking adds nothing 49|50
+OK  the eBay question comes on top
+OK  and the panel is still there
+OK  saved to the wishlist
+FAKE /v1/cards {'tcgplayerId': '126896', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  the list counts them
+OK  seeing a card again uses no lookup 2
+LIST SIZE 5442
+FAKE /v1/cards {'tcgplayerId': '90421', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  the list outlives the app ['Stormfront, SH3/100', '$42.54', 'Holo', 'market', '\uf23b', 'Clears in 24 hours', 'Bounsweet, Sun &amp; Moon', '', '', 'Bounsweet', 'Bounsweet', 'Sun &amp; Moon, 18/149', '$3.45', 'Normal, LP', 'Asking $3.00', '\uf23b', 'Clears in 24 hours', '87%', 'Torracat, Sun &amp; Moon', '', '', 'Torracat', 'Torracat', 'Sun &amp; Moon, 25/149', 'Reverse Holo, NM', '$2.20', '\uf23b', 'Clears in 24 hours', 'Clear the list', 'Clear the list']
+OK  and opens with what was picked
+OK  I bought it adds the card with what was paid normal|LP|3.0|USD|tcgplayer
+[{"id":"dp7-SH3","lang":"en","name":"Voltorb","setName":"Stormfront","num":"SH3","official":100,"setId":"dp7","serieId":"dp","at":1698842902225,"variantKey":"holo","variantLabel":"Holo","condition":null,"ask":"","body":{"data":[{"tcgplayerId":"90421","variants":[{"condition":"Near Mint","printing":"
+OK  cards older than a day are deleted when the app opens []
+OK  a tag on every card ['Prices for Caterpie 1', 'Prices for Metapod 2', 'Prices for Butterfree 3', 'Prices for Paras 4']
+OK  market prices fill in ['Prices for Caterpie 1, from $0.17', 'Prices for Metapod 2, from $0.33', 'Prices for Butterfree 3, from $0.28', 'Prices for Paras 4, from $0.14', 'Prices for Parasect 5, from $0.26', 'Prices for Pinsir 6, from $0.15', 'Prices for Surskit 7, from $0.20', 'Prices for Masquerain 8, from $0.24', 'Prices for Rowlet 9, from $0.19']
+OK  at most the cards on screen are asked about (2, 2)
+OK  and more while scrolling 2
+OK  and they can be hidden
+FAKE /v1/cards {'tcgplayerId': '126889', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  the panel shows every condition, without a seller
+OK  one lookup 1
+OK  the market price beside it
+OK  opening it again uses none
+OK  adds what was picked on the panel 1
+OK  kept for the day
+OK  but not on the Lookup list
+FAKE /v1/cards {'tcgplayerId': '83775', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  a delta card is priced, even after a failed search ['Near Mint, $101.50', '$101.50', 'Lightly Played, $81.20', '$81.20', 'Moderately Played, $60.90', '$60.90', 'Heavily Played, $40.60', '$40.60', 'Damaged, $20.30', '$20.30', '$55.23']
+OK  with one lookup, by its number [('fake', '/v1/cards', {'tcgplayerId': '83775', 'include_price_history': 'false', 'include_null_prices': 'true'})]
+OK  and its stamped version gets the reverse holo price ['Near Mint, $2.20', '$2.20', 'Moderately Played, $1.32', '$1.32', 'Heavily Played, $0.88', '$0.88', 'Damaged, $0.44', '$0.44', '$82.45']
+OK  opening it again uses none
+FAKE /v1/cards {'tcgplayerId': '87426', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  so is one from Holon Phantoms [('fake', '/v1/cards', {'tcgplayerId': '87426', 'include_price_history': 'false', 'include_null_prices': 'true'})]
+FAKE /v1/cards {'q': 'Machamp', 'game': 'pokemon', 'set': 'xy-promos-pokemon', 'limit': '20', 'include_price_history': 'false'} 
+OK  a card without a number is still searched for, with one lookup [('fake', '/v1/cards', {'q': 'Machamp', 'game': 'pokemon', 'set': 'xy-promos-pokemon', 'limit': '20', 'include_price_history': 'false'})]
+FAKE /v1/cards {'q': 'Chesnaught', 'game': 'pokemon', 'set': 'xy-promos-pokemon', 'limit': '20', 'include_price_history': 'false'} 
+FAKE /v1/cards {'q': 'Chesnaught', 'game': 'pokemon', 'limit': '20', 'include_price_history': 'false'} 
+OK  or two when the set has another name there [('fake', '/v1/cards', {'q': 'Chesnaught', 'game': 'pokemon', 'set': 'xy-promos-pokemon', 'limit': '20', 'include_price_history': 'false'}), ('fake', '/v1/cards', {'q': 'Chesnaught', 'game': 'pokemon', 'limit': '20', 'include_price_history': 'false'})]
+FAKE /v1/cards {'q': 'Trevenant', 'game': 'pokemon', 'set': 'xy-promos-pokemon', 'limit': '20', 'include_price_history': 'false'} 
+OK  two cards that could fit are never guessed between ['eBay sold', 'eBay sold', 'TCGplayer', 'TCGplayer', 'JustTCG has no single card that matches this name, number and set. 78 lookups left today.', 'Add to binder', '\uf103', 'Add to binder']
+FAKE /v1/cards {'tcgplayerId': '87869', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  a logo-stamped card gets the reverse holo price ['Near Mint, $2.20', '$2.20', 'Moderately Played, $1.32', '$1.32', 'Heavily Played, $0.88', '$0.88', 'Damaged, $0.44', '$0.44', '$19.07']
+ERASE ex15-30|[{"t":"normal","cm":277235},{"t":"normal","st":["set-logo"]},{"t":"reverse","cm":277235}]
+ex15-41|[{"t":"normal","cm":277246},{"t":"normal","st":["set-logo"]},{"t":"reverse","cm":277246}]
+SETTINGS {"lookup":true,"sound":true,"grid":true,"searchGrid":true,"wishGrid":true,"words":false,"blur":true,"prefer":"tcgplayer","condition":"NM","offer":80,"auto":true,"lang":"en"}
+DAILY {'ex15-30': 'USD|market|tcgplayer|12.19', 'ex15-41': 'USD|market|tcgplayer|8.29', 'ex15-31': 'EUR|manual|manual|5.0'}
+OK  cards that only had euros get dollars {'ex15-30': 'USD|market|tcgplayer|12.19', 'ex15-41': 'USD|market|tcgplayer|8.29', 'ex15-31': 'EUR|manual|manual|5.0'}
+OK  a typed price stays EUR|manual|manual|5.0
+OK  and so does another 1.1|manual|manual
+OK  erased listing numbers are back [{"t":"normal","tp":85487},{"t":"normal","st":["set-logo"],"tp":85487}]
+[{"t":"normal","tp":89938},{"t":"normal","st":["set-logo"],"tp":89938}]
+1
+OK  and the copy used for that is gone
+OK  the chart shows ['\uf103', 'Add to binder', '', 'Back', '\uf127', '', 'Add to wishlist', '\uf377', 'Home', '\uf383', 'Home', 'Browse', '\uf55f', 'Browse', 'Scan', '\uf55a', 'Scan', 'Binder', '\uf110', 'Binder']
+OK  a printing without a price opens without closing the app 21917
+OK  and the old chart is gone ['\uf103', 'Add to binder', '', 'Back', '\uf127', '', 'Add to wishlist', '\uf377', 'Home', '\uf383', 'Home', 'Browse', '\uf55f', 'Browse', 'Scan', '\uf55a', 'Scan', 'Binder', '\uf110', 'Binder']
+OK  nor does going back
+OK  a page of prices is there at once ['Prices for Caterpie 1, from $0.17', 'Prices for Metapod 2, from $0.33', 'Prices for Butterfree 3, from $0.28', 'Prices for Paras 4, from $0.14', 'Prices for Parasect 5, from $0.26', 'Prices for Pinsir 6, from $0.15', 'Prices for Surskit 7, from $0.20', 'Prices for Masquerain 8, from $0.24', 'Prices for Rowlet 9, from $0.19']
+OK  also after scrolling ['Prices for Dartrix 10, from $0.17', 'Prices for Decidueye 11, from $0.25', 'Prices for Decidueye GX 12, $3.29', 'Prices for Grubbin 13, from $0.10', 'Prices for Fomantis 14, from $0.16', 'Prices for Lurantis GX 15, $1.37', 'Prices for Morelull 16, from $0.18', 'Prices for Shiinotic 17, from $0.45', 'Prices for Bounsweet 18, from $0.15', 'Prices for Steenee 19, from $0.17', 'Prices for Tsareena 20, from $0.36', 'Prices for Growlithe 21, from $0.29']
+OK  without asking TCGdex (57, 57)
+OK  a card never opened before has a price offline ['', '', '', '', '', '', '', '', 'Close', '', '', '', '', '', 'Celebi ☆', 'Close', '\uf24a', '', '', 'Celebi ☆, no picture', 'Celebi ☆', 'Crystal Guardians, 100/100', '100', 'Not in your binder', 'Holo', 'Holo', 'Near Mint', 'NM', '–', 'Lightly Played']
+OK  search results come as a grid, three across [242, 242, 242, 704, 704, 704, 1166, 1166, 1166, 1628, 1628, 1628, 2090, 2090, 2090]
+OK  with their prices ['Prices for Charizard 001, $124.15', 'Prices for Charizard 1, $3.18', 'Prices for Charizard TG03, $26.36', 'Prices for Charizard 010, from $4.35', 'Prices for Charizard CC002, $108.30', 'Prices for Charizard 25, from $4.40', 'Prices for Charizard SWSH066, from $99.92', 'Prices for Charizard 5, $14.09', 'Prices for Charizard 14, from $15.88', 'Prices for Charizard 3, from $13.48', 'Prices for Charizard SM158, $135.05', 'Prices for Charizard SM226, $73.52']
+OK  and a button for the list
+OK  one under the other in the list [300, 520, 741, 962, 1183, 1404, 1625, 1846, 2067, 0]
+OK  the list is remembered
+OK  the plus opens the add page
+OK  the list of sets has no such button
+OK  the wishlist grid says what each waits for ['Bounsweet, Normal, $0.15', '$0.15', 'Charizard ex, Holo, $93.32, At your $95', '$93.32', 'Umbreon VMAX, Holo, $2,030.14, Waiting for $1,800', '$2,030.14', 'Heracross δ, Holo, $48.16, Waiting for $40', '$48.16', 'Rayquaza ex δ, Holo, $348.97', '$348.97', 'Hypno, Normal, $0.21, At your $2', '$0.21']
+OK  and has its list too
+OK  the heart takes a card off 0
+OK  the setting puts the words over wishlist cards
+OK  and over search results ['Charizard', '001', '\uf103', '\uf103', 'Charizard', '001/30 30th Classic Collection', '$124.15', 'Charizard', '1', 'Charizard', "1/15 McDonald's Collection 2024", '$3.18', 'Charizard', 'TG03', '\uf103', 'Charizard', 'TG03/30 Lost Origin Trainer Gallery', '$26.36', '\uf103', '\uf103']
+FAKE /v1/cards {'tcgplayerId': '714372', 'include_price_history': 'false', 'include_null_prices': 'true'} 
+OK  which still open the prices
+OK  the card page shows every condition, on the printing picked there ['Near Mint, $2.20', '$2.20', 'Moderately Played, $1.32', '$1.32', 'Heavily Played, $0.88', '$0.88', 'Damaged, $0.44', '$0.44', '$19.07']
+OK  with one lookup at most []
+OK  and so does a card in the binder, on its own printing ['Near Mint, $2.20', '$2.20', 'Moderately Played, $1.32', '$1.32', 'Heavily Played, $0.88', '$0.88', 'Damaged, $0.44', '$0.44', '$1.32', '$0.29']
+OK  the sound switch is in Settings
+CRASH LINES 0
+
+FAILS []
