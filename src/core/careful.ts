@@ -12,7 +12,7 @@ import type { CatalogCard } from './types';
  */
 export const EXACT = 0.08; // nearer than different cards get: the closest wrong card is usually at 0.12 to 0.18
 const PATIENCE = 2600;     // how long to wait for readable text before asking, in ms
-const SLOW = 7000;         // the same when no read has come back at all, as on a slow phone
+const SLOW = 7000;         // the same when no text helps but the picture is almost exact
 const GONE_FRAMES = 4;
 const STILL = 2500;        // a card shape with no match counts as the same card for this long after it was last read
 
@@ -89,11 +89,13 @@ export class Careful {
     this.votes = [];
     if (this.held) return { do: 'wait', id: null };
     this.open = { since: this.open?.since ?? now, heard: this.open?.heard ?? 0, ids: [...new Set([...alike, ...(this.open?.ids ?? [])])].slice(0, 12) };
-    return now - this.open.since > (this.open.heard > 1 ? PATIENCE : SLOW) ? { do: 'ask', ids: this.open.ids } : { do: 'wait', id: top.id };
+    const t = now - this.open.since; // a list of cards that only look similar helps nobody, so without useful text it keeps reading
+    return (this.open.heard > 1 && t > PATIENCE) || (top.d <= EXACT && t > SLOW) ? { do: 'ask', ids: this.open.ids } : { do: 'wait', id: top.id };
   }
 
-  text(r: Reading, now: number): Decision {
-    const wait: Decision = { do: 'wait', id: null }; if (this.open) this.open.heard++;
+  /** `useful` says whether the text points to any card at all. */
+  text(r: Reading, now: number, useful = !!r): Decision {
+    const wait: Decision = { do: 'wait', id: null }; if (this.open && useful) this.open.heard++;
     if (!r) return wait;
     if (this.held?.card === r.id) { this.held.read = now; this.reads = []; return wait; }
     this.reads = [...this.reads, r.id].slice(-4);

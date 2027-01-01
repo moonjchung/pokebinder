@@ -120,9 +120,9 @@ export function Scan() {
     const now = Date.now(); lines.current = { list: l, at: now };
     if (!live) return;
     if (ja) {
-      const c = readClues(l); if (!c.names.length && !c.numbers.length) { careful.text(null, now); return; }
+      const c = readClues(l); if (!c.names.length && !c.numbers.length) return;
       const res = await identify(st.catalog, c, 'ja'); const near = (await Promise.all(careful.waitingOn().map(card))).filter((x): x is CatalogCard => !!x);
-      if (!open.current) await act(careful.text(judge(res, c, near, res.pool, (x) => bare.current?.twin(x) ?? true), now)); return;
+      if (!open.current) await act(careful.text(judge(res, c, near, res.pool, (x) => bare.current?.twin(x) ?? true), now, offers(res, c, []).length > 0)); return;
     }
     const tie = decider.waitingOn(); const clues = readClues(l);
     if (tie.length) { const pool = (await Promise.all(tie.map(card))).filter((c): c is CatalogCard => !!c); await act(decider.text(clues, pool, now)); return; }

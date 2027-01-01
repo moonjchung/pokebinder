@@ -132,7 +132,7 @@ const rig = async () => {
   const u = await C.unpictured(cat), c = new Careful(); let t = 0; const known = new Map<string, any>();
   const get = async (id: string) => { if (!known.has(id)) known.set(id, await C.getCard(cat, 'ja', id)); return known.get(id); };
   const see = async (h: any[], shape = true) => { if (h[0]) await get(h[0].id); return c.picture(h, (t += 100), shape, (id) => !u.twin(known.get(id))); };
-  const read = async (...l: [string, number, number?][]) => { const k = readClues(lines(...l)); const r = await C.identify(cat, k, 'ja'); const near = await Promise.all(c.waitingOn().map(get)); return c.text(judge(r, k, near, r.pool, (x) => u.twin(x)), t); };
+  const read = async (...l: [string, number, number?][]) => { const k = readClues(lines(...l)); const r = await C.identify(cat, k, 'ja'); const near = await Promise.all(c.waitingOn().map(get)); return c.text(judge(r, k, near, r.pool, (x) => u.twin(x)), t, offers(r, k, []).length > 0); };
   return { c, u, get, see, read, skip: (ms: number) => { t += ms; } };
 };
 const text = (name: string, num: string | null): [string, number, number?][] => [[name, 10, 40], ['HP 70', 12, 30], ['ふいをつく', 250, 30], ...(num ? [[num, 580, 12] as [string, number, number]] : [])];
@@ -148,10 +148,10 @@ test('Japanese scan: a card with no stored picture is found by its text, never b
   for (let i = 0; i < 12; i++) await r.see([], false); await r.see(next); await r.read(...text('ゴースト', '048/080')); assert.equal((await r.read(...text('ゴースト', '048/080'))).do, 'add');
 });
 test('Japanese scan: what an unreadable card offers, and a wrong number never picks a look-alike', async () => {
-  const r = await rig(); let d: any; for (let i = 0; i < 60; i++) { d = await r.see(GASTLY); assert.equal(d.do, 'wait', 'nothing read yet'); } for (let i = 0; i < 2; i++) await r.read(['ぼやけ', 10]); d = await r.see(GASTLY); assert.equal(d.do, 'ask');
+  const r = await rig(); let d: any; for (let i = 0; i < 60; i++) { d = await r.see(GASTLY); assert.equal(d.do, 'wait', 'nothing read yet'); } for (let i = 0; i < 3; i++) await r.read(['ぼやけ', 10]); d = await r.see(GASTLY); assert.equal(d.do, 'wait', 'nothing useful read'); for (let i = 0; i < 2; i++) await r.read(...text('ゴース', null)); d = await r.see(GASTLY); assert.equal(d.do, 'ask');
   const k = readClues(lines(...text('ゴース', null))), m = await C.identify(cat, k, 'ja'); const o = offers(m, k, d.ids); assert.equal(o[0], 'M3-047'); assert.equal(o.length, 8);
   assert.ok((await Promise.all(o.slice(0, 6).map(r.get))).every((c) => c.name === 'ゴース'), 'the name goes above the pictures');
-  r.c.hold(o, 6100); for (let i = 0; i < 40; i++) assert.equal((await r.see(GASTLY)).do, 'wait', 'closed without an answer: not asked again');
+  r.c.hold(o, 6200); for (let i = 0; i < 40; i++) assert.equal((await r.see(GASTLY)).do, 'wait', 'closed without an answer: not asked again');
   // Maschiff is number 47 too, in a set of 71
   const q = await rig(); await q.see(GASTLY); for (const n of ['047/060', '047/071']) for (let i = 0; i < 3; i++) assert.equal((await q.read(...text('ゴース', n))).do, 'wait', n);
 });
