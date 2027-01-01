@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useId, useMemo, useRef, useState, useSync
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent, type TextInputProps } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Animated, { Easing, useAnimatedStyle, withTiming } from 'react-native-reanimated';
-import { spread, tuck, type Box, type Tuck } from '../core/dock';
+import { echo, spread, tuck, type Box, type Tuck } from '../core/dock';
 import { BAR, BAR_SIDE, Depth, foil, Frost, page, ROW } from './glass';
 import { C } from './theme';
 
@@ -64,6 +64,12 @@ function Spot({ box, z = 1, children }: { box: Box; z?: number; children: React.
 }
 const words = (s: Slot) => (s.choice ? s.choice.options.find(([k]) => k === s.choice!.value)?.[1] ?? '' : typeof s.text === 'string' ? s.text : s.text ? s.label : '');
 
+/** A text box that keeps its own text while typing. The page hears each letter, but its answer comes back a moment later, and putting that in the box would undo letters typed since. */
+function Typed({ value, onChangeText, ...p }: TextInputProps & { value: string; onChangeText: (v: string) => void }) {
+  const [text, setText] = useState(value); const sent = useRef<string[]>([]);
+  useEffect(() => { const e = echo(sent.current, value); sent.current = e.waiting; if (e.outside) setText(value); }, [value]);
+  return <TextInput {...p} value={text} onChangeText={(v) => { sent.current.push(v); setText(v); onChangeText(v); }} />;
+}
 /** A row of buttons whose choices slide out sideways. A choice left open closes by itself, so the other buttons always come back. */
 export function Slides({ slots, room, live }: { slots: Slot[]; room: number; /** The page's newest buttons, which can be ahead of what is drawn. */ live?: () => Slot[] | undefined }) {
   const hold = !!live, now = (s: Slot) => live?.()?.find((o) => o.id === s.id) ?? s;
@@ -78,7 +84,7 @@ export function Slides({ slots, room, live }: { slots: Slot[]; room: number; /**
   const iconic = (s: Slot) => !!s.icon && !s.text;
   const at = spread(slots.map((s) => ({ id: s.id, icon: iconic(s), field: !!s.field, grow: s.grow || !!s.input, end: s.end, soft: !!s.text && !s.icon && !s.choice, options: s.choice?.options.map(([, l]) => len(l)), value: s.choice?.options.findIndex(([k]) => k === s.choice!.value),
     w: s.w ?? (s.input ? 120 : iconic(s) ? 48 : Math.ceil(len(shown(s))) + 28 + (s.icon ? 26 : 0) + (s.choice ? 19 : 0)) })), room, open);
-  const box = (s: Slot, f: Input, auto: boolean) => <TextInput accessibilityLabel={s.label} autoFocus={auto} value={f.value} onChangeText={(v) => { const n = now(s); (n.field ?? n.input)?.onChange(v); }} placeholder={f.placeholder} placeholderTextColor="#A9A7BC" autoCorrect={false} returnKeyType={f.returnKeyType ?? 'search'} maxFontSizeMultiplier={1.3}
+  const box = (s: Slot, f: Input, auto: boolean) => <Typed accessibilityLabel={s.label} autoFocus={auto} value={f.value} onChangeText={(v) => { const n = now(s); (n.field ?? n.input)?.onChange(v); }} placeholder={f.placeholder} placeholderTextColor="#A9A7BC" autoCorrect={false} returnKeyType={f.returnKeyType ?? 'search'} maxFontSizeMultiplier={1.3}
     onFocus={() => { if (hold) { typingHere = true; tell(); } }} onBlur={() => { if (hold) { typingHere = false; tell(); } }} style={x.input} />;
   return <View style={{ height: ROW }}>
     <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', opacity: 0, flexDirection: 'row', width: 4000 }}>{all.map((t) => <Text key={t} maxFontSizeMultiplier={1.3} numberOfLines={1} style={x.t} onLayout={(e) => { const w = Math.ceil(e.nativeEvent.layout.width) + 1; setWide((o) => (o[t] === w ? o : { ...o, [t]: w })); }}>{t}</Text>)}</View>

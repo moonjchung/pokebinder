@@ -42,3 +42,8 @@ export function tuck(s: Tuck, at: number, max: number): Tuck {
   if (s.hidden) { const turn = Math.max(s.turn, y); return turn - y > 18 ? { turn: y, hidden: false } : { turn, hidden: true }; }
   const turn = Math.min(s.turn, y); return y - turn > 36 ? { turn: y, hidden: true } : { turn, hidden: false };
 }
+
+/** A page sends back what was typed, late and sometimes skipping a few. Only something that was never typed, like a cleared search, is news to the box. */
+export function echo(waiting: string[], value: string): { waiting: string[]; outside: boolean } {
+  const i = waiting.lastIndexOf(value); return i < 0 ? { waiting: [], outside: true } : { waiting: waiting.slice(i + 1), outside: false };
+}
