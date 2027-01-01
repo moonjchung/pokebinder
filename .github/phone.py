@@ -6,7 +6,8 @@ def shot(x):
     global n; n += 1
     open(f'smoke/{n:02d}-{x}.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
 def nodes():
-    sh('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); x = sh('shell', 'cat', '/sdcard/u.xml')
+    sh('shell', 'rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml');  # an old one would be read again when this fails
+    x = sh('shell', 'cat', '/sdcard/u.xml')
     out = []
     for m in re.finditer(r'<node [^>]*>', x):
         g = lambda k: (re.search(k + r'="([^"]*)"', m[0]) or [0, ''])[1]

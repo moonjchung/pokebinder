@@ -11,6 +11,7 @@ import { artist, setSymbol } from '../src/core/symbols';
 import symbols from '../src/core/symbols.json';
 import { addScan, addVersion, takeBack } from '../src/core/tray';
 import { readClues, type OcrLine } from '../src/core/match';
+import { Careful, hasPicture, judge, offers, Unpictured } from '../src/core/careful'; import { readFileSync } from 'node:fs';
 import { parseQuery, numKey } from '../src/core/text';
 import { isGeneralPrice, summarize, money, parseAmount } from '../src/core/money';
 import { parseCsv, readImport, toCsv } from '../src/core/csv';
@@ -117,6 +118,57 @@ test('live scan: look-alikes are settled by the number, or asked about, never gu
   for (let i = 0; i < 30; i++) assert.equal(d.picture(two, (t += 100)).do, 'wait');
   d = new Decider(); t = 0; let r: any; for (let i = 0; i < 16; i++) { r = d.picture(two, (t += 100)); if (r.do !== 'wait') break; }
   assert.equal(r.do, 'ask'); assert.deepEqual([...r.ids].sort(), ['sv03-125', 'sv03-223']);
+});
+
+test('Japanese scan: the list of stored pictures matches the picture file', async () => {
+  const b = readFileSync('assets/fingerprints.bin'); const have = new Set<string>(); let o = 8;
+  for (let i = b.readUInt32LE(4); i > 0; i--) { const n = b[o + 1]; if (b[o] === 1) have.add(b.toString('utf8', o + 2, o + 2 + n)); o += 2 + n + 64; }
+  const all = await cat.getAllAsync<any>("SELECT id, setId FROM cards WHERE lang='ja'"); assert.ok(have.size > 7000);
+  assert.deepEqual(all.filter((c) => have.has(c.id) !== hasPicture(c)), []);
+});
+// The Gastly a user scanned on January 1, 2027, with the matches the phone gave
+const GASTLY = [['SV10-064', 0.155], ['SV5K-046', 0.162], ['SV2P-047', 0.165], ['SV10-058', 0.17], ['S8b-108', 0.172], ['SV2D-054', 0.172]].map(([i, d]) => hit(i as string, d as number));
+const rig = async () => {
+  const u = await C.unpictured(cat), c = new Careful(); let t = 0; const known = new Map<string, any>();
+  const get = async (id: string) => { if (!known.has(id)) known.set(id, await C.getCard(cat, 'ja', id)); return known.get(id); };
+  const see = async (h: any[], shape = true) => { if (h[0]) await get(h[0].id); return c.picture(h, (t += 100), shape, (id) => !u.twin(known.get(id))); };
+  const read = async (...l: [string, number, number?][]) => { const k = readClues(lines(...l)); const r = await C.identify(cat, k, 'ja'); const near = await Promise.all(c.waitingOn().map(get)); return c.text(judge(r, k, near, r.pool, (x) => u.twin(x)), t, offers(r, k, []).length > 0); };
+  return { c, u, get, see, read, skip: (ms: number) => { t += ms; } };
+};
+const text = (name: string, num: string | null): [string, number, number?][] => [[name, 10, 40], ['HP 70', 12, 30], ['ふいをつく', 250, 30], ...(num ? [[num, 580, 12] as [string, number, number]] : [])];
+test('Japanese scan: a card with no stored picture is found by its text, never by a look-alike', async () => {
+  const r = await rig(); for (let i = 0; i < 12; i++) assert.equal((await r.see(GASTLY)).do, 'wait', 'a similar picture adds nothing');
+  assert.equal((await r.read(...text('ゴース', 'M3 047/080 C'))).do, 'wait', 'one read is not enough');
+  assert.deepEqual(await r.read(...text('ゴース', 'M3 047/080 C')), { do: 'add', id: 'M3-047' });
+  // Still lying there, with look-alikes coming and going
+  for (let i = 0; i < 90; i++) { assert.equal((await r.see(i % 3 ? GASTLY : [hit('SV3a-040', 0.187), hit('SV3-074', 0.19)])).do, 'wait'); if (i % 9 === 0) assert.equal((await r.read(...text('ゴース', '047/080'))).do, 'wait'); }
+  // The next card slides in with no gap
+  const next = [hit('SV5K-046', 0.16), hit('SV3a-034', 0.18)]; await r.see(next); await r.read(...text('ゴースト', '048/080')); assert.deepEqual(await r.read(...text('ゴースト', '048/080')), { do: 'add', id: 'M3-048' });
+  // Away and back: a second copy
+  for (let i = 0; i < 12; i++) await r.see([], false); await r.see(next); await r.read(...text('ゴースト', '048/080')); assert.equal((await r.read(...text('ゴースト', '048/080'))).do, 'add');
+});
+test('Japanese scan: what an unreadable card offers, and a wrong number never picks a look-alike', async () => {
+  const r = await rig(); let d: any; for (let i = 0; i < 60; i++) { d = await r.see(GASTLY); assert.equal(d.do, 'wait', 'nothing read yet'); } for (let i = 0; i < 3; i++) await r.read(['ぼやけ', 10]); d = await r.see(GASTLY); assert.equal(d.do, 'wait', 'nothing useful read'); for (let i = 0; i < 2; i++) await r.read(...text('ゴース', null)); d = await r.see(GASTLY); assert.equal(d.do, 'ask');
+  const k = readClues(lines(...text('ゴース', null))), m = await C.identify(cat, k, 'ja'); const o = offers(m, k, d.ids); assert.equal(o[0], 'M3-047'); assert.equal(o.length, 8);
+  assert.ok((await Promise.all(o.slice(0, 6).map(r.get))).every((c) => c.name === 'ゴース'), 'the name goes above the pictures');
+  r.c.hold(o, 6200); for (let i = 0; i < 40; i++) assert.equal((await r.see(GASTLY)).do, 'wait', 'closed without an answer: not asked again');
+  // Maschiff is number 47 too, in a set of 71
+  const q = await rig(); await q.see(GASTLY); for (const n of ['047/060', '047/071']) for (let i = 0; i < 3; i++) assert.equal((await q.read(...text('ゴース', n))).do, 'wait', n);
+});
+test('Japanese scan: cards with a stored picture stay quick', async () => {
+  const r = await rig(); const all = (await cat.getAllAsync<any>("SELECT id FROM cards WHERE lang='ja' ORDER BY id")).map((x) => x.id); const cards = []; for (let i = 0; i < all.length; i += 60) { const c = await r.get(all[i]); if (hasPicture(c)) cards.push(c); }
+  const own = cards.find((c) => !r.u.twin(c)), shared = cards.find((c) => r.u.twin(c) && c.official && /^\d+$/.test(c.num));
+  await r.see([hit(own.id, 0.05), hit('x', 0.2)]); assert.deepEqual(await r.see([hit(own.id, 0.05), hit('x', 0.2)]), { do: 'add', id: own.id });
+  for (let i = 0; i < 30; i++) assert.equal((await r.see(i % 9 ? [hit(own.id, 0.06)] : [hit('SV5K-046', 0.2)])).do, 'wait', 'glare does not add it twice');
+  const q = await rig(); for (let i = 0; i < 5; i++) assert.equal((await q.see([hit(shared.id, 0.05)])).do, 'wait', 'a reprint without a picture could be meant');
+  assert.deepEqual(await q.read(...text(shared.name, `${shared.num}/${shared.official}`)), { do: 'add', id: shared.id });
+  const s = await rig(); for (let i = 0; i < 4; i++) assert.equal((await s.see([hit(own.id, 0.15)])).do, 'wait'); assert.deepEqual(await s.read(...text(own.name, null)), { do: 'add', id: own.id }, 'a fair picture plus its name');
+});
+test('Japanese scan: text from every kind of card finds it, and never a wrong one', async () => {
+  const r = await rig(); const rows = (await cat.getAllAsync<any>("SELECT c.id,c.name,c.num,c.setId,s.official FROM cards c JOIN sets s ON s.lang=c.lang AND s.id=c.setId WHERE c.lang='ja' AND s.official > 0 AND s.release > '2016-12' AND c.num GLOB '[0-9]*' ORDER BY c.id")).filter((c) => !hasPicture(c));
+  let n = 0, right = 0, wrong = 0, glued = 0; const miss: string[] = [];
+  for (let i = 0; i < rows.length; i += 17) { const c = rows[i]; n++; for (const [name, num] of [[c.name, `${c.setId} ${c.num}/${String(c.official).padStart(3, '0')} C`], [`たね${c.name}`, `${c.setId}${c.num}/${String(c.official).padStart(3, '0')}C`]]) { const q = await rig(); await q.see(GASTLY); await q.read(...text(name, num)); const d: any = await q.read(...text(name, num)); if (d.do === 'add') { if (d.id === c.id) name === c.name ? right++ : glued++; else { wrong++; miss.push(`${c.id}>${d.id}`); } } else if (name === c.name) miss.push(c.id + d.do); } }
+  console.log(`   Japanese cards without a picture ${n}: clean text ${right}, text run together ${glued}, wrong ${wrong}`, miss.slice(0, 12).join(' ')); assert.equal(wrong, 0); assert.ok(right / n > 0.93);
 });
 
 test('search: number, set size, name, padding, Japanese by English name', async () => {

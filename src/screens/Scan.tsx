@@ -7,12 +7,13 @@ import { CardCamera, type OcrLine, type PictureHit } from '../../modules/card-oc
 import type { CatalogCard, Condition } from '../core/types';
 import { Decider, SURE, type Decision } from '../core/decide';
 import { addScan, addVersion, takeBack, type ScanMode } from '../core/tray';
+import { Careful, hasPicture, judge, offers, type Unpictured } from '../core/careful';
 import { readClues } from '../core/match';
 import { findVariant } from '../core/variants';
 import { bestQuote, quotesFor } from '../core/prices';
 import { calcOffer, money, parseAmount } from '../core/money';
 import { addCopies } from '../db/binder';
-import { getCard, identify } from '../db/catalog';
+import { getCard, identify, unpictured } from '../db/catalog';
 import { getLive, type LiveResult } from '../services/pricing';
 import { useStore } from '../store';
 import { Btn, C, CardImage, Chip, ChipRow, Chips, Confirm, Dim, Empty, Field, FlagSwap, H, Icon, IconBtn, Notice, Row, Sheet, T, Top } from '../ui/kit';
@@ -44,7 +45,7 @@ export function Scan() {
   const [auto, setAuto] = useState(true); const [torch, setTorch] = useState(false); const [lang, setLang] = useState(st.settings.lang);
   const list = useTray(); const [status, setStatus] = useState(HINT);
   const [choices, setChoices] = useState<CatalogCard[] | null>(null); const [review, setReview] = useState(false); const [manual, setManual] = useState(false); const [active, setActive] = useState(true);
-  const decider = useRef(new Decider()).current; const hits = useRef<{ list: PictureHit[]; at: number }>({ list: [], at: 0 }); const lines = useRef<{ list: OcrLine[]; at: number }>({ list: [], at: 0 });
+  const decider = useRef(new Decider()).current; const careful = useRef(new Careful()).current; const ja = lang === 'ja'; const bare = useRef<Unpictured | null>(null); const hits = useRef<{ list: PictureHit[]; at: number }>({ list: [], at: 0 }); const lines = useRef<{ list: OcrLine[]; at: number }>({ list: [], at: 0 });
   const seen = useRef<{ last: string | null; added: string | null }>({ last: null, added: null }); const cards = useRef(new Map<string, CatalogCard>()); const open = useRef(false);
   useEffect(() => { const s = AppState.addEventListener('change', (x) => setActive(x === 'active')); return () => s.remove(); }, []);
   useEffect(() => { Asset.fromModule(require('../../assets/fingerprints.bin')).downloadAsync().then((f) => setPrints(f.localUri ?? f.uri)).catch(() => setProblem('The card pictures could not be loaded. Cards will be read by their text.')); }, []);
@@ -55,7 +56,8 @@ export function Scan() {
   const [last, setLast] = useState<{ card: CatalogCard; entry: number; qty: number } | null>(null);
   // A card that was seen again, or a short message
   const [repeat, setRepeat] = useState<CatalogCard | string | null>(null); const [mark, setMark] = useState(''); const marks = useRef(0);
-  const [mode, setMode] = useState<Mode>(lastMode ?? (st.settings.lookup ? 'lookup' : 'singles')); const looked = useLooked(); const [looking, setLooking] = useState<{ card: CatalogCard; from: Looked | null } | null>(null); const [history, setHistory] = useState(false); useEffect(sweep, []); useEffect(() => { decider.gone = mode === 'bulk' ? BULK_GONE : SINGLES_GONE; }, [mode, decider]);
+  const [mode, setMode] = useState<Mode>(lastMode ?? (st.settings.lookup ? 'lookup' : 'singles')); const looked = useLooked(); const [looking, setLooking] = useState<{ card: CatalogCard; from: Looked | null } | null>(null); const [history, setHistory] = useState(false); useEffect(sweep, []); useEffect(() => { decider.gone = careful.gone = mode === 'bulk' ? BULK_GONE : SINGLES_GONE; }, [mode, decider, careful]);
+  useEffect(() => { if (ja && !bare.current) void unpictured(st.catalog).then((u) => { bare.current = u; }).catch(() => {}); }, [ja, st.catalog]);
   useEffect(() => { if (!repeat) return; const t = setTimeout(() => setRepeat(null), 2600); return () => clearTimeout(t); }, [repeat, mark]);
   useEffect(() => { void setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {}); }, []);
   /** Turns the outline mint. The count makes a second copy of the same card count as new. */
@@ -85,29 +87,43 @@ export function Scan() {
   const undo = () => { if (!last) return; setTray((l) => takeBack(l, last.entry)); setRepeat(`Took back ${last.card.name}${last.qty > 1 ? `, ${last.qty - 1} left` : ''}`); setStatus(HINT); hide(); };
   const pickMode = (m: Mode) => { lastMode = m; setMode(m); if (st.settings.lookup !== (m === 'lookup')) st.set('lookup', m === 'lookup'); hide(); setRepeat(m === 'lookup' ? 'Lookup: shows prices, adds nothing' : m === 'bulk' ? 'Bulk: repeats are counted' : 'Singles: each card counts once'); };
   const reopen = async (l: Looked) => { const c = await getCard(st.catalog, l.lang, l.id).catch(() => null); if (c) { setHistory(false); setLooking({ card: c, from: l }); } };
-  const swapLang = () => { const l = lang === 'ja' ? 'en' : 'ja'; setLang(l); st.set('lang', l); seen.current = { last: null, added: null }; decider.reset(); hits.current.list = []; setRepeat(l === 'ja' ? 'Scanning Japanese cards' : 'Scanning English cards'); };
+  const swapLang = () => { const l = lang === 'ja' ? 'en' : 'ja'; setLang(l); st.set('lang', l); seen.current = { last: null, added: null }; decider.reset(); careful.reset(); hits.current.list = []; lines.current.list = []; setRepeat(l === 'ja' ? 'Scanning Japanese cards' : 'Scanning English cards'); };
 
   const card = useCallback(async (id: string) => { const k = lang + id; const c = cards.current.get(k) ?? (await getCard(st.catalog, lang, id)); if (c) cards.current.set(k, c); return c; }, [lang, st.catalog]);
   const askWhich = useCallback(async (ids: string[]) => { if (open.current) return; open.current = true; const l = (await Promise.all(ids.map(card))).filter((c): c is CatalogCard => !!c); if (l.length) setChoices(l); else open.current = false; }, [card]);
+  /** For Japanese cards: what the text says goes above what the picture looks like. */
+  const offer = useCallback(async (near: string[]) => { const fresh = Date.now() - lines.current.at < 4000, clues = fresh ? readClues(lines.current.list) : null; return offers(clues && (await identify(st.catalog, clues, 'ja')), clues, near); }, [st.catalog]);
   const act = useCallback(async (d: Decision) => {
+    if (d.do === 'ask' && ja) { if (!open.current) await askWhich(await offer(d.ids)); return; }
     if (d.do === 'add') { const c = await card(d.id); if (c) { queue(c); seen.current = { last: c.id, added: c.id }; } }
     else if (d.do === 'ask') await askWhich(d.ids);
-  }, [card, queue, askWhich]);
+  }, [card, queue, askWhich, ja, offer]);
 
   const paused = !!choices || review || manual || !!looking || history || !active;
   const live = auto && !paused;
   useEffect(() => { open.current = !!choices; }, [choices]);
 
-  const onPictures = useCallback((l: PictureHit[]) => {
+  const onPictures = useCallback((l: PictureHit[], shape: boolean) => {
     const now = Date.now(); hits.current = { list: l, at: now };
     if (!live) return;
+    if (ja) {
+      if (l[0]) void card(l[0].id); // so its name is at hand for the next frame
+      const d = careful.picture(l, now, shape, (id) => { const c = cards.current.get(`ja${id}`); return !!c && !!bare.current && !bare.current.twin(c); });
+      if (d.do !== 'wait') void act(d); else { const t = careful.trying(now); setStatus(t > 1100 ? 'Hold closer, so the number at the bottom is sharp' : t > 250 ? 'Reading the name and number' : HINT); }
+      return;
+    }
     const d = decider.picture(l, now);
     if (d.do === 'wait') { if (d.id) void card(d.id).then((c) => c && setStatus(decider.waitingOn().length ? `${c.name}. Reading the number to tell its versions apart` : c.name)); else if (!l.length) setStatus(HINT); } else void act(d);
-  }, [live, decider, act, card]);
+  }, [live, decider, careful, ja, act, card]);
 
   const onLines = useCallback(async (l: OcrLine[]) => {
     const now = Date.now(); lines.current = { list: l, at: now };
     if (!live) return;
+    if (ja) {
+      const c = readClues(l); if (!c.names.length && !c.numbers.length) return;
+      const res = await identify(st.catalog, c, 'ja'); const near = (await Promise.all(careful.waitingOn().map(card))).filter((x): x is CatalogCard => !!x);
+      if (!open.current) await act(careful.text(judge(res, c, near, res.pool, (x) => bare.current?.twin(x) ?? true), now, offers(res, c, []).length > 0)); return;
+    }
     const tie = decider.waitingOn(); const clues = readClues(l);
     if (tie.length) { const pool = (await Promise.all(tie.map(card))).filter((c): c is CatalogCard => !!c); await act(decider.text(clues, pool, now)); return; }
     if (hits.current.list[0]?.d <= SURE) return; // the picture is enough
@@ -117,15 +133,18 @@ export function Scan() {
     if (!res.confident || !top) { seen.current.last = null; return; }
     if (seen.current.added === top.id) return;
     if (seen.current.last === top.id) { queue(top); decider.hold([top.id], now); seen.current = { last: top.id, added: top.id }; } else { seen.current.last = top.id; setStatus(`Checking ${top.name}`); }
-  }, [live, decider, act, card, lang, queue, st.catalog]);
+  }, [live, decider, careful, ja, act, card, lang, queue, st.catalog]);
 
   /** The button: offer whatever the camera has right now. */
   const pickNow = async () => {
     const now = Date.now(); const near = now - hits.current.at < 1500 ? hits.current.list.filter((h) => h.d < SURE + 0.08).slice(0, 8).map((h) => h.id) : [];
+    if (ja) { const ids = await offer(near); if (ids.length) return askWhich(ids); return setStatus('No match yet. Hold closer and avoid glare, or search by name.'); }
     if (near.length) return askWhich(near);
     const res = now - lines.current.at < 4000 ? await identify(st.catalog, readClues(lines.current.list), lang) : null;
     if (res?.matches.length) setChoices(res.matches.map((m) => m.card)); else setStatus('No match yet. Avoid glare, or search by name.');
   };
+  /** The card in view has been answered, or waved away, so it isn't asked about again. */
+  const settled = (l: CatalogCard[], c: CatalogCard | null) => { const ids = l.map((x) => x.id), now = Date.now(); if (ja) careful.hold(ids, now, c?.id ?? null, !c || !hasPicture(c)); else decider.hold(ids, now); };
   const count = list.reduce((n, e) => n + e.qty, 0); const { room } = useBar(false); const { width } = useWindowDimensions();
 
   return <View style={{ flex: 1 }}>
@@ -133,7 +152,7 @@ export function Scan() {
     <View style={{ flex: 1 }}>
       {!perm ? null : !perm.granted ? <Empty title="Use the camera to scan" body="Cards are read on this phone. The video is never saved or sent anywhere."><Btn kind="main" label={perm.canAskAgain ? 'Allow camera' : 'Turn on Camera in phone settings'} disabled={!perm.canAskAgain} onPress={ask} /><Btn label="Search by name instead" onPress={() => setManual(true)} /></Empty>
         : !CardCamera ? <Empty title="Scanning needs the installed app" body="You can still find cards by name."><Btn label="Search by name" onPress={() => setManual(true)} /></Empty>
-        : <View style={x.cam}><CardCamera style={StyleSheet.absoluteFill} running={!paused} japanese={lang === 'ja'} torch={torch && active} found={mark} fingerprints={prints} onReady={() => { setReady(true); setProblem((m) => (m?.startsWith('The camera') ? null : m)); }} onScan={(e) => onPictures(e.nativeEvent.hits)} onText={(e) => void onLines(e.nativeEvent.lines)} onProblem={(e) => setProblem(e.nativeEvent.message)} />
+        : <View style={x.cam}><CardCamera style={StyleSheet.absoluteFill} running={!paused} japanese={lang === 'ja'} torch={torch && active} found={mark} fingerprints={prints} onReady={() => { setReady(true); setProblem((m) => (m?.startsWith('The camera') ? null : m)); }} onScan={(e) => onPictures(e.nativeEvent.hits, e.nativeEvent.card)} onText={(e) => void onLines(e.nativeEvent.lines)} onProblem={(e) => setProblem(e.nativeEvent.message)} />
           {last ? null : repeat && typeof repeat !== 'string' && !problem ? <View accessibilityLiveRegion="polite" style={[x.status, x.repeat]}><Icon name="checkmark-circle-outline" size={28} color={C.up} /><View style={{ flex: 1 }}><T style={{ fontWeight: '700' }} lines={1}>Already scanned: {repeat.name}, {cardNo(repeat)}</T><Dim>Have another? Change the count in Review.</Dim></View></View> : <View style={x.status}><T style={{ textAlign: 'center' }}>{problem ?? (typeof repeat === 'string' ? repeat : status)}</T></View>}</View>}
       {last ? <Animated.View pointerEvents={mode === 'bulk' ? 'auto' : 'none'} accessibilityLiveRegion="assertive" style={[x.done, { opacity: pop, transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }]}><CardImage card={last.card} width={54} /><View style={{ flex: 1 }}><T style={{ color: x.ink.color, fontWeight: '800', fontSize: 18 }}>Scanned</T><T style={{ color: x.ink.color, fontWeight: '600' }} lines={1}>{last.card.name}{last.qty > 1 ? ` ×${last.qty}` : ''}</T><T style={{ color: x.ink.color }} lines={1}>{last.card.setName}, {cardNo(last.card)}</T></View>{mode === 'bulk' ? <Pressable accessibilityRole="button" accessibilityLabel={`Undo ${last.card.name}`} onPress={undo} hitSlop={8} style={({ pressed }) => [x.undo, pressed && { opacity: 0.75 }]}><T style={{ color: '#DFFBEF', fontWeight: '700' }}>Undo</T></Pressable> : <Icon name="checkmark-circle" size={40} color={x.ink.color} />}</Animated.View> : null}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: flash }]} />
@@ -146,7 +165,7 @@ export function Scan() {
       <View style={{ flexDirection: 'row', gap: 10 }}><Btn style={{ flex: 1 }} icon="search" label="By name" onPress={() => setManual(true)} /><Btn style={{ flex: 1 }} icon="scan" label="Pick match" disabled={!perm?.granted || !ready} onPress={() => void pickNow()} /></View>
       {mode === 'lookup' ? (looked.length ? <Btn kind="main" icon="time-outline" label={`Looked at: ${looked.length} ${looked.length === 1 ? 'card' : 'cards'}`} onPress={() => { sweep(); setHistory(true); }} /> : null) : count ? <Btn kind="main" icon="albums" label={`Review ${count} ${count === 1 ? 'card' : 'cards'}`} onPress={() => setReview(true)} /> : null}
     </View>
-    {choices ? <Sheet title="Which one is it?" onClose={() => { decider.hold(choices.map((c) => c.id), Date.now()); setChoices(null); }} footer={<Btn label="None of these, search by name" onPress={() => { decider.hold(choices.map((c) => c.id), Date.now()); setChoices(null); setManual(true); }} />}><View style={{ marginHorizontal: -16 }}>{choices.map((c) => <CardLine key={c.id} card={c} onPress={() => { queue(c); seen.current = { last: c.id, added: c.id }; decider.hold(choices.map((o) => o.id), Date.now()); setChoices(null); }} />)}</View></Sheet> : null}
+    {choices ? <Sheet title="Which one is it?" onClose={() => { settled(choices, null); setChoices(null); }} footer={<Btn label="None of these, search by name" onPress={() => { settled(choices, null); setChoices(null); setManual(true); }} />}><View style={{ marginHorizontal: -16 }}>{choices.map((c) => <CardLine key={c.id} card={c} onPress={() => { queue(c); seen.current = { last: c.id, added: c.id }; settled(choices, c); setChoices(null); }} />)}</View></Sheet> : null}
     {manual ? <PickCard title="Find a card" onClose={() => setManual(false)} onPick={(c) => { queue(c); setManual(false); }} /> : null}
     {history ? <LookedSheet onOpen={(l) => void reopen(l)} onClose={() => setHistory(false)} /> : null}
     {looking ? <LookupSheet key={looking.card.lang + looking.card.id} {...looking} onClose={() => { decider.hold([looking.card.id], Date.now()); if (looking.from) setHistory(true); setLooking(null); }} /> : null}

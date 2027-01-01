@@ -188,7 +188,8 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     post { if (!gone) onScan(mapOf("hits" to hits, "card" to (n >= 0), "ms" to ms.toInt())) }
 
     // Text settles look-alikes, and covers cards that have no stored picture
-    val unsure = best > SURE || rival - best < CLOSE
+    // Two in five Japanese cards have no stored picture, and then the nearest one is a different card, so those are always read
+    val unsure = best > SURE || rival - best < CLOSE || (japanese && !scannedNow)
     if (unsure && t0 - readAt > (if (n >= 0) 300 else 700) && reading.compareAndSet(false, true)) {
       readAt = t0
       try {
@@ -217,14 +218,29 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     val outH = if (card == null) h else (outW * 88f / 63f).toInt()
     val px = IntArray(outW * outH)
     Vision.crop(y.buffer, u.buffer, v.buffer, y.rowStride, u.rowStride, u.pixelStride, image.width, image.height, rot, q, outW, outH, px)
-    val bmp = Bitmap.createBitmap(px, outW, outH, Bitmap.Config.ARGB_8888)
     val jp = japanese
+    val bmp = if (jp && card != null) {
+      // The number is tiny, so both bottom corners are added below the card at twice the size
+      val fh = (outH * FOOT * 2).toInt()
+      val all = Bitmap.createBitmap(outW, outH + fh * 2, Bitmap.Config.ARGB_8888)
+      all.setPixels(px, 0, outW, 0, 0, outW, outH)
+      fun at(s: Float, t: Float, k: Int) = (q[k] * (1 - s) + q[2 + k] * s) * (1 - t) + (q[6 + k] * (1 - s) + q[4 + k] * s) * t
+      val foot = IntArray(outW * fh)
+      for (i in 0..1) {
+        val a = i * .5f
+        val part = floatArrayOf(at(a, 1 - FOOT, 0), at(a, 1 - FOOT, 1), at(a + .5f, 1 - FOOT, 0), at(a + .5f, 1 - FOOT, 1), at(a + .5f, 1f, 0), at(a + .5f, 1f, 1), at(a, 1f, 0), at(a, 1f, 1))
+        Vision.crop(y.buffer, u.buffer, v.buffer, y.rowStride, u.rowStride, u.pixelStride, image.width, image.height, rot, part, outW, fh, foot)
+        all.setPixels(foot, 0, outW, 0, outH + fh * i, outW, fh)
+      }
+      all
+    } else Bitmap.createBitmap(px, outW, outH, Bitmap.Config.ARGB_8888)
     val reader = synchronized(this) {
       recognizer ?: (if (jp) TextRecognition.getClient(JapaneseTextRecognizerOptions.Builder().build()) else TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)).also { recognizer = it }
     }
     reader.process(InputImage.fromBitmap(bmp, 0))
       .addOnSuccessListener { r ->
         val lines = r.textBlocks.flatMap { it.lines }.mapNotNull { l -> l.boundingBox?.let { b -> mapOf("text" to l.text, "x" to b.left, "y" to b.top, "w" to b.width(), "h" to b.height()) } }
+        if (jp) Log.d(TAG, "read " + lines.joinToString(" / ") { it["text"].toString() }.take(300))
         if (!gone) onText(mapOf("lines" to lines, "card" to (card != null)))
       }
       .addOnFailureListener { Log.w(TAG, "text", it) }
@@ -245,6 +261,7 @@ class CardCameraView(context: Context, appContext: AppContext) : ExpoView(contex
     private const val TAG = "CardCamera"
     const val SURE = 0.25f // keep equal to src/core/decide.ts
     const val CLOSE = 0.05f
+    private const val FOOT = .13f // the share of a card's height that holds its number
     @Volatile private var loaded = 0
     private var configured = false
 

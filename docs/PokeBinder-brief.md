@@ -1,6 +1,6 @@
 # PokéBinder brief
 
-Updated January 1, 2027, for version 1.5.0 (Android build 25). This replaces the earlier brief and its v4 fix list.
+Updated January 1, 2027, for version 1.5.1 (Android build 26). This replaces the earlier brief and its v4 fix list.
 
 ## What it is
 
@@ -68,6 +68,9 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 - `src/core/tray.ts` decides what a repeat does to the scan list in Singles and in Bulk.
 - `src/core/decide.ts` turns frames into one card, waits for the number on look-alikes, and never adds a card twice while it stays in view.
 - Cards with no stored picture (about 1,600 English and 5,800 Japanese) are still read by name and number.
+- Japanese cards follow stricter rules (`src/core/careful.ts`), because 42% have no stored picture, and about 9 in 10 from sets since June 2025. A picture is enough alone only when it is almost exact (0.08 or less) and no unpictured card of the same era shares its name. Otherwise the printed name and number decide, out of every card. Text that only the text supports must be read twice. If the text points to a card whose picture should have matched and didn't, the app asks. "Pick match" lists cards that fit the text first. English cards still use the older rules in `src/core/decide.ts`.
+- `src/core/pictured.json` lists which Japanese cards have a stored picture. Rebuild it together with `assets/fingerprints.bin`; a test fails if they differ.
+- TCGplayer's pictures can't fill the gap: its terms forbid scraping, and using its content in other products, without written permission.
 - `assets/fingerprints.bin` holds fingerprints only. To rebuild it after new sets: update the catalog, run the "Collect pictures" workflow, then "Test picture matching", and copy the file from the `picture-results` branch.
 
 ## Rules the code keeps
@@ -82,6 +85,7 @@ TCGdex has no printing data for about 3,000 English cards, mostly XY and Sun & M
 
 ## Tested
 
+- Version 1.5.1 (build 26): Japanese scanning. 87 logic tests pass, including the matches a user's phone gave for Gastly 047/080, and made-up text for 176 cards without pictures, all found, none wrong. On an Android 14 emulator with a camera video, one card per run: a card with a stored picture, a Gastly that shares its name with unpictured cards, and a made-up card with no stored picture were each scanned once and correctly. Not tried with a real card or a physical phone. An unpictured card's outline stays violet after scanning. The Gastly with a stored picture was asked about once, by a slow test machine, before being added. In the full tour Android 11 passed every step; Android 14 missed two steps through the test itself (it scrolled past the sound switch, and most likely the made-up camera scene was scanned as a card).
 - Version 1.5.0 (build 25): grids for search and the wishlist, the "Cards in a grid" setting, and prices for every condition from both card pages. Search boxes keep their own text while typing, because a slow answer could undo letters typed since. 82 logic tests pass. On Android 14, updating from a full collection, every step passed. On Android 11 every new step passed, but in the last run some scan steps failed when the test machine dropped typed letters in "Find a card"; the same steps passed on it earlier that day, and scanning code is unchanged. Typing at full speed went wrong 1 time in 24 before the fix and 0 in 24 after. JustTCG prices came from a stand-in.
 - Version 1.4.1 (build 24): restores listing numbers that older versions erased when TCGdex's answer had none, once, by comparing with the shipped card list, and no longer erases them. Also dollar prices without an answer from TCGdex, and a crash on the card details page when a printing without a price was picked while another one's chart was showing. 79 logic tests pass. On Android 14 and 11, with the numbers erased first as an older version left them: the numbers came back, euros became dollars with TCGdex's real answers, a typed price stayed, and the card page no longer closes the app. Always test updates on a card list an older version has used, not only on a fresh install.
 - Version 1.4.0 (build 23): daily dollar prices. 76 logic tests pass. On Android 14 and 11, with the real price file: two Dragon Frontiers cards went from euros to dollars, typed prices stayed, a page of price tags filled in without asking TCGdex, and a card never opened before had a price offline. Each phone passed every step at least once with this app code, except the JustTCG steps after Lookup, which passed on Android 11 only. One start on Android 14 crashed in Hermes, a known problem of the x86_64 test machines (facebook/hermes#1873) that isn't expected on phones. On phones that had used an older version it kept showing euros, because those versions had erased the listing numbers.
