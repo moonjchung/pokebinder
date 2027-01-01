@@ -1,5 +1,5 @@
 import type { Quote, RawVariant, Variant } from './types';
-import { asSold, isFirstEdition, oddity, toVariants, variantKey } from './variants';
+import { asSold, isFirstEdition, oddity, ordinaryListing, toVariants, variantKey } from './variants';
 
 const pos = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
 const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
@@ -51,11 +51,11 @@ export function parseLiveCard(raw: any, known: RawVariant[] = [], daily: Daily |
     if (tp && v.pricing?.tcgplayer) tcg[tp] = v.pricing.tcgplayer;
     if (cm && v.pricing?.cardmarket) mkt[cm] = v.pricing.cardmarket;
   }
-  const tp = id(raw?.thirdParty?.tcgplayer) ?? listing;
   const cm = id(raw?.thirdParty?.cardmarket) ?? null;
-  if (tp && raw?.pricing?.tcgplayer) tcg[tp] = raw.pricing.tcgplayer;
   // TCGdex can leave a listing number out that the catalog has
   if (rawVs.some((v) => !v.tp)) { const had = toVariants(known); for (const v of rawVs) v.tp ??= had.find((k) => k.key === variantKey(v))?.tp; }
+  const tp = id(raw?.thirdParty?.tcgplayer) ?? listing ?? (rawVs.some((v) => v.tp) ? null : ordinaryListing(known));
+  if (tp && raw?.pricing?.tcgplayer) tcg[tp] = raw.pricing.tcgplayer;
   if (daily) for (const n of new Set([tp, ...rawVs.map((v) => v.tp), ...known.map((v) => v.tp)])) if (n && daily.of.has(n)) tcg[n] = withDaily(tcg[n], daily.of.get(n)!, daily.at);
   if (cm && raw?.pricing?.cardmarket) mkt[cm] = raw.pricing.cardmarket;
   const placeholder = detailed.length > 0 && detailed.every((v) => v?.variantId === 'generated');

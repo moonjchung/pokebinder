@@ -23,7 +23,7 @@ import * as J from '../src/services/justtcg';
 import { toVariants as asVariants } from '../src/core/variants';
 import { productFor as listingOf } from '../src/services/tcgdex';
 import listings from '../assets/listings.json';
-import { addListings } from '../src/db/listings';
+import { addListings } from '../src/db/listings'; import { needsRestore, restoreNumbers } from '../src/db/restore';
 import * as D from '../src/services/daily'; import { getTag } from '../src/services/pricing';
 import { oneMatch, searchName, setSlug } from '../src/core/justname';
 import { buildBackup, buildCsv, matchPrinting, planImport, readBackup, restoreBackup, runImport } from '../src/services/transfer';
@@ -625,6 +625,29 @@ test('daily prices: reach the binder the same day, leave typed prices alone, and
   assert.deepEqual((await B.priceHistory(user, 'ex15-30', 'en', 'normal', 'tcgplayer')).map((h) => h.amount), [12.19]); await refreshAll(user, cat, client, 'cardmarket', undefined, true); assert.deepEqual((await now())[1], ['NM', 2.39, 'EUR']);
   const down = new Client(fakeFetch({ 'ex15-31': 'down', 'ex15-30': 'down' }), 0, 4, 1000, 1), empty = await fresh(); const off = await getLive(empty, cat, down, 'en', 'ex15-30'); assert.equal(off.state, 'saved'); assert.equal(off.fetchedAt, Date.parse('2026-12-30T20:05:56Z')); assert.equal(quotesFor('normal', off.live!)[0].amount, 12.19); assert.equal((await getLive(empty, cat, down, 'en', 'ex15-31')).state, 'offline');
   const tag = await getTag(empty, cat, down, 'en', 'ex15-30', 'tcgplayer'); assert.equal(tag.state, 'fresh'); assert.equal(cheapest(tag.live!, 'tcgplayer')!.amount, 12.19); assert.equal((await getTag(empty, cat, down, 'en', 'ex15-30', 'cardmarket')).state, 'saved');
+});
+const noId = (trend = 2.39) => ({ id: 'ex15-30', name: 'Flaaffy δ', thirdParty: { cardmarket: 277235 }, pricing: { tcgplayer: null, cardmarket: eur({ trend }) }, variants_detailed: [{ type: 'normal', variantId: 'a', thirdParty: { cardmarket: 277235 }, pricing: { cardmarket: eur({ trend }) } }, { type: 'normal', stamp: ['set-logo'], variantId: 'b' }, { type: 'reverse', variantId: 'c', thirdParty: { cardmarket: 277235 } }] });
+const DAY = '2026-12-30T20:05:56Z'; const wipe = `UPDATE cards SET vs=replace(replace(vs, '"tp":85487,', ''), '"tp":86195,', '') WHERE lang='en' AND id IN ('ex15-30', 'ex15-31')`;
+test('listing numbers: an answer without them no longer erases them', async () => {
+  const cat = await catalog(), user = await fresh(); await D.openDaily(cat); const c = new Client(fakeFetch({ 'ex15-30': noId() }), 0, 4, 1000, 1); const numbers = async () => (await C.getCard(cat, 'en', 'ex15-30'))!.variants.map((v) => v.tp);
+  await getLive(user, cat, c, 'en', 'ex15-30', true); await getLive(user, cat, c, 'en', 'ex15-30', true); assert.deepEqual(await numbers(), [85487, 85487, 85487]); await D.updateDaily(cat, dayNet({ date: DAY, body: dayFile(FLAAFFY) })); assert.equal(bestQuote(quotesFor('normal', (await getLive(user, cat, c, 'en', 'ex15-30', true)).live!), 'tcgplayer')!.amount, 12.19);
+  // Printings described in another way than in the list: the card keeps its number
+  const other = new Client(fakeFetch({ 'ex15-30': { ...noId(), variants_detailed: [{ type: 'normal', subtype: 'unlimited', variantId: 'a' }] } }), 0, 4, 1000, 1); await getLive(user, cat, other, 'en', 'ex15-30', true); const card = (await C.getCard(cat, 'en', 'ex15-30'))!; assert.equal(listingOf(card, card.variants[0].key), 85487);
+});
+test('listing numbers: what an older version erased comes back, once, and nothing else changes', async () => {
+  const cat = await catalog(), shipped = await catalog(), all = () => cat.getAllAsync<any>('SELECT lang, id, vs, tp, name FROM cards ORDER BY lang, id'); const before = await all(); await C.addSet(cat, 'en', { id: 'new1', name: 'New', cards: [{ id: 'new1-1', localId: '1', name: 'Fresh' }] });
+  await cat.runAsync(wipe); await cat.runAsync(`UPDATE cards SET vs='[{"t":"normal","tp":5},{"t":"reverse"}]' WHERE lang='en' AND id='ex15-41'`); await cat.runAsync(`UPDATE cards SET vs='[{"t":"normal","sub":"unlimited"}]' WHERE lang='en' AND id='ex15-55'`);
+  assert.equal(await needsRestore(cat), true); const t = Date.now(); assert.equal(await restoreNumbers(cat, shipped), 4); assert.ok(Date.now() - t < 1500); assert.equal(await needsRestore(cat), false);
+  const after = new Map((await all()).map((r) => [r.lang + r.id, r])); for (const b of before) if (!['ex15-41', 'ex15-55'].includes(b.id)) assert.deepEqual({ ...after.get(b.lang + b.id), vs: JSON.parse(after.get(b.lang + b.id).vs) }, { ...b, vs: JSON.parse(b.vs) }, b.id);
+  assert.deepEqual(JSON.parse(after.get('enex15-41').vs), [{ t: 'normal', tp: 5 }, { t: 'reverse', tp: 89938 }], 'a number that is there stays'); assert.equal(after.get('enex15-55').tp, 87689); assert.ok(after.has('ennew1-1'));
+});
+test('daily prices: reach a phone that used an older version, also when TCGdex gives no answer', async () => {
+  for (const answer of [noId(), 'down']) {
+    const cat = await catalog(), user = await fresh(); await cat.runAsync(wipe); await restoreNumbers(cat, await catalog()); await D.openDaily(cat); await D.updateDaily(cat, dayNet({ date: DAY, body: dayFile({ ...FLAAFFY, '86195': { Normal: 214 } }) }));
+    for (const id of ['ex15-30', 'ex15-31']) await B.addCopies(user, [{ card: (await C.getCard(cat, 'en', id))!, variantKey: 'normal', variantLabel: 'Normal', condition: 'NM', qty: 1, unitCost: null, costCurrency: 'USD', quote: { source: 'cardmarket', amount: 2.39, currency: 'EUR', low: null, updated: null } }] as any); const typed = (await B.listItems(user)).find((i) => i.cardId === 'ex15-31')!; await B.setManualPrice(user, typed.id, { amount: 5, currency: 'EUR', note: null, url: null });
+    const c = new Client(fakeFetch({ 'ex15-30': answer, 'ex15-31': answer }), 0, 4, 1000, 1); await refreshAll(user, cat, c, 'tcgplayer'); const items = Object.fromEntries((await B.listItems(user)).map((i) => [i.cardId, [i.price, i.currency]])); assert.deepEqual(items, { 'ex15-30': [12.19, 'USD'], 'ex15-31': [5, 'EUR'] });
+    if (answer === 'down') { await refreshAll(user, cat, c, 'cardmarket'); assert.deepEqual((await B.listItems(user)).find((i) => i.cardId === 'ex15-30')!.price, 12.19); }
+  }
 });
 test('looked at: stays out of backups', async () => {
   const db = await fresh(); await B.setSetting(db, 'looked', JSON.stringify([seenCard('a', 1)])); await B.setSetting(db, 'offer', '80'); const t = await buildBackup(db); assert.ok(!t.includes('looked')); assert.ok(t.includes('offer'));
