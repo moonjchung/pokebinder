@@ -2,7 +2,7 @@
   "expo": {
     "name": "PokéBinder",
     "slug": "poke-binder",
-    "version": "1.5.0",
+    "version": "1.5.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -12,7 +12,7 @@
     ],
     "android": {
       "package": "app.pokebinder.local",
-      "versionCode": 25,
+      "versionCode": 26,
       "adaptiveIcon": {
         "backgroundColor": "#15112A",
         "foregroundImage": "./assets/android-icon-foreground.png",
