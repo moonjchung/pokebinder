@@ -120,7 +120,7 @@ export function Scan() {
     const now = Date.now(); lines.current = { list: l, at: now };
     if (!live) return;
     if (ja) {
-      const c = readClues(l); if (!c.names.length && !c.numbers.length) return;
+      const c = readClues(l); if (!c.names.length && !c.numbers.length) { careful.text(null, now); return; }
       const res = await identify(st.catalog, c, 'ja'); const near = (await Promise.all(careful.waitingOn().map(card))).filter((x): x is CatalogCard => !!x);
       if (!open.current) await act(careful.text(judge(res, c, near, res.pool, (x) => bare.current?.twin(x) ?? true), now)); return;
     }

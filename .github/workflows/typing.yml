@@ -33,7 +33,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim"
-          script: bash -c "set -o pipefail; python3 -u .github/typing.py 2>&1 | tee typing.txt"
+          script: bash -c "set -o pipefail; python3 -u .github/fast_typing.py 2>&1 | tee typing.txt"
       - if: always()
         run: |
           mkdir -p smoke && cp typing.txt smoke/ || true

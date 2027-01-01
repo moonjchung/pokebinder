@@ -21,7 +21,7 @@ base = np.clip(pbv.background(r, W + 80, H + 80, 'wood'), 0, 255).astype(np.uint
 def put(im): ff.stdin.write(np.clip(im.astype(np.float32) + r.standard_normal(im.shape) * 2, 0, 255).astype(np.uint8).tobytes())
 for n, card in enumerate(cards):
     for _ in range(FPS * 5): put(base)
-    h, w = card.shape[:2]; size = SHARE * H; cx, cy = W * float(os.environ.get('AT', .207)), H * .5
+    h, w = card.shape[:2]; size = SHARE * H; cx, cy = W * float(os.environ.get('AT', .156)), H * .5
     for k in range(FPS * 20):
         t = k / FPS; a = np.radians(2 * np.sin(t * .8)); q = np.array([[-1, -88 / 63], [1, -88 / 63], [1, 88 / 63], [-1, 88 / 63]]) * size / 2; q[:2] *= .98; q = q @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]) + [cx + 8 * np.sin(t), cy + 8 * np.cos(t * .7)]
         M = cv2.getPerspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]), np.float32(q)); m = cv2.warpPerspective(np.full((h, w), 255, np.uint8), M, (W, H))[..., None] / 255.; im = base * (1 - m) + cv2.warpPerspective(card, M, (W, H), flags=cv2.INTER_AREA) * m

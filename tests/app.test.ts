@@ -148,10 +148,10 @@ test('Japanese scan: a card with no stored picture is found by its text, never b
   for (let i = 0; i < 12; i++) await r.see([], false); await r.see(next); await r.read(...text('ゴースト', '048/080')); assert.equal((await r.read(...text('ゴースト', '048/080'))).do, 'add');
 });
 test('Japanese scan: what an unreadable card offers, and a wrong number never picks a look-alike', async () => {
-  const r = await rig(); let d: any; for (let i = 0; i < 40; i++) { d = await r.see(GASTLY); if (d.do !== 'wait') break; } assert.equal(d.do, 'ask');
+  const r = await rig(); let d: any; for (let i = 0; i < 60; i++) { d = await r.see(GASTLY); assert.equal(d.do, 'wait', 'nothing read yet'); } for (let i = 0; i < 2; i++) await r.read(['ぼやけ', 10]); d = await r.see(GASTLY); assert.equal(d.do, 'ask');
   const k = readClues(lines(...text('ゴース', null))), m = await C.identify(cat, k, 'ja'); const o = offers(m, k, d.ids); assert.equal(o[0], 'M3-047'); assert.equal(o.length, 8);
   assert.ok((await Promise.all(o.slice(0, 6).map(r.get))).every((c) => c.name === 'ゴース'), 'the name goes above the pictures');
-  r.c.hold(o, 4000); for (let i = 0; i < 40; i++) assert.equal((await r.see(GASTLY)).do, 'wait', 'closed without an answer: not asked again');
+  r.c.hold(o, 6100); for (let i = 0; i < 40; i++) assert.equal((await r.see(GASTLY)).do, 'wait', 'closed without an answer: not asked again');
   // Maschiff is number 47 too, in a set of 71
   const q = await rig(); await q.see(GASTLY); for (const n of ['047/060', '047/071']) for (let i = 0; i < 3; i++) assert.equal((await q.read(...text('ゴース', n))).do, 'wait', n);
 });

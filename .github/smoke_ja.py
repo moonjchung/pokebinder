@@ -2,6 +2,7 @@
 import re, sys, time
 from phone import *
 OWN = sys.argv[1]
+def back(): sh('shell', 'input', 'keyevent', '4'); time.sleep(1.5)
 boot(); sh('logcat', '-c'); sh('shell', 'monkey', '-p', 'app.pokebinder.local', '1'); see('Start your binder', 'opens', 90); tap('^Scan$'); time.sleep(5); tap('^Card language: English'); time.sleep(2)
 def words(): return [a or d for a, d, c, b in nodes() if a or d]
 def count(): return next((int(m[1]) for w in words() for m in [re.match(r'Review (\d+) card', w)] if m), 0)

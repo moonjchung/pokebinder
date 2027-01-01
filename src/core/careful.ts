@@ -12,6 +12,7 @@ import type { CatalogCard } from './types';
  */
 export const EXACT = 0.08; // nearer than different cards get: the closest wrong card is usually at 0.12 to 0.18
 const PATIENCE = 2600;     // how long to wait for readable text before asking, in ms
+const SLOW = 7000;         // the same when no read has come back at all, as on a slow phone
 const AGREE = 5000;        // two reads must fall within this, in ms
 const GONE_FRAMES = 4;
 const STILL = 2500;        // a card shape with no match counts as the same card for this long after it was last read
@@ -57,7 +58,7 @@ export function offers(res: MatchResult | null, clues: ScanClues | null, picture
 export class Careful {
   gone = 500;
   private votes: { id: string; at: number }[] = [];
-  private open: { ids: string[]; since: number } | null = null;                               // a card that is being read
+  private open: { ids: string[]; since: number; heard: number } | null = null;                               // a card that is being read
   private held: { card: string | null; ids: Set<string>; loose: boolean; read: number } | null = null; // the card already dealt with
   private reads: { id: string; at: number }[] = [];
   private around: string[] = [];
@@ -88,12 +89,12 @@ export class Careful {
     }
     this.votes = [];
     if (this.held) return { do: 'wait', id: null };
-    this.open = { since: this.open?.since ?? now, ids: [...new Set([...alike, ...(this.open?.ids ?? [])])].slice(0, 12) };
-    return now - this.open.since > PATIENCE ? { do: 'ask', ids: this.open.ids } : { do: 'wait', id: top.id };
+    this.open = { since: this.open?.since ?? now, heard: this.open?.heard ?? 0, ids: [...new Set([...alike, ...(this.open?.ids ?? [])])].slice(0, 12) };
+    return now - this.open.since > (this.open.heard > 1 ? PATIENCE : SLOW) ? { do: 'ask', ids: this.open.ids } : { do: 'wait', id: top.id };
   }
 
   text(r: Reading, now: number): Decision {
-    const wait: Decision = { do: 'wait', id: null };
+    const wait: Decision = { do: 'wait', id: null }; if (this.open) this.open.heard++;
     if (!r) return wait;
     if (this.held?.card === r.id) { this.held.read = now; this.reads = []; return wait; }
     this.reads = [...this.reads.filter((x) => now - x.at < AGREE), { id: r.id, at: now }].slice(-4);
