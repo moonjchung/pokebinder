@@ -1,6 +1,6 @@
 /** Where each button of the bottom row sits, and when the row tucks away. Kept free of React so it can be tested. */
 export type Box = { x: number; w: number; seen: boolean };
-export type SlotSize = { id: string; w: number; grow?: boolean; /** Has words with room around them, some of which can be given up. */ soft?: boolean; icon?: boolean; field?: boolean; /** Text widths of the choices, and which one is picked. */ options?: number[]; value?: number };
+export type SlotSize = { id: string; w: number; grow?: boolean; /** Has words with room around them, some of which can be given up. */ soft?: boolean; /** Sits at the right edge when nothing else takes the spare room. */ end?: boolean; icon?: boolean; field?: boolean; /** Text widths of the choices, and which one is picked. */ options?: number[]; value?: number };
 export type Spread = { width: number; slots: Record<string, Box>; options: Record<string, Box[]>; field: Record<string, Box> };
 const GAP = 8, ICON = 48;
 
@@ -15,7 +15,7 @@ export function spread(slots: SlotSize[], room: number, open: string | null): Sp
   const need = slots.reduce((n, s) => n + s.w, 0) + GAP * (slots.length - 1), growers = slots.filter((s) => s.grow).length;
   const extra = growers ? Math.max(0, room - need) / growers : 0; let x = 0; let width = room;
   const out: Spread = { width, slots: {}, options: {}, field: {} };
-  for (const s of slots) { const w = s.w + (s.grow ? extra : 0); out.slots[s.id] = { x, w, seen: !open }; x += w + GAP; }
+  for (const s of slots) { const w = s.w + (s.grow ? extra : 0); if (s.end && !growers) x = Math.max(x, room - w); out.slots[s.id] = { x, w, seen: !open }; x += w + GAP; }
   if (!open) width = Math.max(room, x - GAP);
   for (const s of slots) {
     const at = out.slots[s.id], me = s.id === open;
@@ -41,4 +41,9 @@ export function tuck(s: Tuck, at: number, max: number): Tuck {
   if (max < 120 || y <= 24) return { turn: y, hidden: false };
   if (s.hidden) { const turn = Math.max(s.turn, y); return turn - y > 18 ? { turn: y, hidden: false } : { turn, hidden: true }; }
   const turn = Math.min(s.turn, y); return y - turn > 36 ? { turn: y, hidden: true } : { turn, hidden: false };
+}
+
+/** A page sends back what was typed, late and sometimes skipping a few. Only something that was never typed, like a cleared search, is news to the box. */
+export function echo(waiting: string[], value: string): { waiting: string[]; outside: boolean } {
+  const i = waiting.indexOf(value); return i < 0 ? { waiting: [], outside: true } : { waiting: waiting.slice(i + 1), outside: false };
 }

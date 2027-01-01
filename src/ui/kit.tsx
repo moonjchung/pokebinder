@@ -35,6 +35,8 @@ export function Btn({ label, onPress, kind = 'plain', icon, disabled, busy, styl
 export function IconBtn({ name, label, onPress, color, disabled, tight, on }: { name: IconName; label: string; onPress: () => void; color?: string; disabled?: boolean; tight?: boolean; on?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={on === undefined ? undefined : { expanded: on }} disabled={disabled} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.iconBtn, tight && { height: 36 }, on && foil, (pressed || disabled) && { opacity: 0.5 }]}><Icon name={name} color={on ? C.onAccent : color} size={22} /></Pressable>;
 }
+/** A round button that stands on its own beside text. */
+export const Round = ({ name, label, onPress, disabled }: { name: IconName; label: string; onPress: () => void; disabled?: boolean }) => <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => [pill, { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' }, (pressed || disabled) && { opacity: 0.5 }]}><Icon name={name} size={21} /></Pressable>;
 /** Small flags for the card language. Drawn here, because emoji flags look different on every phone. */
 export const Flag = ({ lang }: { lang: Lang }) => <View style={{ borderRadius: 4, overflow: 'hidden' }}>{lang === 'ja'
   ? <Svg width={30} height={20} viewBox="0 0 30 20"><Rect width={30} height={20} fill="#FFFFFF" /><Circle cx={15} cy={10} r={6} fill="#C8203C" /></Svg>

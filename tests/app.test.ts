@@ -16,7 +16,8 @@ import { isGeneralPrice, summarize, money, parseAmount } from '../src/core/money
 import { parseCsv, readImport, toCsv } from '../src/core/csv';
 import { Client, tcgplayerUrl } from '../src/services/tcgdex';
 import { freshSince, getLive, refreshAll, returnToMarket, checkNewSets } from '../src/services/pricing';
-import { spread, tuck } from '../src/core/dock';
+import { echo, spread, tuck } from '../src/core/dock';
+import { reached } from '../src/core/wish';
 import { Market } from '../src/services/market';
 import * as K from '../src/core/looked';
 import * as J from '../src/services/justtcg';
@@ -648,6 +649,21 @@ test('daily prices: reach a phone that used an older version, also when TCGdex g
     const c = new Client(fakeFetch({ 'ex15-30': answer, 'ex15-31': answer }), 0, 4, 1000, 1); await refreshAll(user, cat, c, 'tcgplayer'); const items = Object.fromEntries((await B.listItems(user)).map((i) => [i.cardId, [i.price, i.currency]])); assert.deepEqual(items, { 'ex15-30': [12.19, 'USD'], 'ex15-31': [5, 'EUR'] });
     if (answer === 'down') { await refreshAll(user, cat, c, 'cardmarket'); assert.deepEqual((await B.listItems(user)).find((i) => i.cardId === 'ex15-30')!.price, 12.19); }
   }
+});
+test('bottom row: a button can sit at the far edge, unless another one fills the row', () => {
+  const s = (grow: boolean) => [{ id: 'back', w: 48, icon: true }, { id: 'mid', w: 60, grow }, { id: 'view', w: 48, icon: true, end: true }];
+  for (const room of [300, 340, 392]) { const a = spread(s(false), room, null); assert.equal(a.slots.back.x, 0); assert.equal(a.slots.view.x + 48, room); assert.equal(a.width, room); const b = spread(s(true), room, null); assert.equal(b.slots.view.x + 48, room); assert.equal(b.slots.view.x, b.slots.mid.x + b.slots.mid.w + 8); }
+  assert.equal(spread(s(false), 120, null).slots.view.x, 124, 'too narrow: it stays after the others');
+});
+test('search box: a late answer never undoes newer letters, and a cleared search still clears', () => {
+  let e = echo(['C', 'Ce', 'Cel'], 'C'); assert.deepEqual(e, { waiting: ['Ce', 'Cel'], outside: false });
+  e = echo(e.waiting, 'Cel'); assert.deepEqual(e, { waiting: [], outside: false });
+  e = echo(['a', 'ab', 'a'], 'a'); e = echo(e.waiting, 'ab'); assert.equal(e.outside, false, 'a letter typed and taken back'); assert.deepEqual(echo(e.waiting, 'a'), { waiting: [], outside: false });
+  assert.equal(echo([], '').outside, true); assert.equal(echo(['x'], 'Pikachu').outside, true);
+});
+test('wishlist: a target is reached at or under it, and only in the same currency', () => {
+  const w = (price: number | null, target: number | null, priceCurrency = 'USD') => reached({ price, target, priceCurrency, currency: 'USD' });
+  assert.deepEqual([w(9, 10), w(10, 10), w(10.01, 10), w(null, 10), w(5, null), w(9, 10, 'EUR')], [true, true, false, false, false, false]);
 });
 test('looked at: stays out of backups', async () => {
   const db = await fresh(); await B.setSetting(db, 'looked', JSON.stringify([seenCard('a', 1)])); await B.setSetting(db, 'offer', '80'); const t = await buildBackup(db); assert.ok(!t.includes('looked')); assert.ok(t.includes('offer'));

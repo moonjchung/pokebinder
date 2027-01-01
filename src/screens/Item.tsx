@@ -7,6 +7,8 @@ import { deleteLot, editItem, isChecked, removeItem, saveLot, setManualPrice, to
 import { getCard } from '../db/catalog';
 import { returnToMarket } from '../services/pricing';
 import { findVariant } from '../core/variants';
+import { look as lookedAt } from '../ui/looked';
+import { LookupSheet } from '../ui/lookup';
 import { artist } from '../core/symbols';
 import { ebaySoldUrl, tcgplayerUrl } from '../services/tcgdex';
 import { useStore } from '../store';
@@ -18,7 +20,7 @@ import { showDock, tucks } from '../ui/dock';
 import { glass, pill } from '../ui/theme';
 import { Pager } from '../ui/pager';
 import { reorder } from '../core/pager';
-import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, Notice, Panel, Row, SetSymbol, Sheet, T, Top } from '../ui/kit';
+import { Btn, C, Chip, Chips, Confirm, Dim, Field, Icon, Notice, Panel, Round, Row, SetSymbol, Sheet, T, Top } from '../ui/kit';
 import { cardNo, ConditionChips, CurrencyChips, GradePicker, niceDate, openUrl, PrintingChips, printingsOf, SOURCE, Stepper, useLive } from '../ui/shared';
 
 /** A card in the binder. Opened from the binder, `ids` holds the cards in the order they were showing, to swipe through. */
@@ -49,7 +51,7 @@ const fact = { main: { fontSize: 19, lineHeight: 24, fontWeight: '700' }, dim: {
 
 const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; onCombined: (id: number) => void }) {
   const { width } = useWindowDimensions(); const { room } = useBar(); const st = useStore(); const i = st.items.find((x) => x.id === id); const lots = useMemo(() => st.lots.filter((l) => l.itemId === id).sort((a, b) => b.id - a.id), [st.lots, id]);
-  const [open, setOpen] = useState<'price' | 'edit' | 'just' | null>(null); const [lot, setLot] = useState<Lot | 'new' | null>(null); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<'price' | 'edit' | 'just' | 'all' | null>(null); const [lot, setLot] = useState<Lot | 'new' | null>(null); const [busy, setBusy] = useState(false);
   const [card, setCard] = useState<CatalogCard | null>(null);
   useEffect(() => { if (i) void getCard(st.catalog, i.lang, i.cardId).then(setCard).catch(() => {}); }, [i]);
   if (!i) return null;
@@ -66,7 +68,7 @@ const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; 
           <View>{i.lang === 'ja' && i.nameEn ? <T style={fact.dim}>{i.nameEn}</T> : null}<T style={fact.main}>{i.setName}</T><View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}><T style={fact.dim}>{cardNo(i)}</T><SetSymbol key={i.setId} serieId={i.serieId} setId={i.setId} name={i.setName} /></View></View>
           <View><T style={fact.main}>{i.variantLabel}</T><T style={fact.dim}>{i.grader ? `${i.grader} ${i.grade}` : CONDITION_NAMES[i.condition]}</T>{i.qty > 1 ? <T style={fact.dim}>{i.qty} copies</T> : null}{i.location ? <T style={fact.dim}>Kept in {i.location}</T> : null}</View>
           {drawn ? <View><Dim>Artist</Dim><T style={fact.name}>{drawn}</T></View> : null}
-          <Btn style={{ marginTop: 'auto' }} icon="create-outline" kind={i.needsReview ? 'main' : 'plain'} label="Edit card" onPress={() => setOpen('edit')} /></View></View>
+          <View style={{ marginTop: 'auto', flexDirection: 'row', alignItems: 'center', gap: 8 }}><Btn style={{ flex: 1, paddingHorizontal: 6 }} icon={width >= 390 ? 'create-outline' : undefined} kind={i.needsReview ? 'main' : 'plain'} label="Edit card" onPress={() => setOpen('edit')} /><Round name="pricetag-outline" label="Prices for every condition" disabled={!card} onPress={() => { if (card) { lookedAt(card, true); setOpen('all'); } }} /></View></View></View>
       {i.needsReview ? <Notice>{i.reviewNote ?? 'Check which printing this is.'}</Notice> : null}
       {i.notes ? <T>{i.notes}</T> : null}
 
@@ -97,7 +99,7 @@ const ItemPage = React.memo(function ItemPage({ id, onCombined }: { id: number; 
       </Panel>
       {printed ? <CheckHistory cardId={i.cardId} lang={i.lang} variantKey={i.variantKey} /> : null}
     </ScrollView>
-    {open === 'price' ? <PriceSheet item={i} onClose={() => setOpen(null)} /> : null}{open === 'just' && card ? <JustSheet item={i} card={card} onClose={() => setOpen(null)} /> : null}{open === 'edit' ? <EditSheet item={i} onCombined={onCombined} onClose={() => setOpen(null)} /> : null}{lot ? <LotSheet item={i} lot={lot === 'new' ? null : lot} only={lots.length === 1} onClose={() => setLot(null)} /> : null}
+    {open === 'price' ? <PriceSheet item={i} onClose={() => setOpen(null)} /> : null}{open === 'all' && card ? <LookupSheet browse card={card} start={{ key: printed ? i.variantKey : null, condition: i.grader ? null : i.condition }} onClose={() => setOpen(null)} /> : null}{open === 'just' && card ? <JustSheet item={i} card={card} onClose={() => setOpen(null)} /> : null}{open === 'edit' ? <EditSheet item={i} onCombined={onCombined} onClose={() => setOpen(null)} /> : null}{lot ? <LotSheet item={i} lot={lot === 'new' ? null : lot} only={lots.length === 1} onClose={() => setLot(null)} /> : null}
   </View>;
 });
 
