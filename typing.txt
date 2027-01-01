@@ -1,0 +1,36 @@
+Performing Streamed Install
+Success
+
+Performing Streamed Install
+Success
+OK  opens
+same  'Celebi 100/113' 'Celebi 100/113'
+same  'Charizard ex 223/197' 'Charizard ex 223/197'
+same  'Mewtwo and Mew' 'Mewtwo and Mew'
+same  'Bounsweet 18/149' 'Bounsweet 18/149'
+WRONG 'Celebi 100/113' 'Celebi 100/1300'
+same  'Charizard ex 223/197' 'Charizard ex 223/197'
+same  'Mewtwo and Mew' 'Mewtwo and Mew'
+same  'Bounsweet 18/149' 'Bounsweet 18/149'
+same  'Celebi 100/113' 'Celebi 100/113'
+same  'Charizard ex 223/197' 'Charizard ex 223/197'
+same  'Mewtwo and Mew' 'Mewtwo and Mew'
+same  'Bounsweet 18/149' 'Bounsweet 18/149'
+before.apk 11 of 12
+Performing Streamed Install
+Success
+OK  opens
+same  'Celebi 100/113' 'Celebi 100/113'
+same  'Charizard ex 223/197' 'Charizard ex 223/197'
+same  'Mewtwo and Mew' 'Mewtwo and Mew'
+same  'Bounsweet 18/149' 'Bounsweet 18/149'
+same  'Celebi 100/113' 'Celebi 100/113'
+same  'Charizard ex 223/197' 'Charizard ex 223/197'
+same  'Mewtwo and Mew' 'Mewtwo and Mew'
+same  'Bounsweet 18/149' 'Bounsweet 18/149'
+same  'Celebi 100/113' 'Celebi 100/113'
+same  'Charizard ex 223/197' 'Charizard ex 223/197'
+same  'Mewtwo and Mew' 'Mewtwo and Mew'
+same  'Bounsweet 18/149' 'Bounsweet 18/149'
+after.apk 12 of 12
+BEFORE False AFTER True
