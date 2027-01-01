@@ -31,7 +31,7 @@ export const SearchTile = React.memo(function SearchTile({ card, w, own, words, 
 
 /** A wished-for card in the grid. Its price turns green once it is at or under the target. */
 export const WishTile = React.memo(function WishTile({ wish, w, words, open, remove }: { wish: Wish; w: number; words: boolean; open: (x: Wish) => void; remove: (x: Wish) => void }) {
-  const hit = reached(wish), price = money(wish.price, wish.priceCurrency), goal = wish.target === null ? null : `${hit ? 'At your' : 'Waiting for'} ${money(wish.target, wish.currency)}`;
+  const hit = reached(wish), price = money(wish.price, wish.priceCurrency), goal = wish.target === null ? null : `${hit ? 'At your' : 'Waiting for'} ${money(wish.target, wish.currency).replace(/\.00$/, '')}`;
   return <View style={{ width: w }}>
     <Pressable accessibilityRole="button" accessibilityLabel={[wish.name, wish.variantLabel, price, goal].filter(Boolean).join(', ')} onPress={() => open(wish)} style={({ pressed }) => pressed && { opacity: 0.75 }}><CardImage card={wish} width={w} />
       {words ? <View style={x.fade}><Line lines={2} style={x.name}>{wish.name}</Line><Line style={x.price}>{price}</Line><Line style={hit ? { color: C.up, fontWeight: '700' } : undefined}>{goal ?? 'No target'}</Line></View>
