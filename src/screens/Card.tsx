@@ -18,12 +18,14 @@ import { cardNo, CurrencyChips, niceDate, printingsOf, QuoteText, SOURCE, useLiv
 export function CardScreen({ lang, id }: { lang: Lang; id: string }) {
   const st = useStore(); const { width } = useWindowDimensions(); const { room } = useBar();
   const [card, setCard] = useState<CatalogCard | null>(null); const [sel, setSel] = useState<string | null>(null);
-  const [hist, setHist] = useState<{ day: string; v: number; currency: string }[]>([]); const [wishes, setWishes] = useState<Wish[]>([]); const [wishing, setWishing] = useState(false);
+  const [past, setPast] = useState<{ of: string; points: { day: string; v: number; currency: string }[] } | null>(null); const [wishes, setWishes] = useState<Wish[]>([]); const [wishing, setWishing] = useState(false);
   const { res, again } = useLive(lang, id); useGlow(card);
   useEffect(() => { getCard(st.catalog, lang, id).then(setCard); listWishes(st.user).then(setWishes); }, [st.catalog, st.user, lang, id]);
   const options = card ? printingsOf(card, res?.live) : []; const v = options.find((x) => x.key === sel) ?? options[0];
   const quotes = v && res?.live ? quotesFor(v.key, res.live) : []; const best = bestQuote(quotes, st.settings.prefer);
-  useEffect(() => { if (v && best) priceHistory(st.user, id, lang, v.key, best.source).then((h) => setHist(h.map((x) => ({ day: x.day, v: x.amount, currency: x.currency })))); else setHist([]); }, [st.user, id, lang, v?.key, best?.source, res]);
+  useEffect(() => { if (v && best) priceHistory(st.user, id, lang, v.key, best.source).then((h) => setPast({ of: `${v.key} ${best.source}`, points: h.map((x) => ({ day: x.day, v: x.amount, currency: x.currency })) })); else setPast(null); }, [st.user, id, lang, v?.key, best?.source, res]);
+  // The chart of the last printing is still here for a moment after another is picked, which may have no price at all
+  const hist = v && best && past?.of === `${v.key} ${best.source}` ? past.points : [];
   if (!card) return <Top title="" onBack={st.pop} />;
   const mine = st.items.filter((i) => i.cardId === id && i.lang === lang); const wish = wishes.find((w) => w.cardId === id && w.lang === lang && w.variantKey === v?.key);
   // Nothing here says which copy the user means, so the pop-up asks for the condition, and for the printing unless one was picked

@@ -51,6 +51,9 @@ const LOGO_REVERSES = /^ex(7|8|9|1[0-6])$/;
 export const asSold = <V extends RawVariant>(setId: string | undefined, v: V): RawVariant =>
   LOGO_REVERSES.test(setId ?? '') && v.st?.length === 1 && v.st[0] === 'set-logo' && !v.f && !v.sub && (!v.size || v.size === 'standard') ? { t: 'reverse' } : v;
 
+/** The TCGplayer number that an ordinary printing of a card is sold under. */
+export const ordinaryListing = (vs: RawVariant[]): number | null => vs.find((v) => v.tp && oddity(v) === 0)?.tp ?? null;
+
 /** Maps IDs saved by the earlier prototypes (TCGplayer keys and card-level names) to current keys. */
 export function legacyVariantKey(old: string): string | null {
   const map: Record<string, string> = {

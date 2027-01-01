@@ -36,7 +36,7 @@ API = int(sh('shell', 'getprop', 'ro.build.version.sdk') or 0); T = date.today()
 boot(); sh('logcat', '-c')
 sh('uninstall', APP); old = sh('install', 'old.apk'); print('OLD', old.strip()[-200:], version(), flush=True); upgraded = 'Success' in old
 # The published version is built for real phones and can't run here, so this only proves Android accepts the update over it
-r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.3.2', version(), r.strip()[-120:])
+r = sh('install', '-r', NEW); check(upgraded and 'Success' in r, 'installs over 1.4.0', version(), r.strip()[-120:])
 sh('shell', 'pm', 'grant', APP, 'android.permission.CAMERA'); start(); see('Start your binder', 'opens', 90); shot('empty')
 sh('root'); time.sleep(5); OWN = sh('shell', 'stat', '-c', '%U:%G', DB).strip(); stop()
 S = [('sv03-223', 'Obsidian Flames', 'Charizard ex', '223', 197, 'sv03', 'sv', 'holo', 'Holo', 'NM', '', '', 118.4, 'market', 96), ('sm1-25', 'Sun and Moon', 'Torracat', '25', 149, 'sm1', 'sm', 'reverse', 'Reverse Holo', 'LP', '', '', 1.1, 'manual', None), ('sm1-18', 'Sun and Moon', 'Bounsweet', '18', 149, 'sm1', 'sm', 'normal', 'Normal', 'NM', '', '', 5.64, 'market', 4.5),
@@ -53,7 +53,7 @@ sql("INSERT INTO checks (cardId,lang,variantKey,condition,grader,grade,source,am
 sql("""INSERT OR REPLACE INTO settings VALUES ('settings','{"auto":false}')"""); own()
 before = sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items'); own()
 r = sh('install', '-r', NEW)
-check(any(v == '1.4.0' for v, _ in version()) and any(c == '23' for _, c in version()), 'shows as 1.4.0', version())
+check(any(v == '1.4.1' for v, _ in version()) and any(c == '24' for _, c in version()), 'shows as 1.4.1', version())
 stop(); sh('shell', 'screenrecord --time-limit 7 /sdcard/l.mp4 & sleep 1; am start -n ' + APP + '/.MainActivity; wait'); sh('pull', '/sdcard/l.mp4', 'smoke/launch.mp4'); time.sleep(4)
 check(sql('SELECT count(*), round(sum(price),2), (SELECT count(*) FROM lots), (SELECT count(*) FROM price_history), (SELECT count(*) FROM checks) FROM items') == before, 'every card, purchase and price is still there', before); own()
 start(); see('^Update prices$', 'Home'); time.sleep(3); shot('home'); up(); shot('home-down')
@@ -202,10 +202,20 @@ stop()
 for i, name, num, price, cur, basis, src in (('ex15-30', 'Flaaffy \u03b4', '30', 2.39, 'EUR', 'market', 'cardmarket'), ('ex15-41', 'Togepi \u03b4', '41', 1.98, 'EUR', 'market', 'cardmarket'), ('ex15-31', 'Horsea \u03b4', '31', 5, 'EUR', 'manual', 'manual')):
     e = sql(f"INSERT INTO items (cardId,lang,setName,name,num,official,setId,serieId,variantKey,variantLabel,condition,grader,grade,price,currency,priceBasis,priceSource,priceUpdatedAt,needsReview,createdAt) VALUES ('{i}','en','Dragon Frontiers','{name}','{num}',101,'ex15','ex','normal','Normal','NM','','',{price},'{cur}','{basis}','{src}','{day(1)}T00:00:00.000Z',0,'2027-01-01T00:00:00.000Z'); INSERT INTO lots (itemId, qty) SELECT max(id), 1 FROM items")
     if e: print('SQL', e)
+# The card list as an older version left it: no TCGplayer numbers for these cards, and never compared with the shipped list
+CAT = DB.replace('pokebinder.db', 'catalog-2.db')
+def csql(q):
+    open('/tmp/c.sql', 'w').write(q + '\n'); sh('push', '/tmp/c.sql', '/data/local/tmp/c.sql'); r = sh('shell', f'sqlite3 {CAT} < /data/local/tmp/c.sql 2>&1').strip(); sh('shell', f'chown {OWN} {CAT}*; restorecon {CAT}*'); return r
+print('ERASE', csql("UPDATE cards SET vs='[{\"t\":\"normal\",\"cm\":277235},{\"t\":\"normal\",\"st\":[\"set-logo\"]},{\"t\":\"reverse\",\"cm\":277235}]' WHERE lang='en' AND id='ex15-30'; UPDATE cards SET vs='[{\"t\":\"normal\",\"cm\":277246},{\"t\":\"normal\",\"st\":[\"set-logo\"]},{\"t\":\"reverse\",\"cm\":277246}]' WHERE lang='en' AND id='ex15-41'; DELETE FROM meta WHERE key='restored'; SELECT id, vs FROM cards WHERE lang='en' AND id IN ('ex15-30','ex15-41');"))
+sql("DELETE FROM card_cache WHERE cardId LIKE 'ex15-%'; INSERT OR REPLACE INTO price_history VALUES " + ','.join(f"('ex15-28','en','normal','tcgplayer','{day(n)}',{5 + n},'USD')" for n in range(1, 6)))
 sql("UPDATE settings SET value=replace(value, '\"auto\":false', '\"auto\":true') WHERE key='settings'"); print('SETTINGS', sql("SELECT value FROM settings WHERE key='settings'")); own(); torr = ITEM('sm1-25')
 start(); time.sleep(50); shot('daily-home'); rows = {i: sql(f"SELECT currency, priceBasis, priceSource, price FROM items WHERE cardId='{i}'") for i in ('ex15-30', 'ex15-41', 'ex15-31')}; own(); print('DAILY', rows)
 check(rows['ex15-30'].startswith('USD|market|tcgplayer') and rows['ex15-41'].startswith('USD|market|tcgplayer'), 'cards that only had euros get dollars', rows); check(rows['ex15-31'].startswith('EUR|manual|manual|5'), 'a typed price stays', rows['ex15-31']); check(ITEM('sm1-25') == torr, 'and so does another', torr); own()
-tap('^Binder$'); time.sleep(5); shot('daily-binder')
+back_ = csql("SELECT vs FROM cards WHERE lang='en' AND id IN ('ex15-30','ex15-41'); SELECT value FROM meta WHERE key='restored';"); check('85487' in back_ and '89938' in back_, 'erased listing numbers are back', back_); check('shipped.db' not in sh('shell', 'ls', CAT.rsplit('/', 1)[0]), 'and the copy used for that is gone')
+start(); tap('^Binder$'); time.sleep(5); shot('daily-binder')
+# A printing without a price, picked while the chart of another one is showing, used to close the app
+start(); tap('^Browse$'); time.sleep(3); b = edit(); sh('shell', 'input', 'tap', str((b[0] + b[2]) // 2), str((b[1] + b[3]) // 2)); time.sleep(1); [type_(p) for p in ('Drag', 'onair', ' 28/', '101')]; time.sleep(4); tap('^Dragonair'); time.sleep(8); shot('chart'); pid = sh('shell', 'pidof', APP).strip(); w = [d or a for a, d, c, b in nodes()]; check(any(', TCGplayer' in x for x in w), 'the chart shows', w[-20:])
+seek('^Pre.?[Rr]elease Normal$'); tap('^Pre.?[Rr]elease Normal$'); time.sleep(4); shot('no-price'); check(bool(pid) and sh('shell', 'pidof', APP).strip() == pid, 'a printing without a price opens without closing the app', pid); w = [d or a for a, d, c, b in nodes()]; check('No price' in w and not any(', TCGplayer' in x for x in w), 'and the old chart is gone', w[-20:]); tap('^Set Logo Normal$'); time.sleep(3); tap('^Normal$'); time.sleep(3); check(sh('shell', 'pidof', APP).strip() == pid, 'nor does going back')
 got = lambda: int(sql('SELECT count(*) FROM card_cache') or 0)
 stop(); sql("DELETE FROM card_cache WHERE cardId LIKE 'sm1-%'"); own(); start(); time.sleep(30); g0 = got(); own(); tap('^Browse$'); time.sleep(3); tap('^Sun .*Moon, '); time.sleep(6)
 if find('^Show prices$', 3): tap('^Show prices$')

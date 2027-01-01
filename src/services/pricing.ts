@@ -85,11 +85,22 @@ export async function refreshAll(user: Db, catalog: Db, client: Client, prefer: 
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
+  // A card TCGdex gave no answer for still gets the day's dollar price, which is on the phone already
+  const own = new Map<string, Quote>(); const answered = (k: string) => { const s = results.get(k)?.state; return s === 'fresh' || s === 'missing'; };
+  if (day && prefer === 'tcgplayer') for (const i of items) {
+    const k = `${i.lang}:${i.cardId}`; if (i.priceBasis === 'manual' || i.grader || !todo.has(k) || answered(k)) continue;
+    const card = await getCard(catalog, i.lang, i.cardId); const live = results.get(k)?.live ?? (card && (await dailyLive(catalog, card))); const q = live && quotesFor(i.variantKey, live).find((x) => x.source === 'tcgplayer' && x.updated && Date.parse(x.updated) >= Date.parse(day)); if (q) own.set(`${k}:${i.variantKey}`, q);
+  }
   await user.withExclusiveTransactionAsync(async (tx) => {
     for (const i of items) {
       if (i.priceBasis === 'manual' || i.grader || !todo.has(`${i.lang}:${i.cardId}`)) continue;
       const res = results.get(`${i.lang}:${i.cardId}`);
-      if (!res || res.state === 'offline' || res.state === 'saved') { r.failed++; continue; }
+      if (!res || res.state === 'offline' || res.state === 'saved') {
+        // Not marked as checked, so TCGdex is asked again next time
+        const q = own.get(`${i.lang}:${i.cardId}:${i.variantKey}`); if (!q) { r.failed++; continue; }
+        await tx.runAsync(`UPDATE items SET price=?, currency=?, priceBasis='market', priceSource=?, priceUpdatedAt=?, priceMissing=0 WHERE id=? AND variantKey=? AND (priceBasis IS NULL OR priceBasis != 'manual')`, [q.amount, q.currency, q.source, q.updated, i.id, i.variantKey]);
+        r.updated++; continue;
+      }
       const now = new Date(res.fetchedAt ?? Date.now()).toISOString();
       const q = res.live ? bestQuote(quotesFor(i.variantKey, res.live), prefer) : null;
       if (q) {
