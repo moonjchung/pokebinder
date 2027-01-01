@@ -1,6 +1,7 @@
 import type { CatalogCard, CatalogSet, Db, Lang, RawVariant, SqlValue } from '../core/types';
 import { fold, numKey, parseQuery } from '../core/text';
 import { toVariants } from '../core/variants';
+import { Unpictured } from '../core/careful';
 import { rank, type MatchResult, type ScanClues } from '../core/match';
 
 const SELECT = `SELECT c.*, s.name setName, s.serieId, s.official, s.release, s.abbr setAbbr FROM cards c JOIN sets s ON s.lang = c.lang AND s.id = c.setId`;
@@ -44,19 +45,23 @@ export async function search(db: Db, raw: string, lang: Lang, limit = 60): Promi
   return { cards: cards.slice(0, limit), warning, more: cards.length > limit };
 }
 
+/** Every Japanese card name with a card that has no stored picture, and when those cards came out. */
+export async function unpictured(db: Db): Promise<Unpictured> {
+  return new Unpictured(await db.getAllAsync<{ id: string; setId: string; name: string; release: string | null }>("SELECT c.id, c.setId, c.name, s.release FROM cards c JOIN sets s ON s.lang=c.lang AND s.id=c.setId WHERE c.lang='ja'"));
+}
 /** Finds the scanned card using the offline catalog only. */
-export async function identify(db: Db, clues: ScanClues, lang: Lang): Promise<MatchResult> {
+export async function identify(db: Db, clues: ScanClues, lang: Lang): Promise<MatchResult & { pool: CatalogCard[] }> {
   const pool = new Map<string, CatalogCard>();
   const keys = [...new Set(clues.numbers.map((n) => numKey(n.num)))].slice(0, 8);
   if (keys.length) for (const r of await db.getAllAsync<any>(`${SELECT} WHERE c.lang=? AND c.numKey IN (${keys.map(() => '?').join(',')})`, [lang, ...keys])) pool.set(r.id, row(r));
   const res = rank([...pool.values()], clues, lang);
-  if (res.confident && res.exactName) return res;
+  if (res.confident && res.exactName) return { ...res, pool: [...pool.values()] };
   for (const n of clues.names.slice(0, 3)) {
     const f = fold(n);
     if (f.length < 2) continue;
     for (const r of await db.getAllAsync<any>(`${SELECT} WHERE c.lang=? AND c.search LIKE ? ESCAPE '\\' ORDER BY s.release DESC LIMIT 60`, [lang, like(f)])) pool.set(r.id, row(r));
   }
-  return rank([...pool.values()], clues, lang);
+  return { ...rank([...pool.values()], clues, lang), pool: [...pool.values()] };
 }
 
 export async function applyLive(db: Db, lang: Lang, id: string, live: { variants: RawVariant[]; rarity: string | null; tp: number | null; cm: number | null }) {

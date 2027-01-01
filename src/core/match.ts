@@ -5,6 +5,8 @@ export type OcrLine = { text: string; x: number; y: number; w: number; h: number
 export type ScanClues = { numbers: { num: string; denom: string | null }[]; names: string[]; tokens: Set<string> };
 
 const NOISE = /^(basic|stage ?[12]|evolves|hp|weakness|resistance|retreat|illus|trainer|supporter|item|ability|pokemon|energy|たね|[12]進化|特性|弱点|抵抗力|にげる|グッズ|サポート)/i;
+/** Small print that gets read together with the name next to it, as in "たねゴース". */
+const STAGE_JA = /^(たね|[12l]\s*進化)\s*(?=[\p{L}]{2})/u;
 const digitFix = (s: string) => s.replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
 
 /** Pulls collector numbers and likely names out of recognized text. */
@@ -22,12 +24,14 @@ export function readClues(lines: OcrLine[]): ScanClues {
       const clean = (s: string) => { const p = s.match(/^([A-Z]*?)([\dOIl|]+)([a-z]?)$/); return p ? p[1] + digitFix(p[2]) + p[3] : s; };
       const num = clean(m[1]); const denom = clean(m[2]);
       if (/\d/.test(num)) numbers.set(`${num}/${denom}`, { num, denom });
+      // "M3 047/080" read without its space: the set code is not part of the number
+      const stuck = /^(?:[A-Z]+\d{0,2}|\d)(\d{3})$/.exec(num); if (stuck && /^\d{3}$/.test(denom)) numbers.set(`${stuck[1]}/${denom}`, { num: stuck[1], denom });
     }
     for (const m of t.matchAll(/\b(SWSH|SM|XY|BW|DP|HGSS|SVP?|MEP)\s?(?:EN\s?)?(\d{2,3})\b/g)) {
       numbers.set(m[1] + m[2], { num: m[1] + m[2], denom: null });
       numbers.set('p' + m[2], { num: m[2], denom: m[1] });
     }
-    const name = t.replace(/\bHP\s*\d+.*$/i, '').replace(/\d{2,3}\s*HP.*$/i, '').replace(/[^\p{L}\p{N}&'’.\- ]/gu, ' ').replace(/\s+/g, ' ').trim();
+    const name = t.replace(STAGE_JA, '').replace(/\bHP\s*\d+.*$/i, '').replace(/\d{2,3}\s*HP.*$/i, '').replace(/[^\p{L}\p{N}&'’.\- ]/gu, ' ').replace(/\s+/g, ' ').trim();
     if (name.length >= 2 && name.length <= 34 && /\p{L}{2}/u.test(name) && !NOISE.test(name)) {
       const rel = (l.y - top) / span;
       if (rel < 0.45) names.push({ text: name, score: l.h * (1 - rel) });
@@ -36,7 +40,7 @@ export function readClues(lines: OcrLine[]): ScanClues {
   return { numbers: [...numbers.values()], names: names.sort((a, b) => b.score - a.score).slice(0, 5).map((n) => n.text), tokens };
 }
 
-function nameScore(card: CatalogCard, names: string[]): number {
+export function nameScore(card: CatalogCard, names: string[]): number {
   let best = 0;
   const target = fold(card.name);
   for (const n of names) {
