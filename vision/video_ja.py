@@ -2,7 +2,7 @@
 import subprocess, sys, os, urllib.request, cv2, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import pbv
-W, H, FPS = 1920, 1080, 10; r = np.random.default_rng(4)
+W, H, FPS = 1920, 1080, 5; r = np.random.default_rng(4)
 def get(i):
     s, n = i.split('-'); u = f'https://assets.tcgdex.net/ja/SV/{s}/{n}/high.webp'
     return cv2.imdecode(np.frombuffer(urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'PokeBinder-test/1.0'}), timeout=60).read(), np.uint8), 1)
@@ -22,7 +22,7 @@ def put(im): ff.stdin.write(np.clip(im.astype(np.float32) + r.standard_normal(im
 for n, card in enumerate(cards):
     for _ in range(FPS * 5): put(base)
     h, w = card.shape[:2]; size = SHARE * H; cx, cy = W * float(os.environ.get('AT', .156)), H * .5
-    for k in range(FPS * 20):
+    for k in range(FPS * 100):
         t = k / FPS; a = np.radians(2 * np.sin(t * .8)); q = np.array([[-1, -88 / 63], [1, -88 / 63], [1, 88 / 63], [-1, 88 / 63]]) * size / 2; q[:2] *= .98; q = q @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]]) + [cx + 8 * np.sin(t), cy + 8 * np.cos(t * .7)]
         M = cv2.getPerspectiveTransform(np.float32([[0, 0], [w, 0], [w, h], [0, h]]), np.float32(q)); m = cv2.warpPerspective(np.full((h, w), 255, np.uint8), M, (W, H))[..., None] / 255.; im = base * (1 - m) + cv2.warpPerspective(card, M, (W, H), flags=cv2.INTER_AREA) * m
         if k == 20: _, _, i, d = pbv.scan(np.clip(im, 0, 255).astype(np.uint8)[:, max(0, int(cx) - 304):int(cx) + 304].copy(), 1); print(n, [(ids[a], round(float(b), 3)) for a, b in zip(i, d)][:5])

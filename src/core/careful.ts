@@ -13,7 +13,6 @@ import type { CatalogCard } from './types';
 export const EXACT = 0.08; // nearer than different cards get: the closest wrong card is usually at 0.12 to 0.18
 const PATIENCE = 2600;     // how long to wait for readable text before asking, in ms
 const SLOW = 7000;         // the same when no read has come back at all, as on a slow phone
-const AGREE = 5000;        // two reads must fall within this, in ms
 const GONE_FRAMES = 4;
 const STILL = 2500;        // a card shape with no match counts as the same card for this long after it was last read
 
@@ -60,7 +59,7 @@ export class Careful {
   private votes: { id: string; at: number }[] = [];
   private open: { ids: string[]; since: number; heard: number } | null = null;                               // a card that is being read
   private held: { card: string | null; ids: Set<string>; loose: boolean; read: number } | null = null; // the card already dealt with
-  private reads: { id: string; at: number }[] = [];
+  private reads: string[] = []; // the last few, since the view was last empty
   private around: string[] = [];
   private seen = 0; private missed = 0;
 
@@ -77,7 +76,7 @@ export class Careful {
     const top = hits[0] && hits[0].d <= SURE ? hits[0] : null;
     const same = top && (!this.held || this.held.loose || this.held.ids.has(top.id));
     if (same || (this.held?.loose && shape && now - this.held.read < STILL)) { this.seen = now; this.missed = 0; }
-    else if (++this.missed >= GONE_FRAMES && now - this.seen > this.gone) { this.held = null; this.open = null; this.votes = []; this.around = []; }
+    else if (++this.missed >= GONE_FRAMES && now - this.seen > this.gone) { this.held = null; this.open = null; this.votes = []; this.reads = []; this.around = []; }
     if (!top) return { do: 'wait', id: null };
     const alike = hits.filter((h) => h.d <= top.d + CLOSE && h.d <= SURE + CLOSE).map((h) => h.id); this.around = alike;
     if (this.held?.ids.has(top.id)) { if (!this.held.loose) this.votes = []; return { do: 'wait', id: null }; }
@@ -97,8 +96,8 @@ export class Careful {
     const wait: Decision = { do: 'wait', id: null }; if (this.open) this.open.heard++;
     if (!r) return wait;
     if (this.held?.card === r.id) { this.held.read = now; this.reads = []; return wait; }
-    this.reads = [...this.reads.filter((x) => now - x.at < AGREE), { id: r.id, at: now }].slice(-4);
-    const twice = this.reads.filter((x) => x.id === r.id).length >= 2;
+    this.reads = [...this.reads, r.id].slice(-4);
+    const twice = this.reads.filter((x) => x === r.id).length >= 2;
     if (this.held && (!this.held.loose || r.how === 'clash' || !twice)) return wait;
     if (r.how !== 'both' && !twice) return wait;
     if (r.how === 'clash') return { do: 'ask', ids: [r.id, ...this.waitingOn()] };
