@@ -22,8 +22,8 @@ export type Route =
   | { name: 'settings' } | { name: 'trade' };
 /** The card being added, and what was already picked for it on the price panel. */
 export type Adding = CatalogCard & { picked?: { key: string | null; condition: Condition | null } };
-export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang; sound: boolean; grid: boolean; blur: boolean; /** The scanner was last left in Lookup. */ lookup: boolean };
-const DEFAULTS: Settings = { lookup: false, sound: true, grid: true, blur: true, prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
+export type Settings = { prefer: Prefer; condition: Condition; offer: number; auto: boolean; lang: Lang; sound: boolean; grid: boolean; searchGrid: boolean; wishGrid: boolean; /** Names over the cards in the search and wishlist grids, not just prices. */ words: boolean; blur: boolean; /** The scanner was last left in Lookup. */ lookup: boolean };
+const DEFAULTS: Settings = { lookup: false, sound: true, grid: true, searchGrid: true, wishGrid: true, words: false, blur: true, prefer: 'tcgplayer', condition: 'NM', offer: 80, auto: true, lang: 'en' };
 
 /** A price site the user has been sent to. Kept on disk, because Android may close the app meanwhile. */
 export type PendingCheck = { source: CheckSource; cardId: string; lang: Lang; name: string; printings: { key: string; label: string }[]; variantKey: string | null; condition: Condition | null; grader: string; grade: string; at: number };

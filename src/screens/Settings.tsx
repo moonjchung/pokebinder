@@ -11,6 +11,7 @@ import { Btn, C, Chip, Chips, Confirm, Dim, Field, H, Notice, Sheet, T, Top } fr
 import { CAN_BLUR, useBar } from '../ui/glass';
 import { tucks } from '../ui/dock';
 import { glass } from '../ui/theme';
+import { Sample } from '../ui/tiles';
 import { ConditionChips, niceDate, openUrl } from '../ui/shared';
 
 /** Optional. Without a key nothing else in the app changes. */
@@ -37,6 +38,7 @@ export function Settings() {
     {Sec({ title: 'Condition prices', children: <JustKey /> })}
     {Sec({ title: 'Scanning', children: <><Chips><Chip label={`Scan sound: ${st.settings.sound ? 'on' : 'off'}`} on={st.settings.sound} onPress={() => st.set('sound', !st.settings.sound)} /></Chips><Dim>Plays a shutter sound when a card is added.</Dim></> })}
     {Sec({ title: 'New cards start as', children: <ConditionChips value={st.settings.condition} onChange={(c) => st.set('condition', c)} /> })}
+    {Sec({ title: 'Cards in a grid', children: <><Dim>What to show on top of each picture, in search and on the wishlist.</Dim><View style={{ flexDirection: 'row', justifyContent: 'space-around' }}><Sample /><Sample words /></View><Chips><Chip label="Price only" on={!st.settings.words} onPress={() => st.set('words', false)} /><Chip label="Name and price" on={st.settings.words} onPress={() => st.set('words', true)} /></Chips></> })}
     {CAN_BLUR ? Sec({ title: 'Look', children: <><Chips><Chip label={st.settings.blur ? 'Live blur: on' : 'Live blur: off'} on={st.settings.blur} onPress={() => st.set('blur', !st.settings.blur)} /></Chips><Dim>Blurs what slides behind the glass. Turn it off if scrolling feels slow on this phone.</Dim></> }) : null}
     {Sec({ title: 'Move cards in or out', children: <><Btn icon="download-outline" label="Import a CSV" busy={busy === 'in'} onPress={run('in', async () => { const t = await pickText(); if (t) setPlan(await planImport(st.catalog, t)); })} /><Dim>Reads exports from this app and most others that list name, set, number and quantity. You see the result before anything is saved.</Dim><Btn icon="grid-outline" label="Export a CSV" disabled={!st.items.length} busy={busy === 'csv'} onPress={run('csv', async () => shareText(`pokebinder-${today()}.csv`, await buildCsv(st.user), 'text/csv'))} /></> })}
     {Sec({ title: 'Backup', children: <><Dim>Your cards are only on this phone. Save a backup somewhere else, like Google Drive.</Dim><Btn icon="cloud-upload-outline" kind="main" label="Save a backup" busy={busy === 'bk'} onPress={run('bk', async () => shareText(`pokebinder-backup-${today()}.json`, await buildBackup(st.user), 'application/json'))} /><Btn icon="refresh-circle-outline" label="Restore a backup" busy={busy === 'rs'} onPress={run('rs', async () => { const t = await pickText(); if (t) setBackup(readBackup(t)); })} /></> })}

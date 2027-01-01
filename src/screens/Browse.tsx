@@ -5,9 +5,10 @@ import { cardsInSet, getSet, listSets } from '../db/catalog';
 import { getTag } from '../services/pricing';
 import { useStore } from '../store';
 import { look } from '../ui/looked';
+import { columns, SearchTile, tileRow } from '../ui/tiles';
 import { LookupSheet } from '../ui/lookup';
 import { Market } from '../services/market';
-import { PriceTag, useMarketState } from '../ui/market';
+import { PriceTag, useMarketState, useSeen } from '../ui/market';
 import { Bar, C, CardImage, Dim, Empty, FlagSwap, IconBtn, Notice, Row, T, Top } from '../ui/kit';
 import { tucks, useDock } from '../ui/dock';
 import { UnderGlass, useBar } from '../ui/glass';
@@ -21,15 +22,22 @@ export function Browse() {
   useEffect(() => { listSets(st.catalog, f.lang).then(setSets); }, [st.catalog, f.lang]);
   const list = useMemo(() => [...sets.filter((s) => owned.has(s.id)), ...sets.filter((s) => !owned.has(s.id))], [sets, owned]);
   const swap = () => { const l = f.lang === 'ja' ? 'en' : 'ja'; f.setLang(l); st.set('lang', l); };
+  const grid = st.settings.searchGrid; const { width } = useWindowDimensions(); const { cols, w } = columns(width);
   useDock([{ id: 'find', label: 'Name or number', input: { value: f.q, onChange: f.setQ, placeholder: f.lang === 'ja' ? 'リザードン or 006/165' : 'Charizard 223/197' } },
+    ...(f.result ? [{ id: 'view', icon: grid ? 'list' as const : 'grid-outline' as const, label: grid ? 'Show as list' : 'Show as grid', onPress: () => st.set('searchGrid', !grid) }] : []),
     { id: 'lang', w: 76, label: f.lang === 'ja' ? 'Card language: Japanese. Switch to English' : 'Card language: English. Switch to Japanese', onPress: swap, node: <FlagSwap lang={f.lang} /> }]);
-  const [pricing, setPricing] = useState<CatalogCard | null>(null); const open = (c: CatalogCard) => { Keyboard.dismiss(); look(c, true); setPricing(c); };
+  const [pricing, setPricing] = useState<CatalogCard | null>(null); const open = useCallback((c: CatalogCard) => { Keyboard.dismiss(); look(c, true); setPricing(c); }, []);
+  const { user, catalog, client, push, setAdding } = st, prefer = st.settings.prefer; const market = useMemo(() => new Market(f.lang, (l, c) => getTag(user, catalog, client, l, c, prefer), prefer), [f.lang, user, catalog, client, prefer]);
+  const found = f.result?.cards ?? NONE; const onSeen = useSeen(market, found, grid ? cols * 2 : 4); const visit = useCallback((c: CatalogCard) => push({ name: 'card', lang: c.lang, id: c.id }), [push]);
+  const warn = f.result?.warning ? <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}><Notice>{f.result.warning}</Notice></View> : undefined;
+  const count = (c: CatalogCard) => owned.get(c.setId)?.get(c.id) ?? 0;
   return <View style={{ flex: 1 }}><UnderGlass title="Browse" head={head} setHead={setHead}>
-    {f.result ? <FlatList {...tucks} ListHeaderComponent={f.result.warning ? <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}><Notice>{f.result.warning}</Notice></View> : undefined} contentContainerStyle={pad} data={f.result.cards} keyExtractor={(c) => c.id} keyboardShouldPersistTaps="handled" renderItem={({ item }) => { const n = owned.get(item.setId)?.get(item.id); return <CardLine card={item} onPress={() => st.push({ name: 'card', lang: item.lang, id: item.id })} right={<>{n ? <Dim style={{ color: C.up }}>Own {n}</Dim> : null}<IconBtn name="pricetag-outline" label={`Prices for ${item.name} ${item.num}`} onPress={() => open(item)} /><IconBtn name="add-circle" color={C.accent} label={`Add ${item.name}`} onPress={() => st.setAdding(item)} /></>} />; }} ListEmptyComponent={<Empty title="No cards match" body="Try the name alone, or just the number on the bottom of the card." />} ListFooterComponent={f.result.more ? <Dim style={{ padding: 16, textAlign: 'center' }}>Showing the first 60. Add a number to narrow it down.</Dim> : undefined} />
+    {f.result ? <FlatList {...tucks} key={grid ? `grid${cols}` : 'list'} numColumns={grid ? cols : 1} columnWrapperStyle={grid ? tileRow : undefined} onViewableItemsChanged={onSeen} viewabilityConfig={VISIBLE} initialNumToRender={12} ListHeaderComponent={warn} contentContainerStyle={grid ? [pad, { gap: 10 }] : pad} data={f.result.cards} keyExtractor={(c) => c.id} keyboardShouldPersistTaps="handled" renderItem={({ item }) => { const n = count(item); return grid ? <SearchTile card={item} w={w} own={n} words={st.settings.words} market={market} open={visit} prices={open} add={setAdding} /> : <CardLine card={item} onPress={() => st.push({ name: 'card', lang: item.lang, id: item.id })} right={<>{n ? <Dim style={{ color: C.up }}>Own {n}</Dim> : null}<PriceTag card={item} market={market} onPress={open} /><IconBtn name="add-circle" color={C.accent} label={`Add ${item.name}`} onPress={() => st.setAdding(item)} /></>} />; }} ListEmptyComponent={<Empty title="No cards match" body="Try the name alone, or just the number on the bottom of the card." />} ListFooterComponent={f.result.more ? <Dim style={{ padding: 16, textAlign: 'center' }}>Showing the first 60. Add a number to narrow it down.</Dim> : undefined} />
       : <FlatList {...tucks} contentContainerStyle={pad} data={list} keyExtractor={(x) => x.id} keyboardShouldPersistTaps="handled" renderItem={({ item: x }) => { const have = owned.get(x.id)?.size ?? 0; return <Row label={`${x.name}, ${have} of ${x.n}`} onPress={() => st.push({ name: 'set', lang: x.lang, id: x.id })}><View style={{ flex: 1, gap: 5 }}><View style={{ flexDirection: 'row', gap: 10 }}><T style={{ flex: 1, fontWeight: '600' }} lines={1}>{x.name}</T><Dim>{have ? `${have} of ${x.n}` : `${x.n} cards`}</Dim></View>{have ? <Bar value={have / x.n} /> : null}<Dim>{[x.serie !== x.name ? x.serie : null, x.release?.slice(0, 4)].filter(Boolean).join(', ')}</Dim></View></Row>; }} />}
   </UnderGlass>{pricing ? <LookupSheet browse card={pricing} onClose={() => setPricing(null)} /> : null}</View>;
 }
 
+const NONE: CatalogCard[] = [];
 let lastPrices = false;
 const VISIBLE = { itemVisiblePercentThreshold: 10 };
 /** The tag sits beside the card's own button, not inside it, so a screen reader finds both. */

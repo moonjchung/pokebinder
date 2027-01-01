@@ -16,10 +16,10 @@ import { pill } from './theme';
 
 const CONDS = Object.keys(CONDITION_NAMES) as Condition[];
 /** The price panel of one card. Nothing is added to the binder unless "I bought it" is tapped. `from` is the saved look it was opened from. */
-export function LookupSheet({ card, from = null, browse, onClose }: { card: CatalogCard; from?: Looked | null; /** Opened from Browse: there is no seller to compare with. */ browse?: boolean; onClose: () => void }) {
+export function LookupSheet({ card, from = null, start, browse, onClose }: { card: CatalogCard; from?: Looked | null; /** The printing and condition it opens on. */ start?: { key: string | null; condition: Condition | null }; /** Opened from Browse: there is no seller to compare with. */ browse?: boolean; onClose: () => void }) {
   const st = useStore(); const { res } = useLive(card.lang, card.id); const live = res?.live ?? null;
   const options = printingsOf(card, live); const full = useMemo(() => ({ ...card, variants: options, tp: card.tp ?? live?.tp ?? null }), [card, live]);
-  const [key, setKey] = useState<string | null>(from?.variantKey ?? null); const [cond, setCond] = useState<Condition | null>(from?.condition ?? null); const [ask, setAsk] = useState(from?.ask ?? '');
+  const [key, setKey] = useState<string | null>(from?.variantKey ?? start?.key ?? null); const [cond, setCond] = useState<Condition | null>(from?.condition ?? start?.condition ?? null); const [ask, setAsk] = useState(from?.ask ?? '');
   const [body, setBody] = useState<unknown>(() => { const b = known(card)?.body as { found?: string | null } | null | undefined; return b && !(b.found === null && productsOf(card).length) ? b : null; /* A search that failed says nothing once the listing is known */ }); const [err, setErr] = useState<string | null>(null); const [none, setNone] = useState(false); const [busy, setBusy] = useState(false); const [turn, setTurn] = useState(0); const [wished, setWished] = useState(false); const asked = useRef(-1);
   // Only a card with one printing gets it by itself
   const only = options.length === 1 && (card.variants.length === 1 || live) ? options[0].key : null; const vk = key ?? only; const v = options.find((o) => o.key === vk) ?? null;

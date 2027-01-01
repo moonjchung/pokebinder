@@ -11,7 +11,7 @@ type Input = { value: string; onChange: (v: string) => void; placeholder: string
 /** One button of the row above the tabs. `choice` and `field` slide out sideways when it is tapped. */
 export type Slot = {
   id: string; /** Read out loud, and shown when `text` is set to true. */ label: string; text?: boolean | string; icon?: IconName; onPress?: () => void;
-  on?: boolean; tone?: string; main?: boolean; grow?: boolean; /** Something drawn instead of words, `w` wide. */ node?: React.ReactNode; w?: number;
+  on?: boolean; tone?: string; main?: boolean; grow?: boolean; end?: boolean; /** Something drawn instead of words, `w` wide. */ node?: React.ReactNode; w?: number;
   choice?: { value: string; options: [string, string][]; pick: (k: string) => void }; field?: Input; /** A box that is always open. */ input?: Input;
 };
 
@@ -76,7 +76,7 @@ export function Slides({ slots, room, live }: { slots: Slot[]; room: number; /**
   const all = [...new Set(slots.flatMap((s) => [words(s), typeof s.text === 'string' ? s.text : '', ...(s.choice?.options.map(([, l]) => l) ?? [])]).filter(Boolean))];
   const len = (t: string) => (t ? wide[t] ?? t.length * 8.5 : 0); const shown = (s: Slot) => (s.choice && !s.icon && typeof s.text === 'string' ? s.text : words(s));
   const iconic = (s: Slot) => !!s.icon && !s.text;
-  const at = spread(slots.map((s) => ({ id: s.id, icon: iconic(s), field: !!s.field, grow: s.grow || !!s.input, soft: !!s.text && !s.icon && !s.choice, options: s.choice?.options.map(([, l]) => len(l)), value: s.choice?.options.findIndex(([k]) => k === s.choice!.value),
+  const at = spread(slots.map((s) => ({ id: s.id, icon: iconic(s), field: !!s.field, grow: s.grow || !!s.input, end: s.end, soft: !!s.text && !s.icon && !s.choice, options: s.choice?.options.map(([, l]) => len(l)), value: s.choice?.options.findIndex(([k]) => k === s.choice!.value),
     w: s.w ?? (s.input ? 120 : iconic(s) ? 48 : Math.ceil(len(shown(s))) + 28 + (s.icon ? 26 : 0) + (s.choice ? 19 : 0)) })), room, open);
   const box = (s: Slot, f: Input, auto: boolean) => <TextInput accessibilityLabel={s.label} autoFocus={auto} value={f.value} onChangeText={(v) => { const n = now(s); (n.field ?? n.input)?.onChange(v); }} placeholder={f.placeholder} placeholderTextColor="#A9A7BC" autoCorrect={false} returnKeyType={f.returnKeyType ?? 'search'} maxFontSizeMultiplier={1.3}
     onFocus={() => { if (hold) { typingHere = true; tell(); } }} onBlur={() => { if (hold) { typingHere = false; tell(); } }} style={x.input} />;
