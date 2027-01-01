@@ -15,7 +15,7 @@ jobs:
           sudo modprobe v4l2loopback video_nr=0 card_label=Cards exclusive_caps=1 && sudo chmod 666 /dev/video0
           pip install -q --break-system-packages opencv-python-headless numpy pillow
           python3 vision/video_ja.py SV3a-003 && ls -la cards.mp4
-          nohup ffmpeg -loglevel error -re -stream_loop -1 -i cards.mp4 -f v4l2 -pix_fmt yuyv422 /dev/video0 > feed.log 2>&1 &
+          nohup ffmpeg -loglevel error -re -stream_loop -1 -i cards.mp4 -r 10 -f v4l2 -pix_fmt yuyv422 /dev/video0 > feed.log 2>&1 &
           sleep 4; v4l2-ctl --all -d /dev/video0 | head -30; cat feed.log
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
